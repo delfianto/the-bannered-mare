@@ -80,3 +80,25 @@ jobs:
         run: uv run --locked alembic check
       - name: PostgreSQL tests
         run: uv run --locked pytest -m postgres
+
+  frontend:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/frontend-ci.yml
+
+  ci:
+    if: ${{ always() }}
+    needs: [check, postgres, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify CI results
+        env:
+          BACKEND: ${{ needs.check.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test "$BACKEND" = success
+          test "$POSTGRES" = success
+          if [ "$EVENT" = pull_request ]; then
+            test "$FRONTEND" = success
+          fi
