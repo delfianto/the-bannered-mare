@@ -43,7 +43,7 @@
     "@types/markdown-it": "^14.2.0",
     "@typescript-eslint/parser": "^8.72.1",
     "@vitejs/plugin-vue": "^6.0.10",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "@vue/test-utils": "^2.5.1",
     "daisyui": "^5.7.50",
     "eslint": "^10.14.0",
@@ -58,14 +58,14 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plugin-terminal": "^1.4.0",
     "vite-plus": "1.8.0",
-    "vitest": "5.1.1",
+    "vitest": "5.1.2",
     "vue-eslint-parser": "^10.4.2",
     "vue-tsc": "^3.3.14"
   },
   "overrides": {
     "js-yaml": "^5.0.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   },
   "packageManager": "bun@1.4.5",
   "msw": {
