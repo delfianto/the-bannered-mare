@@ -29,9 +29,9 @@ jobs:
       LOGGING__AUDIT_ENABLED: "false"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.7"
+          version: "0.13.10"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - name: Install locked dependencies
@@ -67,9 +67,9 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
-          version: "0.13.7"
+          version: "0.13.10"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - name: Install locked dependencies
@@ -80,3 +80,26 @@ jobs:
         run: uv run --locked alembic check
       - name: PostgreSQL tests
         run: uv run --locked pytest -m postgres
+
+  frontend:
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/frontend-ci.yml
+
+  ci:
+    if: ${{ always() }}
+    needs: [check, postgres, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify CI results
+        working-directory: .
+        env:
+          BACKEND: ${{ needs.check.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+          FRONTEND: ${{ needs.frontend.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test "$BACKEND" = success
+          test "$POSTGRES" = success
+          if [ "$EVENT" = pull_request ]; then
+            test "$FRONTEND" = success
+          fi
