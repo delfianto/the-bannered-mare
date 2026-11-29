@@ -33,15 +33,22 @@
       "automerge": false
     },
     {
-      "description": "Keep Vite+, its Vite core alias, Vitest, and coverage packages in the same update group",
+      "description": "Review Vite Plus releases with their bundled Vite and Vitest versions",
+      "matchFileNames": ["frontend/package.json"],
+      "matchPackageNames": ["vite-plus"],
+      "groupName": "vite-plus toolchain",
+      "automerge": false
+    },
+    {
+      "description": "Update the frontend Vite alias, Vitest, and coverage provider with Vite Plus",
+      "matchFileNames": ["frontend/package.json"],
       "matchPackageNames": [
         "vitest",
         "@vitest/**",
-        "vite-plus",
         "vite",
         "@voidzero-dev/vite-plus-core"
       ],
-      "groupName": "vite-plus toolchain"
+      "enabled": false
     }
   ]
 }
