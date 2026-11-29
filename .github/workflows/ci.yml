@@ -91,6 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Verify CI results
+        working-directory: .
         env:
           BACKEND: ${{ needs.check.result }}
           POSTGRES: ${{ needs.postgres.result }}
