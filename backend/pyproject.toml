@@ -6,7 +6,7 @@ license = "AGPL-3.0-or-later"
 
 dependencies = [
     # Web framework
-    "fastapi==0.165.0",
+    "fastapi==0.165.1",
     "uvicorn[standard]==0.55.0",
     # Database
     "sqlalchemy==2.1.9",
@@ -19,7 +19,7 @@ dependencies = [
     "pgvector==0.5.1",
     # Validation
     "pydantic==2.14.4",
-    "pydantic-settings==2.16.3",
+    "pydantic-settings==2.16.4",
     # File handling
     "python-multipart==0.0.34",
     "aiofiles==25.1.0",
