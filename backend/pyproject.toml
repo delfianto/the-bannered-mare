@@ -9,7 +9,7 @@ dependencies = [
     "fastapi==0.165.1",
     "uvicorn[standard]==0.55.0",
     # Database
-    "sqlalchemy==2.1.9",
+    "sqlalchemy==2.1.10",
     # SQLAlchemy's async engine requires greenlet at runtime (not just for tests).
     "greenlet>=3.0.0",
     "psycopg[binary]==3.3.9",
