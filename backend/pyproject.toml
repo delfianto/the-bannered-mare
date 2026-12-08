@@ -12,7 +12,7 @@ dependencies = [
     "sqlalchemy==2.1.10",
     # SQLAlchemy's async engine requires greenlet at runtime (not just for tests).
     "greenlet>=3.0.0",
-    "psycopg[binary]==3.3.9",
+    "psycopg[binary]==3.3.10",
     "alembic==1.20.1",
     "alembic-postgresql-enum==1.11.1",
     "asyncpg==0.32.0",
