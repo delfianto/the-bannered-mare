@@ -6,7 +6,7 @@ license = "AGPL-3.0-or-later"
 
 dependencies = [
     # Web framework
-    "fastapi==0.166.0",
+    "fastapi==0.167.0",
     "uvicorn[standard]==0.56.0",
     # Database
     "sqlalchemy==2.1.10",
@@ -54,7 +54,7 @@ dev = [
     "aiosqlite==0.22.1",
 
     # Code quality
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "basedpyright==1.40.2",
 
     # Type stubs
