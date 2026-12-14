@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended"
   ],
-  "dependencyDashboard": false,
+  "dependencyDashboard": { "enabled": false },
   "platformAutomerge": false,
   "labels": [
     "dependencies"
@@ -33,15 +33,53 @@
       "automerge": false
     },
     {
-      "description": "Keep Vite+, its Vite core alias, Vitest, and coverage packages in the same update group",
-      "matchPackageNames": [
-        "vitest",
-        "@vitest/**",
-        "vite-plus",
-        "vite",
-        "@voidzero-dev/vite-plus-core"
+      "description": "Update Vite+ with its exact core alias and test packages even when their major versions change separately",
+      "matchDatasources": [
+        "npm"
       ],
-      "groupName": "vite-plus toolchain"
+      "matchPackageNames": [
+        "vite-plus",
+        "@voidzero-dev/vite-plus-core",
+        "vitest",
+        "@vitest/**"
+      ],
+      "groupName": "Vite+ toolchain",
+      "separateMajorMinor": false,
+      "enabled": true,
+      "automerge": false
+    },
+    {
+      "description": "Keep the supported Python floor independent of runtime patch updates",
+      "matchDepTypes": [
+        "requires-python"
+      ],
+      "matchFileNames": [
+        "backend/pyproject.toml"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Track VectorChord releases for the current PostgreSQL major",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "tensorchord/vchord-postgres"
+      ],
+      "versioning": "regex:^(?<compatibility>pg\\d+)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Use the stable compiler API supported by vue-tsc and svelte-check",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
     }
   ]
 }
