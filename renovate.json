@@ -72,14 +72,17 @@
       "versioning": "regex:^(?<compatibility>pg\\d+)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     },
     {
-      "description": "Use the stable compiler API supported by vue-tsc and svelte-check",
+      "description": "Keep classic TypeScript only for legacy code generation and lint tools",
       "matchDatasources": [
         "npm"
       ],
       "matchPackageNames": [
         "typescript"
       ],
-      "allowedVersions": "<7"
+      "allowedVersions": "<7",
+      "matchFileNames": [
+        "frontend/tools/legacy/package.json"
+      ]
     }
   ]
 }

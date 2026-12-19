@@ -77,7 +77,18 @@ function sortLabel(value: SortOption): string {
     </div>
 
     <!-- Sort dropdown -->
-    <SelectMenu v-model="selectedSort" :items="sortItems" value-key="value" :search-input="false">
+    <SelectMenu
+      :model-value="selectedSort"
+      @update:model-value="
+        (value) => {
+          const selected = sortItems.find((item) => item.value === value);
+          if (selected) selectedSort = selected.value;
+        }
+      "
+      :items="sortItems"
+      value-key="value"
+      :search-input="false"
+    >
       <button
         class="flex h-9 items-center gap-1.5 rounded-lg border bg-base-300/40 px-3 text-sm text-muted-foreground transition-all outline-none hover:border-muted-foreground/30"
       >

@@ -2,10 +2,13 @@
   "name": "bannered-mare-frontend",
   "version": "0.5.0",
   "private": true,
+  "workspaces": [
+    "tools/legacy"
+  ],
   "type": "module",
   "scripts": {
-    "api:gen": "openapi-typescript ../openapi.json -o ./src/api/schema.d.ts && vp fmt src/api/schema.d.ts",
-    "build": "vue-tsc -b && vp build",
+    "api:gen": "bun run --cwd tools/legacy generate && vp fmt src/api/schema.d.ts",
+    "build": "tsc -b --runExternalCode && vp build",
     "dev": "VITE_USE_MOCKS=false vp dev --host",
     "dev:mock": "VITE_USE_MOCKS=true vp dev --host",
     "fmt": "vp fmt src AGENTS.md vite.config.ts",
@@ -17,12 +20,12 @@
     "preview": "vp preview",
     "test": "vp test run",
     "test:coverage": "vp test run --coverage",
-    "typecheck": "vue-tsc --noEmit",
+    "typecheck": "tsc --runExternalCode --noEmit",
     "check": "vp check && bun run typecheck && bun run test:e2e:typecheck",
     "test:e2e": "bun run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:e2e:ui": "bun run build && playwright test --ui",
-    "test:e2e:typecheck": "vue-tsc --noEmit -p tsconfig.e2e.json"
+    "test:e2e:typecheck": "tsc --runExternalCode --noEmit -p tsconfig.e2e.json"
   },
   "dependencies": {
     "@lucide/vue": "^1.91.0",
@@ -41,9 +44,10 @@
     "@types/bun": "^1.4.5",
     "@types/js-yaml": "^4.0.9",
     "@types/markdown-it": "^14.2.0",
-    "@typescript-eslint/parser": "^8.75.0",
+    "@types/node": "^24",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "5.1.2",
+    "@vue/content-mapper": "4.0.0-alpha.14",
     "@vue/test-utils": "^2.6.0",
     "daisyui": "^5.8.3",
     "eslint": "^10.17.0",
@@ -52,19 +56,16 @@
     "js-yaml": "^5.6.0",
     "jsdom": "^31.3.0",
     "msw": "^3.0.10",
-    "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "6.0.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "typescript": "7.1.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vite-plugin-terminal": "^1.4.0",
-    "vite-plus": "1.10.0",
+    "vite-plus": "1.11.1",
     "vitest": "5.1.2",
-    "vue-eslint-parser": "^10.5.1",
-    "vue-tsc": "^3.4.1"
+    "vue-eslint-parser": "^10.5.1"
   },
   "overrides": {
-    "js-yaml": "^5.6.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vitest": "5.1.2"
   },
   "packageManager": "bun@1.4.5",
