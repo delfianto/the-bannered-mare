@@ -310,7 +310,13 @@ function previewBg(preset: (typeof COLOR_PRESETS)[number]) {
               </div>
             </div>
             <SelectMenu
-              v-model="typographyPreset"
+              :model-value="typographyPreset"
+              @update:model-value="
+                (value) => {
+                  const selected = typographyOptions.find((item) => item.value === value);
+                  if (selected) typographyPreset = selected.value;
+                }
+              "
               :items="typographyOptions"
               value-key="value"
               :search-input="false"
@@ -337,7 +343,13 @@ function previewBg(preset: (typeof COLOR_PRESETS)[number]) {
               </div>
             </div>
             <SelectMenu
-              v-model="chatFont"
+              :model-value="chatFont"
+              @update:model-value="
+                (value) => {
+                  const selected = chatFontOptions.find((item) => item.value === value);
+                  if (selected) chatFont = selected.value;
+                }
+              "
               :items="chatFontOptions"
               value-key="value"
               :search-input="false"

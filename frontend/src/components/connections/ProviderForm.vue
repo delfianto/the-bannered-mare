@@ -73,7 +73,13 @@ function onSubmit() {
     <div>
       <span class="mb-1 block text-xs font-medium text-muted-foreground">Provider Type</span>
       <SelectMenu
-        v-model="form.provider_type"
+        :model-value="form.provider_type"
+        @update:model-value="
+          (value) => {
+            const selected = providerTypes.find((item) => item.value === value);
+            if (selected) form.provider_type = selected.value;
+          }
+        "
         :items="providerTypes"
         value-key="value"
         :search-input="false"
