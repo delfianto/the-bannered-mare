@@ -47,7 +47,7 @@
     "@types/node": "^24",
     "@vitejs/plugin-vue": "^6.1.1",
     "@vitest/coverage-v8": "5.1.2",
-    "@vue/content-mapper": "4.0.0-alpha.14",
+    "@vue/content-mapper": "4.0.0-alpha.15",
     "@vue/test-utils": "^2.6.0",
     "daisyui": "^5.8.3",
     "eslint": "^10.17.0",
