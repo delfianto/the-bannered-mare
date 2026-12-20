@@ -1803,6 +1803,7 @@ export interface components {
     Body_import_character_api_characters_import_post: {
       /**
        * File
+       * Format: binary
        * @description PNG or JSON character card file
        */
       file: string;
@@ -1811,6 +1812,7 @@ export interface components {
     Body_import_st_preset_api_presets_import_post: {
       /**
        * File
+       * Format: binary
        * @description SillyTavern chat-completion preset .json
        */
       file: string;

@@ -5,7 +5,7 @@
     "generate": "openapi-typescript ../../../openapi.json -o ../../src/api/schema.d.ts"
   },
   "dependencies": {
-    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/parser": "^8.76.0",
     "openapi-typescript": "^7.13.0",
     "typescript": "6.0.3"
   }
