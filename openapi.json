@@ -5937,6 +5937,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -5956,6 +5957,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "PNG or JSON character card file"
@@ -5971,6 +5973,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "SillyTavern chat-completion preset .json"
@@ -6021,6 +6024,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -6226,6 +6230,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
