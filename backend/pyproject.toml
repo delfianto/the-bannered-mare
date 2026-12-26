@@ -6,13 +6,13 @@ license = "AGPL-3.0-or-later"
 
 dependencies = [
     # Web framework
-    "fastapi==0.168.0",
-    "uvicorn[standard]==0.57.0",
+    "fastapi==0.168.5",
+    "uvicorn[standard]==0.58.0",
     # Database
     "sqlalchemy==2.1.10",
     # SQLAlchemy's async engine requires greenlet at runtime (not just for tests).
     "greenlet>=3.5.6",
-    "psycopg[binary]==3.3.10",
+    "psycopg[binary]==3.3.11",
     "alembic==1.20.1",
     "alembic-postgresql-enum==1.11.1",
     "asyncpg==0.32.0",
@@ -21,14 +21,14 @@ dependencies = [
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
     # File handling
-    "python-multipart==0.0.34",
+    "python-multipart==0.0.37",
     "aiofiles==25.1.0",
     # HTTP client for provider APIs
     "httpx==0.29.0",
     # ID generation
     "nanoid==2.0.0",
     # Utilities
-    "python-dotenv==1.2.4",
+    "python-dotenv==1.2.5",
     # Logging
     "structlog==26.1.0",
     # Prompt templating
@@ -54,11 +54,11 @@ dev = [
     "aiosqlite==0.22.1",
 
     # Code quality
-    "ruff==0.17.7",
-    "basedpyright==1.40.2",
+    "ruff==0.17.8",
+    "basedpyright==1.40.3",
 
     # Type stubs
-    "types-aiofiles==25.1.0.20261107",
+    "types-aiofiles==25.1.0.20261220",
 ]
 
 [tool.ruff]
