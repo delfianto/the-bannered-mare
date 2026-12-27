@@ -170,6 +170,11 @@
     "failed": "Import fehlgeschlagen. Bitte überprüfen Sie die Datei und versuchen Sie es erneut."
   },
   "home": {
+    "otherTales": "Weitere Geschichten",
+    "searchLoaded": "Letzte Geschichten und Figuren suchen",
+    "noSearchMatches": "Keine passenden Geschichten oder Figuren",
+    "firstTale": "Eine Geschichte beginnen",
+    "loadingLibrary": "Bibliothek wird geladen",
     "greeting": "Willkommen zurück, Abenteurer",
     "tagline": "Jede Geschichte beginnt mit einem Funken. Welche Geschichte erzählen Sie heute?",
     "continueTale": "Ihre Geschichte fortsetzen",

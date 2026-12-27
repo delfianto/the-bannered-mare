@@ -170,6 +170,11 @@
     "failed": "Error al importar. Por favor verifica el archivo e inténtalo de nuevo."
   },
   "home": {
+    "otherTales": "Otras historias",
+    "searchLoaded": "Buscar historias recientes y personajes",
+    "noSearchMatches": "No hay historias ni personajes que coincidan",
+    "firstTale": "Empieza una historia",
+    "loadingLibrary": "Cargando biblioteca",
     "greeting": "Bienvenido de nuevo, Aventurero",
     "tagline": "Toda historia comienza con una chispa. ¿Qué relato contarás hoy?",
     "continueTale": "Continúa tu relato",

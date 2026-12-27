@@ -170,6 +170,11 @@
     "failed": "Falha na importação. Verifique o arquivo e tente novamente."
   },
   "home": {
+    "otherTales": "Outras histórias",
+    "searchLoaded": "Buscar histórias recentes e personagens",
+    "noSearchMatches": "Nenhuma história ou personagem encontrado",
+    "firstTale": "Comece uma história",
+    "loadingLibrary": "Carregando biblioteca",
     "greeting": "Bem-vindo de volta, Aventureiro",
     "tagline": "Toda história começa com uma faísca. Que história você vai contar hoje?",
     "continueTale": "Continue seu conto",

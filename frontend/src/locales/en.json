@@ -170,6 +170,11 @@
     "failed": "Import failed. Please check the file and try again."
   },
   "home": {
+    "otherTales": "Other tales",
+    "searchLoaded": "Search your recent tales and characters",
+    "noSearchMatches": "No matching tales or characters",
+    "firstTale": "Begin a tale",
+    "loadingLibrary": "Loading library",
     "greeting": "Welcome back, Adventurer",
     "tagline": "Every tale begins with a spark. What story will you tell today?",
     "continueTale": "Continue Your Tale",

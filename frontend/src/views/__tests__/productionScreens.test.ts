@@ -178,3 +178,27 @@ describe("library and resource screens", () => {
     expect(wrapper.findAll("input[role=switch]").length).toBeGreaterThan(2);
   });
 });
+
+it("features the latest tale and searches the loaded library", async () => {
+  const { db } = installAppApi();
+  const { wrapper, router } = await mountView(HomeView, "/");
+  const latest = db.chats[0];
+  await vi.waitFor(() => expect(wrapper.get("h1").text()).toBe(latest.title));
+  const search = wrapper.get('input[type="search"]');
+  await search.setValue("nothing matching");
+  expect(wrapper.text()).toContain(t("home.noSearchMatches"));
+  await search.setValue(db.chats[1].title!);
+  expect(wrapper.get('[role="search"] ul').text()).toContain(db.chats[1].title);
+  const resume = wrapper.findAll("a").find((link) => link.text() === t("home.continueTale"))!;
+  await resume.trigger("click");
+  await vi.waitFor(() => expect(router.currentRoute.value.params.chatId).toBe(latest.id));
+});
+
+it("offers creation when the library has no tales or characters", async () => {
+  const { db } = installAppApi();
+  db.chats.splice(0);
+  db.characters.splice(0);
+  const { wrapper } = await mountView(HomeView, "/");
+  await vi.waitFor(() => expect(wrapper.get("h1").text()).toBe(t("home.firstTale")));
+  expect(wrapper.get('a[href="/characters/create"]').text()).toBe(t("characters.createNew"));
+});

@@ -170,6 +170,11 @@
     "failed": "Échec de l'importation. Veuillez vérifier le fichier et réessayer."
   },
   "home": {
+    "otherTales": "Autres récits",
+    "searchLoaded": "Rechercher des récits récents et des personnages",
+    "noSearchMatches": "Aucun récit ni personnage correspondant",
+    "firstTale": "Commencer un récit",
+    "loadingLibrary": "Chargement de la bibliothèque",
     "greeting": "Bon retour, Aventurier",
     "tagline": "Chaque récit commence par une étincelle. Quelle histoire raconterez-vous aujourd'hui ?",
     "continueTale": "Poursuivez votre récit",

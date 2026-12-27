@@ -1,87 +1,88 @@
 <script setup lang="ts">
-import { useRouter } from "vue-router";
 import { useChatSessions } from "@/composables/useChatSessions";
 import { useCharacters } from "@/composables/useCharacters";
 import SearchBar from "@/components/shared/SearchBar.vue";
 import ContinueTaleSection from "@/components/shared/ContinueTaleSection.vue";
 import DiscoverSection from "@/components/shared/DiscoverSection.vue";
 import SetupPromptBanner from "@/components/shared/SetupPromptBanner.vue";
-import EmptyState from "@/components/shared/EmptyState.vue";
 import PageContainer from "@/components/layout/PageContainer.vue";
-import { CATEGORIES } from "@/constants/discoverData";
 
-const router = useRouter();
-const { chatSessions, loading: chatsLoading } = useChatSessions({ pageSize: 8 });
-// Home shows a curated preview; the full library (with endless scroll) is a click away.
-const { characters, loading: charsLoading } = useCharacters({ pageSize: 12 });
+const {
+  chatSessions,
+  loading: chatsLoading,
+  error: chatsError,
+  refresh: refreshChats,
+} = useChatSessions({ pageSize: 8 });
+const {
+  characters,
+  loading: charsLoading,
+  error: charactersError,
+  refresh: refreshCharacters,
+} = useCharacters({ pageSize: 12 });
+
+function retry() {
+  if (chatsError.value) refreshChats();
+  if (charactersError.value) refreshCharacters();
+}
 </script>
 
 <template>
-  <PageContainer spacing-class="space-y-10">
+  <PageContainer spacing-class="space-y-5">
     <template #header>
       <div
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 md:flex-row md:items-end md:justify-between"
+        class="mx-auto flex w-full max-w-7xl flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
       >
-        <div>
-          <p class="mb-3 text-2xs font-semibold tracking-[0.22em] text-primary uppercase">
-            The Bannered Mare
-          </p>
-          <h1
-            class="mb-2 font-story text-3xl font-semibold tracking-wide text-foreground lg:text-4xl"
-          >
-            {{ $t("home.greeting") }}
-          </h1>
-          <p class="text-sm text-muted-foreground italic">
-            {{ $t("home.tagline") }}
-          </p>
-        </div>
-        <SearchBar v-if="characters.length > 0" class="w-full md:w-100" />
+        <span class="font-medieval text-xl">The Bannered Mare</span>
+        <SearchBar
+          v-if="characters.length || chatSessions.length"
+          :sessions="chatSessions"
+          :characters="characters"
+          class="w-full sm:max-w-80"
+        />
       </div>
     </template>
 
-    <div class="mx-auto flex w-full max-w-7xl flex-1 flex-col space-y-12">
-      <!-- Setup prompt (renders nothing once a ready profile exists — no gap) -->
+    <div class="mx-auto flex w-full max-w-7xl flex-col space-y-9">
       <SetupPromptBanner />
 
-      <template v-if="charsLoading || chatsLoading">
-        <div class="flex flex-1 items-center justify-center py-16">
-          <AppIcon
-            name="i-lucide-loader-circle"
-            class="size-6 animate-spin text-muted-foreground"
-          />
-        </div>
-      </template>
-      <template v-else-if="characters.length === 0 && chatSessions.length === 0">
-        <div class="flex flex-1 animate-fade-in-up flex-col" style="animation-delay: 80ms">
-          <EmptyState
-            icon="i-lucide-sparkles"
-            title="Welcome to The Bannered Mare"
-            description="Start your journey by creating your first character loadout, or import characters from SillyTavern."
-            action-label="Create Your First Character"
-            @action="router.push('/characters/create')"
-          />
-        </div>
-      </template>
-      <template v-else>
-        <!-- Continue Your Tale (from API chats) -->
-        <div
-          v-if="chatSessions.length > 0"
-          class="animate-fade-in-up"
-          style="animation-delay: 80ms"
-        >
-          <ContinueTaleSection :sessions="chatSessions" :loading="chatsLoading" />
-        </div>
+      <div
+        v-if="chatsError || charactersError"
+        role="alert"
+        class="flex flex-wrap items-center gap-3 rounded-lg border border-error/30 p-3"
+      >
+        <p>{{ $t("common.error") }}</p>
+        <button class="btn btn-ghost" @click="retry">{{ $t("chat.error.retry") }}</button>
+      </div>
+      <div
+        v-if="chatsLoading || charsLoading"
+        class="flex items-center justify-center py-6"
+        role="status"
+      >
+        <AppIcon name="i-lucide-loader-circle" class="size-6 animate-spin text-muted-foreground" />
+        <span class="sr-only">{{ $t("home.loadingLibrary") }}</span>
+      </div>
 
-        <!-- Discover Characters (from API characters) -->
-        <div v-if="characters.length > 0" class="animate-fade-in-up" style="animation-delay: 160ms">
-          <DiscoverSection
-            :characters="characters"
-            :categories="CATEGORIES"
-            :loading="charsLoading"
-            browse-all-to="/characters"
-          />
+      <ContinueTaleSection v-if="chatSessions.length" :sessions="chatSessions" />
+      <div
+        v-else-if="!chatsLoading && !charsLoading && !chatsError && !charactersError"
+        class="rounded-lg bg-base-200 p-6 sm:p-10"
+      >
+        <h1 class="mb-2 font-story text-4xl">{{ $t("home.firstTale") }}</h1>
+        <p class="mb-5 text-muted-foreground">{{ $t("home.tagline") }}</p>
+        <div class="flex flex-wrap gap-2">
+          <RouterLink v-if="characters.length" to="/characters" class="btn btn-primary">{{
+            $t("home.discoverCharacters")
+          }}</RouterLink>
+          <RouterLink v-else to="/characters/create" class="btn btn-primary">{{
+            $t("characters.createNew")
+          }}</RouterLink>
+          <RouterLink v-if="!characters.length" to="/characters" class="btn btn-ghost">{{
+            $t("characters.importBtn")
+          }}</RouterLink>
         </div>
-      </template>
+      </div>
+
+      <DiscoverSection v-if="characters.length" :characters="characters" />
     </div>
   </PageContainer>
 </template>
