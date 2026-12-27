@@ -114,3 +114,11 @@ class AsyncMessageRepository(AsyncBaseRepository[Message]):
         stmt = select(Message).where(Message.id == message_id, Message.chat_id == chat_id)
         result = await self.db.execute(stmt)
         return result.scalars().first()
+
+    async def find_bookmarked(self, chat_id: str | None = None) -> list[Message]:
+        """Find saved passages, newest first."""
+        stmt = select(Message).where(Message.is_bookmarked.is_(True))
+        if chat_id is not None:
+            stmt = stmt.where(Message.chat_id == chat_id)
+        result = await self.db.execute(stmt.order_by(Message.created_at.desc(), Message.id.desc()))
+        return list(result.scalars().all())

@@ -21,6 +21,7 @@ function makeMessage(overrides: Partial<Message> = {}): Message {
     role: "assistant",
     content: "Hail, traveler.",
     active_index: 0,
+    is_bookmarked: false,
     created_at: "2026-07-16T12:00:00Z",
     ...overrides,
   };

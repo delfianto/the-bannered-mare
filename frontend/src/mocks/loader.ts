@@ -147,6 +147,7 @@ class ConversationCache {
       role: msg.role,
       content: msg.content.trim(),
       active_index: 0,
+      is_bookmarked: false,
       created_at: timestamps[index],
     }));
   }
@@ -170,6 +171,7 @@ export function loadConversation(
     role: msg.role,
     content: msg.content.trim(),
     active_index: 0,
+    is_bookmarked: false,
     created_at: timestamps[index],
   }));
 }

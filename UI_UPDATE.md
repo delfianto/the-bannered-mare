@@ -14,9 +14,9 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 | --- | --- | ---: |
 | P0 | Read, navigate and write comfortably on desktop and mobile | 4/4 |
 | P1 | Resume a tale, discover characters and find tools | 4/4 |
-| P2 | Consult the world and navigate longer stories | 0/3 |
+| P2 | Consult the world and navigate longer stories | 1/3 |
 | P3 | Explore alternate histories and optional sound | 0/2 |
-| Total | All proposed work | 8/13 |
+| Total | All proposed work | 9/13 |
 
 ### Delivery checklist
 
@@ -28,7 +28,7 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 - [x] [UI-06](#ui-06) **P1 · M · Verified** — Scene artwork and chapter presentation. Depends on UI-03 for chat integration.
 - [x] [UI-07](#ui-07) **P1 · M · Verified** — Cast gallery and character introductions. Depends on UI-02.
 - [x] [UI-08](#ui-08) **P1 · M · Verified** — Library, world building and Workshop navigation. Depends on UI-01 and UI-02.
-- [ ] [UI-09](#ui-09) **P2 · M · Discovery** — Scene drawer, references and saved passages. Depends on UI-03 and UI-08.
+- [x] [UI-09](#ui-09) **P2 · M · Verified** — Scene drawer, references and saved passages. Depends on UI-03 and UI-08.
 - [ ] [UI-10](#ui-10) **P2 · L · Discovery** — Chapters, navigation and recaps. Depends on UI-06 and a persistence decision.
 - [ ] [UI-11](#ui-11) **P2 · L · Planned** — Cinematic mode. Depends on UI-03 and UI-06.
 - [ ] [UI-12](#ui-12) **P3 · L · Discovery** — Persistent timeline branches. Requires a backend design.
@@ -386,6 +386,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-06 | Codex | Verified | Scene artwork commit | Original archive illustration generated for this project and shipped as a 94 KiB WebP. Browser-local choice, text-only fallback and per-tale isolation verified. The Nerys mock opts in by default. 476 unit tests and 46 browser tests passed. |
 | 2026-12-28 | UI-07 | Codex | Verified | Character gallery commit | 480 unit tests and 46 browser tests passed. Existing card greetings can be previewed, with the existing default used when creating a tale. Prior tales use the character filter. Gallery filters and scroll restore on return. |
 | 2026-12-28 | UI-08 | Codex | Verified | Workshop navigation commit | Play and World building links share the sidebar and mobile drawer. Workshop links to existing editors and adds a direct Logs link. 480 unit tests and 48 browser tests passed. |
+| 2026-12-28 | UI-09 | Codex | Verified | Saved passages commit | Added durable message bookmarks and the scene notes drawer. Browser tests verify save, reload, source jump and removal. PostgreSQL migration and drift check passed. Passage deletion remains intentionally unavailable and no location is inferred. |
 
 ## Research and references
 

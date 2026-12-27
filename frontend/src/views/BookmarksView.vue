@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { usePassageBookmarks } from "@/composables/usePassageBookmarks";
+import { useAppToast } from "@/composables/useToast";
 import { useBookmarks } from "@/composables/useBookmarks";
 import NarrativeText from "@/components/chat/NarrativeText.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
@@ -9,6 +11,17 @@ import { timeAgo as timeAgoUtil } from "@/utils/date";
 
 const { t } = useI18n();
 const { characters, sessions, messages, loading, totalCount } = useBookmarks();
+const { setSaved, pending } = usePassageBookmarks();
+const toast = useAppToast();
+
+async function removePassage(id: string) {
+  try {
+    const message = await setSaved(id, false);
+    if (message) messages.value = messages.value.filter((item) => item.id !== id);
+  } catch {
+    toast.error(t("chat.bookmarkFailed"));
+  }
+}
 
 const scrollContainer = ref<HTMLElement | null>(null);
 
@@ -187,9 +200,6 @@ function timeAgo(dateStr: string): string {
             class="group animate-fade-in-up rounded-xl border bg-base-200/50 p-5 transition-all hover:shadow-lg"
             :style="{ animationDelay: `${i * 60 + 300}ms` }"
           >
-            <!-- Message header — the /bookmarks/messages endpoint is a backend
-                 stub (always empty) returning MessageResponse, so only its
-                 contract fields are shown until pinned-message enrichment lands. -->
             <div class="mb-3 flex items-start justify-between">
               <span class="text-3xs tracking-widest text-muted-foreground uppercase">
                 {{ msg.role }}
@@ -203,9 +213,19 @@ function timeAgo(dateStr: string): string {
             <NarrativeText :content="msg.content" />
 
             <!-- Footer -->
-            <div class="mt-4 flex items-center justify-end border-t border-border/30 pt-3">
+            <div
+              class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/30 pt-3"
+            >
+              <RouterLink
+                :to="{ name: 'chat', params: { chatId: msg.chat_id }, query: { passage: msg.id } }"
+                class="btn btn-ghost"
+              >
+                {{ $t("chat.openPassage") }}
+              </RouterLink>
               <button
-                class="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-error"
+                class="btn btn-ghost min-h-11"
+                :disabled="pending.has(msg.id)"
+                @click="removePassage(msg.id)"
                 :aria-label="$t('bookmarks.removeBookmark')"
               >
                 <AppIcon name="i-lucide-trash-2" class="size-4" />

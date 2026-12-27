@@ -317,3 +317,25 @@ test("opens Workshop tools through the same navigation on desktop and mobile", a
   await page.getByRole("link", { name: "Personas", exact: true }).click();
   await expect(page).toHaveURL(/\/loadouts\?tab=personas$/);
 });
+
+test("saves a passage, opens it from Bookmarks after reload and removes it", async ({
+  page,
+  api,
+}) => {
+  await page.goto(`/chats/${api.db.chats[0].id}`);
+  await page.getByLabel("Passage actions", { exact: true }).click();
+  await page.getByRole("button", { name: "Bookmark", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Scene notes" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Scene notes" }).getByText("Welcome, traveler."),
+  ).toBeVisible();
+  await page.goto("/bookmarks");
+  await page.getByRole("link", { name: "Open passage" }).click();
+  const anchor = page.locator("[data-message-id]").first();
+  await expect(anchor).toBeFocused();
+  await page.goto("/bookmarks");
+  await page.getByRole("button", { name: "Remove bookmark" }).click();
+  await expect(page.getByRole("link", { name: "Open passage" })).toHaveCount(0);
+});

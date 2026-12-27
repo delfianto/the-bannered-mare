@@ -10,6 +10,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openTales: [];
   openMenu: [];
+  openNotes: [];
 }>();
 
 function avatarSrc(): string {
@@ -55,6 +56,14 @@ function avatarSrc(): string {
     </div>
 
     <div class="flex items-center justify-self-end">
+      <button
+        class="btn btn-ghost btn-square min-h-11 min-w-11"
+        :aria-label="$t('chat.sceneNotes')"
+        :title="$t('chat.sceneNotes')"
+        @click="emit('openNotes')"
+      >
+        <AppIcon name="i-lucide-book-open" class="size-4" />
+      </button>
       <button
         :aria-label="$t('chat.sessionMenu')"
         class="flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"

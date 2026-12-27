@@ -46,6 +46,7 @@ function createApi(streamServer: Awaited<ReturnType<typeof createStreamServer>>)
           role: "assistant",
           content: "Welcome, traveler.",
           active_index: 0,
+          is_bookmarked: false,
           created_at: timestamp,
         },
       ]);
@@ -147,8 +148,16 @@ export const test = base.extend<{ api: BrowserApi }>({
             "/api/data-bank/": [],
             "/api/bookmarks/characters": [],
             "/api/bookmarks/sessions": [],
-            "/api/bookmarks/messages": [],
           };
+          if (path === "/api/bookmarks/messages") {
+            const chatId = url.searchParams.get("chat_id");
+            return list(
+              api.db.chats
+                .filter((tale) => !chatId || tale.id === chatId)
+                .flatMap((tale) => api.history(tale.id))
+                .filter((message) => message.is_bookmarked),
+            );
+          }
           if (path === "/api/chats" && url.searchParams.has("character_id")) {
             return list(
               api.db.chats.filter(
@@ -276,6 +285,15 @@ export const test = base.extend<{ api: BrowserApi }>({
         if (method === "POST" && /^\/api\/chats\/[^/]+\/messages\/suggestions$/.test(path)) {
           return json({ suggestions: ["Where does this path lead?"] });
         }
+        const bookmark = path.match(/^\/api\/bookmarks\/messages\/([^/]+)$/);
+        if (method === "PUT" && bookmark) {
+          const message = api.db.chats
+            .flatMap((tale) => api.history(tale.id))
+            .find((item) => item.id === bookmark[1]);
+          if (!message) return json({ detail: "Passage not found" }, 404);
+          message.is_bookmarked = body.is_bookmarked === true;
+          return json(message);
+        }
         const send = path.match(/^\/api\/chats\/([^/]+)\/messages$/);
         if (send && method === "POST") {
           const id = send[1];
@@ -287,6 +305,7 @@ export const test = base.extend<{ api: BrowserApi }>({
               role: "user",
               content: String(body.content ?? ""),
               active_index: 0,
+              is_bookmarked: false,
               created_at: timestamp,
             });
           if (api.failGeneration) {
@@ -299,6 +318,7 @@ export const test = base.extend<{ api: BrowserApi }>({
             role: "assistant" as const,
             content: "The archive opens. Your journey begins.",
             active_index: 0,
+            is_bookmarked: false,
             created_at: timestamp,
           };
           const controlled = api.pendingStreams.shift();

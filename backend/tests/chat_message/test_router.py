@@ -448,3 +448,29 @@ async def test_activate_alternative_wrong_chat_returns_404(
         )
 
     assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_bookmarks_save_scope_and_remove_passage(
+    async_db_session: AsyncSession, async_test_chat_id: str
+):
+    message = Message(chat_id=async_test_chat_id, role=MessageRole.USER, content="Save this line.")
+    async_db_session.add(message)
+    await async_db_session.commit()
+    endpoint = f"/api/bookmarks/messages/{message.id}"
+    async with _asgi_client() as client:
+        missing = await client.put("/api/bookmarks/messages/absent", json={"is_bookmarked": True})
+        assert missing.status_code == 404
+        for _ in range(2):
+            saved = await client.put(endpoint, json={"is_bookmarked": True})
+            assert saved.status_code == 200
+            assert saved.json()["is_bookmarked"] is True
+        result = await client.get("/api/bookmarks/messages", params={"chat_id": async_test_chat_id})
+        assert [item["id"] for item in result.json()["items"]] == [message.id]
+        unrelated = await client.get("/api/bookmarks/messages", params={"chat_id": "another"})
+        assert unrelated.json()["items"] == []
+        removed = await client.put(endpoint, json={"is_bookmarked": False})
+        assert removed.json()["is_bookmarked"] is False
+        result = await client.get("/api/bookmarks/messages")
+        assert result.json()["items"] == []
+        assert await async_db_session.get(Message, message.id) is not None

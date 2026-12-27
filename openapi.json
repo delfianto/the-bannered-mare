@@ -5383,8 +5383,26 @@
           "bookmarks"
         ],
         "summary": "Get Bookmarked Messages",
-        "description": "Get all pinned message fragments (placeholder until pinning lands).",
+        "description": "List saved passages, optionally scoped to one tale.",
         "operationId": "get_bookmarked_messages_api_bookmarks_messages_get",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chat Id"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -5392,6 +5410,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedResponse_MessageResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookmarks/messages/{message_id}": {
+      "put": {
+        "tags": [
+          "bookmarks"
+        ],
+        "summary": "Update Message Bookmark",
+        "description": "Save or unsave a passage.",
+        "operationId": "update_message_bookmark_api_bookmarks_messages__message_id__put",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageBookmarkUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -5937,6 +6018,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -5956,6 +6038,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "PNG or JSON character card file"
@@ -5971,6 +6054,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "SillyTavern chat-completion preset .json"
@@ -6021,6 +6105,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -6226,6 +6311,7 @@
             "anyOf": [
               {
                 "type": "string",
+                "format": "binary",
                 "contentMediaType": "application/octet-stream"
               },
               {
@@ -8447,6 +8533,20 @@
         "title": "LorebookUpdate",
         "description": "Schema for updating a lorebook"
       },
+      "MessageBookmarkUpdate": {
+        "properties": {
+          "is_bookmarked": {
+            "type": "boolean",
+            "title": "Is Bookmarked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_bookmarked"
+        ],
+        "title": "MessageBookmarkUpdate",
+        "description": "Desired bookmark state for a passage."
+      },
       "MessageCreate": {
         "properties": {
           "content": {
@@ -8508,6 +8608,11 @@
             "type": "integer",
             "title": "Active Index",
             "default": 0
+          },
+          "is_bookmarked": {
+            "type": "boolean",
+            "title": "Is Bookmarked",
+            "default": false
           },
           "created_at": {
             "type": "string",

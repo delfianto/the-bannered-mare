@@ -116,6 +116,7 @@ export function useChatMessages(
       role: "assistant",
       content: "",
       active_index: 0,
+      is_bookmarked: false,
       created_at: new Date().toISOString(),
       chat_id: getChatId()!,
     };
@@ -305,6 +306,7 @@ export function useChatMessages(
       role: "user",
       content: content,
       active_index: 0,
+      is_bookmarked: false,
       created_at: new Date().toISOString(),
       chat_id: chatId,
     };

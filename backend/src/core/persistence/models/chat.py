@@ -59,6 +59,10 @@ class Message(BaseModel):
         comment="Index of the currently active alternative (0 = original)",
     )
 
+    is_bookmarked: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false", nullable=False
+    )
+
     chat: Mapped[Chat] = relationship(back_populates="messages")
     alternatives: Mapped[list[MessageAlternative]] = relationship(
         back_populates="message",

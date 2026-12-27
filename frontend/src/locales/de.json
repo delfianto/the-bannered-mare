@@ -297,6 +297,10 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "sceneNotes": "Szenennotizen",
+    "bookmarkFailed": "Gespeicherte Passagen konnten nicht aktualisiert werden",
+    "openPassage": "Passage öffnen",
+    "passageMissing": "Diese Passage ist nicht mehr verfügbar",
     "sceneArt": "Szenenbild",
     "noSceneArt": "Kein Bild",
     "sceneArchive": "Archiv bei Kerzenschein",

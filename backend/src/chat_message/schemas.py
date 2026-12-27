@@ -38,6 +38,7 @@ class MessageResponse(MessageBase):
     token_count: int | None = None
     reasoning_content: str | None = None
     active_index: int = 0
+    is_bookmarked: bool = False
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

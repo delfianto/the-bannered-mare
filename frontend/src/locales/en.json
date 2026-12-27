@@ -297,6 +297,10 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "sceneNotes": "Scene notes",
+    "bookmarkFailed": "Could not update saved passages",
+    "openPassage": "Open passage",
+    "passageMissing": "This passage is no longer available",
     "sceneArt": "Scene artwork",
     "noSceneArt": "No artwork",
     "sceneArchive": "Candlelit archive",

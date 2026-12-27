@@ -6,6 +6,14 @@ type CharacterResponse = components["schemas"]["CharacterResponse"];
 type ChatResponse = components["schemas"]["ChatResponse"];
 type MessageResponse = components["schemas"]["MessageResponse"];
 
+export async function listSavedPassages(chatId?: string) {
+  const { data, error } = await client.GET("/api/bookmarks/messages", {
+    params: { query: { chat_id: chatId } },
+  });
+  if (error) throw extractApiError(error, "Failed to load saved passages");
+  return data?.items ?? [];
+}
+
 export function useBookmarks() {
   const characters = ref<CharacterResponse[]>([]);
   const sessions = ref<ChatResponse[]>([]);
@@ -25,15 +33,15 @@ export function useBookmarks() {
       const [charRes, sessRes, msgRes] = await Promise.all([
         client.GET("/api/bookmarks/characters"),
         client.GET("/api/bookmarks/sessions"),
-        client.GET("/api/bookmarks/messages"),
+        listSavedPassages(),
       ]);
 
-      const firstError = charRes.error || sessRes.error || msgRes.error;
+      const firstError = charRes.error || sessRes.error;
       if (firstError) throw extractApiError(firstError, "Failed to load bookmarks");
 
       characters.value = charRes.data?.items ?? [];
       sessions.value = sessRes.data?.items ?? [];
-      messages.value = msgRes.data?.items ?? [];
+      messages.value = msgRes;
     } catch (err) {
       error.value = err instanceof Error ? err : new Error("Failed to load bookmarks");
     } finally {

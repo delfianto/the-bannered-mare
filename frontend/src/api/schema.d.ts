@@ -1554,10 +1554,30 @@ export interface paths {
     };
     /**
      * Get Bookmarked Messages
-     * @description Get all pinned message fragments (placeholder until pinning lands).
+     * @description List saved passages, optionally scoped to one tale.
      */
     get: operations["get_bookmarked_messages_api_bookmarks_messages_get"];
     put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/bookmarks/messages/{message_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update Message Bookmark
+     * @description Save or unsave a passage.
+     */
+    put: operations["update_message_bookmark_api_bookmarks_messages__message_id__put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1803,6 +1823,7 @@ export interface components {
     Body_import_character_api_characters_import_post: {
       /**
        * File
+       * Format: binary
        * @description PNG or JSON character card file
        */
       file: string;
@@ -1811,6 +1832,7 @@ export interface components {
     Body_import_st_preset_api_presets_import_post: {
       /**
        * File
+       * Format: binary
        * @description SillyTavern chat-completion preset .json
        */
       file: string;
@@ -2768,6 +2790,14 @@ export interface components {
       is_global?: boolean | null;
     };
     /**
+     * MessageBookmarkUpdate
+     * @description Desired bookmark state for a passage.
+     */
+    MessageBookmarkUpdate: {
+      /** Is Bookmarked */
+      is_bookmarked: boolean;
+    };
+    /**
      * MessageCreate
      * @description Schema for creating a new message (user message)
      */
@@ -2803,6 +2833,11 @@ export interface components {
        * @default 0
        */
       active_index: number;
+      /**
+       * Is Bookmarked
+       * @default false
+       */
+      is_bookmarked: boolean;
       /**
        * Created At
        * Format: date-time
@@ -7558,7 +7593,9 @@ export interface operations {
   };
   get_bookmarked_messages_api_bookmarks_messages_get: {
     parameters: {
-      query?: never;
+      query?: {
+        chat_id?: string | null;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -7572,6 +7609,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PaginatedResponse_MessageResponse_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_message_bookmark_api_bookmarks_messages__message_id__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        message_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageBookmarkUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

@@ -13,6 +13,8 @@ const props = defineProps<{
   alternativeCount?: number;
   currentAltIndex?: number;
   streaming?: boolean;
+  canBookmark?: boolean;
+  bookmarkPending?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -98,6 +100,12 @@ function handleEditKeydown(e: KeyboardEvent) {
     />
 
     <div :class="chronicle ? 'min-w-0' : 'w-full min-w-0'">
+      <AppIcon
+        v-if="message.is_bookmarked"
+        name="i-lucide-bookmark"
+        class="float-end size-4 text-primary"
+        :aria-label="$t('bookmarks.pinnedFragments')"
+      />
       <p v-if="characterName || isUser" class="mb-1 text-xs font-medium text-base-content/70">
         {{ characterName || $t("chat.you") }}
       </p>
@@ -188,6 +196,16 @@ function handleEditKeydown(e: KeyboardEvent) {
                 @click="handleAction('alternatives')"
               >
                 {{ $t("chat.alternatives") }}
+              </button>
+              <button
+                v-if="canBookmark"
+                class="btn btn-ghost justify-start"
+                :disabled="bookmarkPending"
+                @click="handleAction('bookmark')"
+              >
+                {{
+                  $t(message.is_bookmarked ? "bookmarks.removeBookmark" : "chat.actions.bookmark")
+                }}
               </button>
               <time class="px-3 py-2 text-xs text-muted-foreground" :datetime="message.created_at">
                 {{ formattedTime }}

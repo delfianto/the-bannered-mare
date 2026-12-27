@@ -297,6 +297,10 @@
     "cancelSelection": "Cancelar selección"
   },
   "chat": {
+    "sceneNotes": "Notas de la escena",
+    "bookmarkFailed": "No se pudieron actualizar los pasajes guardados",
+    "openPassage": "Abrir pasaje",
+    "passageMissing": "Este pasaje ya no está disponible",
     "sceneArt": "Ilustración de la escena",
     "noSceneArt": "Sin ilustración",
     "sceneArchive": "Archivo a la luz de las velas",

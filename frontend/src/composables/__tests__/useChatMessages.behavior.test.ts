@@ -15,6 +15,7 @@ const message = (id = "m", content = "Original"): Message => ({
   role: "assistant",
   content,
   active_index: 0,
+  is_bookmarked: false,
   created_at: "2026-10-23T00:00:00Z",
 });
 function setup(chatId = ref<string | null>("c")) {

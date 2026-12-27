@@ -22,6 +22,10 @@ import MoodChips from "@/components/chat/MoodChips.vue";
 import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
 import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
+import SceneNotes from "@/components/chat/SceneNotes.vue";
+import { listSavedPassages } from "@/composables/useBookmarks";
+import { usePassageBookmarks } from "@/composables/usePassageBookmarks";
+import type { Message } from "@/types/chat";
 import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
 
@@ -49,6 +53,12 @@ const {
 // ChatHeader stays presentational; the drawer sources its own picker lists.
 const drawerOpen = ref(false);
 const tales = ref<InstanceType<typeof NavigationDrawer> | null>(null);
+const notes = ref<InstanceType<typeof NavigationDrawer> | null>(null);
+const notesOpen = ref(false);
+const noteBookmarks = ref<Message[]>([]);
+const { pending: bookmarkPending, setSaved } = usePassageBookmarks();
+let notesRevision = 0;
+
 const readingPane = ref<HTMLElement | null>(null);
 const { width } = useElementSize(readingPane);
 const { fontSize } = useFontSize();
@@ -232,6 +242,73 @@ let suggestionRevision = 0;
 
 const toast = useAppToast();
 
+async function openNotes() {
+  notesOpen.value = true;
+  notes.value?.open();
+  const revision = ++notesRevision;
+  try {
+    const bookmarks = await listSavedPassages(activeSessionId.value);
+    if (revision === notesRevision) noteBookmarks.value = bookmarks;
+  } catch {
+    if (revision === notesRevision) toast.error(t("chat.bookmarkFailed"));
+  }
+}
+
+function closeNotes() {
+  notesRevision++;
+  notesOpen.value = false;
+  noteBookmarks.value = [];
+  notes.value?.close();
+}
+
+let jumpRevision = 0;
+async function jumpToPassage(id: string) {
+  closeNotes();
+  const revision = ++jumpRevision;
+  nearLatest.value = false;
+  while (
+    revision === jumpRevision &&
+    hasMore.value &&
+    !messages.value.some((message) => message.id === id)
+  ) {
+    const first = messages.value[0]?.id;
+    await loadMore();
+    if (first === messages.value[0]?.id) break;
+  }
+  await nextTick();
+  if (revision !== jumpRevision) return;
+  const passage = Array.from(
+    messageListRef.value?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [],
+  ).find((element) => element.dataset.messageId === id);
+  if (!passage) {
+    toast.info(t("chat.passageMissing"));
+    return;
+  }
+  passage.scrollIntoView({ block: "start" });
+  passage.tabIndex = -1;
+  passage.focus({ preventScroll: true });
+  updateScrollState();
+}
+
+watch(activeSessionId, () => {
+  jumpRevision++;
+  closeNotes();
+});
+watch(
+  [() => route.query.passage, messagesLoading, activeSession],
+  ([id, loading, session], previous) => {
+    if (
+      typeof id === "string" &&
+      !loading &&
+      session &&
+      (!previous || id !== previous[0] || previous[1] || session.id !== previous[2]?.id)
+    ) {
+      void jumpToPassage(id);
+    }
+  },
+  { immediate: true },
+);
+
 async function handlePassageAction(id: string, action: string) {
   if (action === "regen") {
     if (messages.value.at(-1)?.id === id) await regenerate();
@@ -243,6 +320,16 @@ async function handlePassageAction(id: string, action: string) {
       toast.success(t("common.copied"));
     } catch {
       toast.error(t("chat.copyFailed"));
+    }
+  } else if (action === "bookmark") {
+    const message = messages.value.find((item) => item.id === id);
+    if (!message) return;
+    try {
+      const saved = await setSaved(id, !message.is_bookmarked);
+      const current = messages.value.find((item) => item.id === id);
+      if (saved && current) current.is_bookmarked = saved.is_bookmarked;
+    } catch {
+      toast.error(t("chat.bookmarkFailed"));
     }
   } else if (action === "alternatives") {
     const session = activeSessionId.value;
@@ -494,8 +581,23 @@ async function handleEditMessage(messageId: string, content: string) {
         :character="activeSession.character"
         :session-title="activeSession.title || $t('chat.untitled')"
         @open-tales="tales?.open()"
+        @open-notes="openNotes"
         @open-menu="drawerOpen = true"
       />
+
+      <NavigationDrawer ref="notes" end :label="t('chat.sceneNotes')" @close="closeNotes">
+        <SceneNotes
+          v-if="notesOpen"
+          :key="activeSession.id"
+          :chat-id="activeSession.id"
+          :character-id="activeSession.character.id"
+          :character-name="activeSession.character.name"
+          :persona-name="personaName"
+          :bookmarks="noteBookmarks"
+          @jump="jumpToPassage"
+          @navigate="closeNotes"
+        />
+      </NavigationDrawer>
 
       <ChatDrawer
         :show="drawerOpen"
@@ -584,6 +686,8 @@ async function handleEditMessage(messageId: string, content: string) {
             :key="msg.id"
             :message="msg"
             :chronicle="chronicle"
+            :can-bookmark="!isGenerating"
+            :bookmark-pending="bookmarkPending.has(msg.id)"
             :can-regenerate="!isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
             :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
             :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"

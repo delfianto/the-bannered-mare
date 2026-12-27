@@ -297,6 +297,10 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "sceneNotes": "Notes de scène",
+    "bookmarkFailed": "Impossible de mettre à jour les passages enregistrés",
+    "openPassage": "Ouvrir le passage",
+    "passageMissing": "Ce passage n’est plus disponible",
     "sceneArt": "Illustration de scène",
     "noSceneArt": "Aucune illustration",
     "sceneArchive": "Archives aux chandelles",

@@ -290,3 +290,64 @@ it("loads a direct link outside the first page and keeps the existing session se
   await vi.waitFor(() => expect(wrapper.text()).toContain(target.title));
   expect(wrapper.text()).toContain("Welcome, traveler.");
 });
+
+it("persists bookmark changes and opens a saved passage from scene notes", async () => {
+  const { db } = chatApi();
+  const chat = db.chats[0];
+  let saved = false;
+  let fail = false;
+  const passage = {
+    id: "assistant",
+    role: "assistant",
+    chat_id: chat.id,
+    content: "Welcome, traveler.",
+    created_at: new Date().toISOString(),
+  };
+  server.use(
+    http.put("/api/bookmarks/messages/assistant", async ({ request }) => {
+      if (fail) return HttpResponse.json({ detail: "Unavailable" }, { status: 503 });
+      saved = ((await request.json()) as { is_bookmarked: boolean }).is_bookmarked;
+      return HttpResponse.json({ ...passage, is_bookmarked: saved });
+    }),
+    http.get("/api/bookmarks/messages", () => HttpResponse.json({ items: saved ? [passage] : [] })),
+  );
+  const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(passage.content));
+  await button(wrapper, t("chat.actions.bookmark")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(t("bookmarks.removeBookmark")));
+  expect(saved).toBe(true);
+  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+  const notes = new DOMWrapper(
+    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
+  );
+  await vi.waitFor(() => expect(notes.text()).toContain(passage.content));
+  await button(notes, passage.content).trigger("click");
+  await vi.waitFor(() => expect(notes.element.open).toBe(false));
+  fail = true;
+  await button(wrapper, t("bookmarks.removeBookmark")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.bookmarkFailed"))).toBe(
+      true,
+    ),
+  );
+  expect(saved).toBe(true);
+});
+
+it("reports an unavailable saved passage without changing the draft", async () => {
+  const { db } = chatApi();
+  const { wrapper, router } = await mountView(
+    ChatView,
+    `/chats/${db.chats[0].id}`,
+    "/chats/:chatId",
+    "chat",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  await wrapper.get("textarea").setValue("My unfinished thought");
+  await router.replace({ query: { passage: "absent" } });
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.passageMissing"))).toBe(
+      true,
+    ),
+  );
+  expect(wrapper.get("textarea").element.value).toBe("My unfinished thought");
+});

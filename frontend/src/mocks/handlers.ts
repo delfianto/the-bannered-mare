@@ -14,14 +14,28 @@ import { promptTemplates, templateFragments } from "@/mocks/data/prompt-template
 import { promptFragments } from "@/mocks/data/prompt-fragments";
 import { lorebooks } from "@/mocks/data/lorebooks";
 import { llmLogs } from "@/mocks/data/llm-logs";
-import {
-  bookmarkedCharacters,
-  bookmarkedSessions,
-  bookmarkedMessages,
-} from "@/mocks/data/bookmarks";
+import { bookmarkedCharacters, bookmarkedSessions } from "@/mocks/data/bookmarks";
 import { conversationCache } from "@/mocks/loader";
 import "@/mocks/data/messages"; // Initialize registrations
 import type { components } from "@/api/schema";
+
+type MockMessage = components["schemas"]["MessageResponse"];
+const seenMessages = new Map<string, MockMessage>();
+const storedBookmarkKey = "mock-saved-passages";
+let storedBookmarks: MockMessage[] = [];
+
+function getMockBookmarks(): MockMessage[] {
+  const stored = globalThis.localStorage?.getItem(storedBookmarkKey);
+  return stored ? (JSON.parse(stored) as MockMessage[]) : storedBookmarks;
+}
+
+function withMockBookmarks(messages: MockMessage[]) {
+  const saved = new Set(getMockBookmarks().map((item) => item.id));
+  return messages.map((message) => {
+    seenMessages.set(message.id, message);
+    return { ...message, is_bookmarked: saved.has(message.id) };
+  });
+}
 
 type Chat = components["schemas"]["ChatResponse"];
 type Character = components["schemas"]["CharacterResponse"];
@@ -382,13 +396,15 @@ export const handlers = [
         await delay(100);
         const mockMsg = {
           id: `msg-default-${chatId}`,
+          active_index: 0,
+          is_bookmarked: false,
           chat_id: chatId,
           role: "assistant" as const,
           content: `[Mock] This conversation with ${chatExists.title} hasn't been implemented in YAML yet. This is a placeholder message.`,
           created_at: new Date().toISOString(),
         };
         return HttpResponse.json({
-          items: [mockMsg],
+          items: withMockBookmarks([mockMsg]),
           meta: {
             limit,
             has_more: false,
@@ -428,7 +444,7 @@ export const handlers = [
     }
 
     return HttpResponse.json({
-      items: result.messages,
+      items: withMockBookmarks(result.messages),
       meta: {
         limit,
         has_more: result.hasMore,
@@ -2160,9 +2176,23 @@ export const handlers = [
     return HttpResponse.json(bookmarkEnvelope(bookmarkedSessions));
   }),
 
-  http.get("/api/bookmarks/messages", async () => {
-    await delay(150);
-    return HttpResponse.json(bookmarkEnvelope(bookmarkedMessages));
+  http.get("/api/bookmarks/messages", ({ request }) => {
+    const chatId = new URL(request.url).searchParams.get("chat_id");
+    return HttpResponse.json(
+      bookmarkEnvelope(getMockBookmarks().filter((item) => !chatId || item.chat_id === chatId)),
+    );
+  }),
+  http.put("/api/bookmarks/messages/:messageId", async ({ request, params }) => {
+    const saved = getMockBookmarks();
+    const id = String(params.messageId);
+    const message = seenMessages.get(id) ?? saved.find((item) => item.id === id);
+    if (!message) return HttpResponse.json({ detail: "Passage not found" }, { status: 404 });
+    const body = (await request.json()) as components["schemas"]["MessageBookmarkUpdate"];
+    const updated = { ...message, is_bookmarked: body.is_bookmarked };
+    storedBookmarks = saved.filter((item) => item.id !== id);
+    if (updated.is_bookmarked) storedBookmarks.unshift(updated);
+    globalThis.localStorage?.setItem(storedBookmarkKey, JSON.stringify(storedBookmarks));
+    return HttpResponse.json(updated);
   }),
 ];
 

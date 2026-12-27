@@ -214,3 +214,25 @@ it("reflects saved scene artwork on Home while keeping the title available witho
   expect((image.element as HTMLImageElement).style.display).toBe("none");
   localStorage.removeItem("scene-artwork");
 });
+
+it("removes a persisted passage from the bookmarks collection", async () => {
+  const { db } = installAppApi();
+  const saved = {
+    id: "saved",
+    chat_id: db.chats[0].id,
+    content: "An excerpt",
+    role: "assistant",
+    is_bookmarked: true,
+    created_at: new Date().toISOString(),
+  };
+  server.use(
+    http.get("/api/bookmarks/messages", () => HttpResponse.json({ items: [saved] })),
+    http.put("/api/bookmarks/messages/saved", () =>
+      HttpResponse.json({ ...saved, is_bookmarked: false }),
+    ),
+  );
+  const { wrapper } = await mountView(BookmarksView, "/bookmarks");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(saved.content));
+  await wrapper.get(`button[aria-label="${t("bookmarks.removeBookmark")}"]`).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).not.toContain(saved.content));
+});
