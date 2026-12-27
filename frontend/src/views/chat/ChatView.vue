@@ -10,6 +10,7 @@ import { useI18n } from "vue-i18n";
 import { useChatSessions } from "@/composables/useChatSessions";
 import { useChatMessages } from "@/composables/useChatMessages";
 import { useAppToast } from "@/composables/useToast";
+import { usePersonas } from "@/composables/usePersonas";
 import { useSuggestionSettings } from "@/composables/useSuggestionSettings";
 import ChatSessionList from "@/components/chat/ChatSessionList.vue";
 import ChatHeader from "@/components/chat/ChatHeader.vue";
@@ -210,6 +211,16 @@ const MOOD_CHIPS: MoodChip[] = [
 ];
 
 const inputRef = ref<InstanceType<typeof ParchmentInput> | null>(null);
+const { personas } = usePersonas();
+const personaName = computed(
+  () => personas.value.find((item) => item.id === activeSession.value?.persona_id)?.name,
+);
+const drafts = new Map<string, string>();
+const draftText = ref("");
+const suggestionsOpen = ref(false);
+const pendingSuggestion = ref("");
+let suggestionRevision = 0;
+
 const toast = useAppToast();
 
 async function handlePassageAction(id: string, action: string) {
@@ -231,8 +242,7 @@ async function handlePassageAction(id: string, action: string) {
   }
 }
 
-// #1: model-generated reply candidates (clicking one sends it). Full sentences,
-// rendered as cards rather than pills.
+// Keep suggestions local to the current exchange.
 const replySuggestions = ref<string[]>([]);
 
 // Tone chips: evergreen defaults by default, replaced by scene-specific tones
@@ -244,23 +254,53 @@ const toneChips = computed<MoodChip[]>(() =>
     : MOOD_CHIPS,
 );
 
-function handleSend(text: string) {
+function clearSuggestions() {
+  suggestionRevision++;
+  suggestionsOpen.value = false;
+  pendingSuggestion.value = "";
   replySuggestions.value = [];
   sceneTones.value = [];
+}
+
+watch(
+  activeSessionId,
+  (id, previous) => {
+    if (draftText.value) drafts.set(previous, draftText.value);
+    else drafts.delete(previous);
+    draftText.value = drafts.get(id) ?? "";
+    clearSuggestions();
+  },
+  { flush: "sync" },
+);
+
+watch(isGenerating, (generating) => {
+  if (generating) clearSuggestions();
+});
+
+watch(replySuggestionsEnabled, (enabled) => {
+  if (!enabled) clearSuggestions();
+});
+
+function handleSend(text: string) {
+  clearSuggestions();
   sendMessage(text);
   scrollToBottom();
 }
 
 // #1 — fetch reply candidates (drafted on the main model for quality) as cards.
 async function loadSuggestions() {
+  const revision = suggestionRevision;
   const items = await fetchSuggestions({ mode: "reply", count: 3 });
+  if (revision !== suggestionRevision || isGenerating.value) return;
   if (items.length) replySuggestions.value = items;
   else toast.error(t("chat.suggest.error"));
 }
 
 // Scene-aware tone labels (cheap task model) — replaces the default chips.
 async function loadTones() {
+  const revision = suggestionRevision;
   const items = await fetchSuggestions({ mode: "tones", count: 5 });
+  if (revision !== suggestionRevision || isGenerating.value) return;
   if (items.length) sceneTones.value = items;
   else toast.error(t("chat.suggest.error"));
 }
@@ -281,9 +321,28 @@ watch(showMoodChips, (show) => {
 
 // #2 — draft the user's next line in the chosen tone into the composer.
 async function handleToneSelect(chip: MoodChip) {
+  const revision = suggestionRevision;
   const [draft] = await fetchSuggestions({ mode: "impersonate", tone: chip.label });
-  if (draft) inputRef.value?.setDraft(draft);
+  if (revision !== suggestionRevision || isGenerating.value) return;
+  if (draft) offerSuggestion(draft);
   else toast.error(t("chat.suggest.error"));
+}
+
+function acceptSuggestion(text: string) {
+  draftText.value = text;
+  pendingSuggestion.value = "";
+  suggestionsOpen.value = false;
+  inputRef.value?.focus();
+}
+
+function offerSuggestion(text: string) {
+  if (draftText.value.trim()) pendingSuggestion.value = text;
+  else acceptSuggestion(text);
+}
+
+function toggleSuggestions() {
+  suggestionsOpen.value = !suggestionsOpen.value;
+  if (!suggestionsOpen.value) pendingSuggestion.value = "";
 }
 
 function selectSession(id: string) {
@@ -296,9 +355,6 @@ watch(
   () => route.params.chatId,
   (id) => {
     if (id && typeof id === "string") activeSessionId.value = id;
-    // Suggestions are scene-specific — don't carry them across chats.
-    replySuggestions.value = [];
-    sceneTones.value = [];
   },
 );
 
@@ -550,15 +606,62 @@ async function handleEditMessage(messageId: string, content: string) {
               </div>
             </div>
           </div>
+        </div>
+      </div>
 
-          <!-- Suggestions bar (after the latest assistant reply) -->
-          <div v-if="showMoodChips" class="flex flex-col items-center gap-1.5 py-2">
-            <!-- #1: reply candidates — full lines as cards, click to send -->
-            <template v-if="replySuggestions.length">
+      <button v-if="!nearLatest" class="btn btn-ghost self-center" @click="scrollToBottom">
+        {{ t("chat.latest") }}
+      </button>
+      <!-- Input -->
+      <ParchmentInput
+        ref="inputRef"
+        v-model="draftText"
+        :persona-name="personaName"
+        :generating="isGenerating"
+        @send="handleSend"
+        @stop="stop"
+      >
+        <template #tools>
+          <button
+            v-if="showMoodChips"
+            class="btn btn-ghost min-h-11"
+            :aria-expanded="suggestionsOpen"
+            aria-controls="reply-suggestions"
+            @click="toggleSuggestions"
+          >
+            {{ t("chat.suggest.button") }}
+          </button>
+        </template>
+        <template #suggestions>
+          <div
+            v-if="showMoodChips"
+            v-show="suggestionsOpen"
+            id="reply-suggestions"
+            class="max-h-[min(12rem,25dvh)] overflow-y-auto border-t py-2"
+          >
+            <div v-if="pendingSuggestion" class="flex flex-col gap-2">
+              <p class="font-chat text-story wrap-anywhere">{{ pendingSuggestion }}</p>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  class="btn btn-ghost"
+                  @click="acceptSuggestion(draftText.trimEnd() + '\n\n' + pendingSuggestion)"
+                >
+                  {{ t("chat.insertSuggestion") }}
+                </button>
+                <button class="btn btn-ghost" @click="acceptSuggestion(pendingSuggestion)">
+                  {{ t("chat.replaceDraft") }}
+                </button>
+                <button class="btn btn-ghost" @click="pendingSuggestion = ''">
+                  {{ t("common.cancel") }}
+                </button>
+              </div>
+            </div>
+
+            <template v-else-if="replySuggestions.length">
               <ReplySuggestions
                 :items="replySuggestions"
                 :disabled="isGenerating"
-                @select="handleSend"
+                @select="offerSuggestion"
               />
               <button
                 class="text-3xs text-muted-foreground transition-colors hover:text-primary"
@@ -568,7 +671,6 @@ async function handleEditMessage(messageId: string, content: string) {
               </button>
             </template>
 
-            <!-- #2: tone chips (default or scene-specific) + the two actions -->
             <template v-else>
               <MoodChips :chips="toneChips" :disabled="suggesting" @select="handleToneSelect" />
               <div class="flex items-center gap-4">
@@ -582,10 +684,10 @@ async function handleEditMessage(messageId: string, content: string) {
                     class="size-3.5"
                     :class="{ 'animate-spin': suggesting }"
                   />
-                  {{ suggesting ? $t("chat.suggest.loading") : $t("chat.suggest.button") }}
+                  {{ suggesting ? $t("chat.suggest.loading") : $t("chat.getSuggestions") }}
                 </button>
                 <button
-                  v-if="!autoGenerateTones"
+                  v-if="!autoGenerateTones || !sceneTones.length"
                   :disabled="suggesting"
                   class="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
                   @click="loadTones"
@@ -596,14 +698,8 @@ async function handleEditMessage(messageId: string, content: string) {
               </div>
             </template>
           </div>
-        </div>
-      </div>
-
-      <button v-if="!nearLatest" class="btn btn-ghost self-center" @click="scrollToBottom">
-        {{ t("chat.latest") }}
-      </button>
-      <!-- Input -->
-      <ParchmentInput ref="inputRef" :generating="isGenerating" @send="handleSend" @stop="stop" />
+        </template>
+      </ParchmentInput>
     </div>
 
     <!-- No session selected -->

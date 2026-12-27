@@ -8,22 +8,22 @@ The first release should let a player open a tale, read the last exchange, write
 
 ## Implementation tracker
 
-The audit and concept are complete. **UI-01 through UI-03 have been verified in the automated browser suite.** Priorities, effort and acceptance targets are proposals. The checkboxes below are the source of truth for delivery. Each ID links to its scope and completion criteria.
+The audit and concept are complete. **P0 has been verified in the automated browser suite.** Priorities, effort and acceptance targets are proposals. The checkboxes below are the source of truth for delivery. Each ID links to its scope and completion criteria.
 
 | Milestone | Outcome | Verified |
 | --- | --- | ---: |
-| P0 | Read, navigate and write comfortably on desktop and mobile | 3/4 |
+| P0 | Read, navigate and write comfortably on desktop and mobile | 4/4 |
 | P1 | Resume a tale, discover characters and find tools | 0/4 |
 | P2 | Consult the world and navigate longer stories | 0/3 |
 | P3 | Explore alternate histories and optional sound | 0/2 |
-| Total | All proposed work | 3/13 |
+| Total | All proposed work | 4/13 |
 
 ### Delivery checklist
 
 - [x] [UI-01](#ui-01) **P0 · S · Verified** — Reading layout and session navigation. No dependencies.
 - [x] [UI-02](#ui-02) **P0 · M · Verified** — Mobile and tablet repairs. Coordinate the chat header with UI-01.
 - [x] [UI-03](#ui-03) **P0 · M · Verified** — Chronicle and Dialogue, passage controls and reading position. Depends on UI-01.
-- [ ] [UI-04](#ui-04) **P0 · M · Ready** — Writing surface and editable suggestions. Integrate with UI-02 and UI-03 before release.
+- [x] [UI-04](#ui-04) **P0 · M · Verified** — Writing surface and editable suggestions. Integrate with UI-02 and UI-03 before release.
 - [ ] [UI-05](#ui-05) **P1 · M · Planned** — Story-led Home. Use UI-06 for art, with a text fallback.
 - [ ] [UI-06](#ui-06) **P1 · M · Planned** — Scene artwork and chapter presentation. Depends on UI-03 for chat integration.
 - [ ] [UI-07](#ui-07) **P1 · M · Planned** — Cast gallery and character introductions. Depends on UI-02.
@@ -381,6 +381,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-01 | Codex | Verified | Reading layout commit | Production build and checks, 471 unit tests with coverage, 38 Chromium and mobile Chromium tests including pinning, focus and streaming. |
 | 2026-12-28 | UI-02 | Codex | Verified | Responsive layout commit | Build, checks and 471 unit tests passed. Chromium and mobile emulation passed width and clipping checks at 320, 390, 768, 1024 and 1440px. Physical soft keyboard testing remains in V-05. |
 | 2026-12-28 | UI-03 | Codex | Verified | Chronicle commit | Chronicle is the default when no presentation preference exists. 473 unit and 42 browser tests passed. Verified copying, alternatives, reading position, draft retention and stream cancellation. Message bookmark and delete persistence remain in UI-09. |
+| 2026-12-28 | UI-04 | Codex | Verified | Composer commit | 473 unit tests and 44 browser tests passed. Suggestions became editable drafts, existing text could be inserted after or replaced, and sending required an explicit action. Drafts survive tale switching while the view is open. |
 
 ## Research and references
 

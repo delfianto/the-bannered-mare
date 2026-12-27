@@ -283,6 +283,11 @@
     "cancelSelection": "Cancelar seleção"
   },
   "chat": {
+    "writingAs": "Você escreve como {name}",
+    "sendLabel": "Enviar",
+    "getSuggestions": "Gerar respostas",
+    "insertSuggestion": "Adicionar ao rascunho",
+    "replaceDraft": "Substituir rascunho",
     "you": "Você",
     "passageActions": "Ações do trecho",
     "alternatives": "Alternativas",

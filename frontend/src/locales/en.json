@@ -283,6 +283,11 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "writingAs": "Writing as {name}",
+    "sendLabel": "Send",
+    "getSuggestions": "Generate replies",
+    "insertSuggestion": "Insert after draft",
+    "replaceDraft": "Replace draft",
     "you": "You",
     "passageActions": "Passage actions",
     "alternatives": "Alternatives",

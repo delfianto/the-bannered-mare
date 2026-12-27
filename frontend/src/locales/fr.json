@@ -283,6 +283,11 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "writingAs": "Vous écrivez en tant que {name}",
+    "sendLabel": "Envoyer",
+    "getSuggestions": "Générer des réponses",
+    "insertSuggestion": "Ajouter au brouillon",
+    "replaceDraft": "Remplacer le brouillon",
     "you": "Vous",
     "passageActions": "Actions du passage",
     "alternatives": "Variantes",

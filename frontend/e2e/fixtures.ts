@@ -262,6 +262,9 @@ export const test = base.extend<{ api: BrowserApi }>({
           api.db.chats.unshift(chat);
           return json(chat, 201);
         }
+        if (method === "POST" && /^\/api\/chats\/[^/]+\/messages\/suggestions$/.test(path)) {
+          return json({ suggestions: ["Where does this path lead?"] });
+        }
         const send = path.match(/^\/api\/chats\/([^/]+)\/messages$/);
         if (send && method === "POST") {
           const id = send[1];

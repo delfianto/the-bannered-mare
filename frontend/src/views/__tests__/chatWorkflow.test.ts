@@ -91,6 +91,7 @@ it("drafts a toned reply, loads candidates, sends a stream and changes sessions"
     "chat",
   );
   await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  await button(wrapper, t("chat.suggest.button")).trigger("click");
   await button(wrapper, t("chat.suggest.tones")).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).toContain("Curious"));
   await button(wrapper, "Curious").trigger("click");
@@ -101,8 +102,18 @@ it("drafts a toned reply, loads candidates, sends a stream and changes sessions"
   );
   expect(suggestions.at(-1)).toMatchObject({ mode: "impersonate", tone: "Curious" });
   await button(wrapper, t("chat.suggest.button")).trigger("click");
+  await button(wrapper, t("chat.getSuggestions")).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).toContain("Tell me more."));
-  await button(wrapper, t("chat.suggest.back")).trigger("click");
+  await button(wrapper, "Tell me more.").trigger("click");
+  expect(wrapper.get("textarea").element.value).toBe("I seek the archive.");
+  await button(wrapper, t("common.cancel")).trigger("click");
+  await button(wrapper, "Tell me more.").trigger("click");
+  await button(wrapper, t("chat.insertSuggestion")).trigger("click");
+  expect(wrapper.get("textarea").element.value).toBe("I seek the archive.\n\nTell me more.");
+  expect(wrapper.text()).not.toContain("The archive opens.");
+  await wrapper.get("textarea").trigger("keydown", { key: "Enter", isComposing: true });
+  expect(wrapper.get("textarea").element.value).toContain("Tell me more.");
+
   await wrapper.get("textarea").trigger("focus");
   await wrapper.get("textarea").trigger("keydown", { key: "Enter", shiftKey: true });
   await wrapper.get("textarea").trigger("keydown", { key: "Enter" });
@@ -126,7 +137,8 @@ it("shows failed suggestions and generation, supports retry and dismissal", asyn
   );
   await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
   setFail(true);
-  for (const key of ["chat.suggest.tones", "chat.suggest.button", "chat.moods.boldly"]) {
+  await button(wrapper, t("chat.suggest.button")).trigger("click");
+  for (const key of ["chat.suggest.tones", "chat.getSuggestions", "chat.moods.boldly"]) {
     await button(wrapper, t(key)).trigger("click");
     await vi.waitFor(() =>
       expect(useToastState().value.at(-1)?.title).toBe(t("chat.suggest.error")),

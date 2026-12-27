@@ -251,3 +251,25 @@ test("changes reading view while preserving the draft and current passage", asyn
   expect(await page.evaluate(() => localStorage.getItem("chat-presentation"))).toBe("dialogue");
   expect(api.writes).toHaveLength(0);
 });
+
+test("puts suggested replies into a draft and sends only after confirmation", async ({
+  page,
+  api,
+}) => {
+  const tale = api.db.chats[0];
+  await page.goto(`/chats/${tale.id}`);
+  const composer = page.getByRole("textbox", { name: "Continue the tale…" });
+  await composer.fill("Is the archive open?");
+  await page.getByRole("button", { name: "Suggest replies", exact: true }).click();
+  expect(api.writes).toHaveLength(0);
+  await page.getByRole("button", { name: "Generate replies", exact: true }).click();
+  await page.getByRole("button", { name: "Where does this path lead?" }).click();
+  await expect(composer).toHaveValue("Is the archive open?");
+  await page.getByRole("button", { name: "Replace draft" }).click();
+  await expect(composer).toHaveValue("Where does this path lead?");
+  const sends = () => api.writes.filter((write) => write.path === `/api/chats/${tale.id}/messages`);
+  expect(sends()).toHaveLength(0);
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.getByText("The archive opens. Your journey begins.")).toBeVisible();
+  expect(sends()).toHaveLength(1);
+});
