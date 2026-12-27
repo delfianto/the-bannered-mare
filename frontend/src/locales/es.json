@@ -297,6 +297,9 @@
     "cancelSelection": "Cancelar selección"
   },
   "chat": {
+    "cinematic": "Cinemática",
+    "showHistory": "Ver historial",
+    "focusExchange": "Mostrar el intercambio actual",
     "chapters": "Capítulos",
     "addChapter": "Añadir capítulo",
     "editChapter": "Editar capítulo",

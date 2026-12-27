@@ -419,3 +419,40 @@ it("exposes a chapter list failure without hiding the story", async () => {
     expect(document.querySelector("dialog[open]")?.textContent).toContain(t("chat.chapterFailed")),
   );
 });
+
+it("keeps cinematic history on demand and falls back when stage art fails", async () => {
+  const { db } = chatApi();
+  const chat = db.chats[0];
+  const rows = [1, 2, 3]
+    .map((i) => ({
+      id: `cinematic-${i}`,
+      chat_id: chat.id,
+      role: "assistant",
+      content: `Cinematic passage ${i}`,
+      created_at: new Date().toISOString(),
+    }))
+    .reverse();
+  server.use(
+    http.get("/api/chats/:id/messages", () =>
+      HttpResponse.json({ items: rows, meta: { has_more: false } }),
+    ),
+  );
+  localStorage.setItem("scene-artwork", JSON.stringify({ [chat.id]: "archive" }));
+  const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Cinematic passage 1"));
+  await wrapper.get('button[aria-label="Session menu"]').trigger("click");
+  await dialog().get("select").setValue("cinematic");
+  expect(wrapper.text()).not.toContain("Cinematic passage 1");
+  expect(wrapper.text()).toContain("Cinematic passage 3");
+  const stage = wrapper.get(`section[aria-label="${chat.title}"]`);
+  for (const img of stage.findAll("img")) {
+    await img.trigger("error");
+    expect(img.element.style.display).toBe("none");
+  }
+  await button(wrapper, t("chat.showHistory")).trigger("click");
+  expect(wrapper.text()).toContain("Cinematic passage 1");
+  await button(wrapper, t("chat.focusExchange")).trigger("click");
+  expect(wrapper.text()).not.toContain("Cinematic passage 1");
+  await dialog().get("select").setValue("chronicle");
+  localStorage.removeItem("scene-artwork");
+});

@@ -23,6 +23,7 @@ import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
 import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
 import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
+import CinematicStage from "@/components/chat/CinematicStage.vue";
 import ChapterEditor from "@/components/chat/ChapterEditor.vue";
 import SceneNotes from "@/components/chat/SceneNotes.vue";
 import { listSavedPassages } from "@/composables/useBookmarks";
@@ -171,11 +172,35 @@ function dismissGenerationError() {
 
 const messageListRef = ref<HTMLElement | null>(null);
 const presentation = useLocalStorage("chat-presentation", "chronicle");
-const chronicle = computed(() => presentation.value !== "dialogue");
+const chronicle = computed(
+  () => presentation.value !== "dialogue" && presentation.value !== "cinematic",
+);
+const cinematic = computed(() => presentation.value === "cinematic");
+const cinematicPortrait = computed(
+  () =>
+    activeSession.value?.character.avatar_large ||
+    activeSession.value?.character.avatar ||
+    undefined,
+);
+const cinematicHistory = ref(false);
+const focusExchange = computed(() => cinematic.value && !cinematicHistory.value);
+const visibleMessages = computed(() =>
+  focusExchange.value ? messages.value.slice(-2) : messages.value,
+);
+const latestId = computed(() => messages.value.at(-1)?.id);
+
+function toggleCinematicHistory() {
+  cinematicHistory.value = !cinematicHistory.value;
+  if (!cinematicHistory.value) scrollToBottom();
+}
+
+watch(activeSessionId, () => (cinematicHistory.value = false));
 const { chatWidth } = useChatWidth();
 const readingWidths = { narrow: "34rem", cozy: "38rem", wide: "43rem", full: "48rem" };
 const readingStyle = computed(() =>
-  chronicle.value ? { "--chat-max-width": readingWidths[chatWidth.value] } : undefined,
+  chronicle.value || cinematic.value
+    ? { "--chat-max-width": readingWidths[chatWidth.value] }
+    : undefined,
 );
 const nearLatest = ref(true);
 
@@ -218,7 +243,7 @@ watch(
     () => messages.value[0]?.id,
     () => messages.value.at(-1)?.id,
     () => messages.value.at(-1)?.content,
-    chronicle,
+    presentation,
     sceneSrc,
   ],
   ([first, last, , mode, art], [previousFirst, previousLast, , previousMode, previousArt]) => {
@@ -291,6 +316,7 @@ function closeNotes() {
 let jumpRevision = 0;
 async function jumpToPassage(id: string) {
   closeNotes();
+  if (cinematic.value) cinematicHistory.value = true;
   const revision = ++jumpRevision;
   nearLatest.value = false;
   while (
@@ -696,6 +722,7 @@ async function handleEditMessage(messageId: string, content: string) {
             <select v-model="presentation" class="select select-sm w-auto">
               <option value="chronicle">{{ t("chat.chronicle") }}</option>
               <option value="dialogue">{{ t("chat.dialogue") }}</option>
+              <option value="cinematic">{{ t("chat.cinematic") }}</option>
             </select>
           </label>
           <label
@@ -724,6 +751,16 @@ async function handleEditMessage(messageId: string, content: string) {
         </div>
       </section>
 
+      <CinematicStage
+        v-if="cinematic"
+        :artwork="sceneSrc"
+        :portrait="cinematicPortrait"
+        :character-name="activeSession.character.name"
+        :title="activeSession.title || t('chat.untitled')"
+        :history-open="cinematicHistory"
+        @toggle-history="toggleCinematicHistory"
+      />
+
       <!-- Message List -->
       <div
         ref="messageListRef"
@@ -732,7 +769,7 @@ async function handleEditMessage(messageId: string, content: string) {
       >
         <div class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">
           <!-- Load More -->
-          <div v-if="hasMore" class="flex justify-center py-2">
+          <div v-if="hasMore && !focusExchange" class="flex justify-center py-2">
             <button
               class="text-xs text-muted-foreground transition-colors hover:text-primary"
               @click="loadMore"
@@ -742,7 +779,7 @@ async function handleEditMessage(messageId: string, content: string) {
           </div>
 
           <header
-            v-if="!hasMore && !messagesLoading"
+            v-if="!cinematic && !hasMore && !messagesLoading"
             class="overflow-hidden rounded-lg bg-base-200"
           >
             <SceneArtwork v-if="sceneSrc" :src="sceneSrc" />
@@ -766,7 +803,7 @@ async function handleEditMessage(messageId: string, content: string) {
           </div>
 
           <!-- Messages -->
-          <template v-for="(msg, i) in messages" :key="msg.id">
+          <template v-for="msg in visibleMessages" :key="msg.id">
             <div
               v-if="chaptersById.has(msg.id)"
               class="border-y border-primary/20 py-7 text-center"
@@ -794,19 +831,17 @@ async function handleEditMessage(messageId: string, content: string) {
             </div>
             <MessageBubble
               :message="msg"
-              :chronicle="chronicle"
+              :chronicle="chronicle || cinematic"
               :can-chapter="!isGenerating"
               :has-chapter="chaptersById.has(msg.id)"
               :can-bookmark="!isGenerating"
               :bookmark-pending="bookmarkPending.has(msg.id)"
-              :can-regenerate="
-                !isGenerating && i === messages.length - 1 && msg.role === 'assistant'
-              "
+              :can-regenerate="!isGenerating && msg.id === latestId && msg.role === 'assistant'"
               :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
               :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
               :alternative-count="getAlternativeCount(msg.id)"
               :current-alt-index="getCurrentAltIndex(msg.id)"
-              :streaming="isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
+              :streaming="isGenerating && msg.id === latestId && msg.role === 'assistant'"
               @edit="handleEditMessage"
               @swipe="handleSwipe"
               @action="handlePassageAction"

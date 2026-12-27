@@ -369,3 +369,26 @@ test("anchors a chapter, returns through its index and skips the return recap", 
   await page.getByRole("button", { name: "Remove chapter" }).click();
   await expect(page.getByRole("heading", { name: "The door" })).toHaveCount(0);
 });
+
+test("focuses Cinematic on the latest exchange and exposes full history", async ({ page, api }) => {
+  const tale = api.db.chats[0];
+  const history = api.history(tale.id);
+  history.push(
+    { ...history[0], id: "latest-user", role: "user", content: "I look out of the window." },
+    { ...history[0], id: "latest-reply", content: "Snow falls over the courtyard." },
+  );
+  await page.goto(`/chats/${tale.id}`);
+  const composer = page.getByPlaceholder("Continue the tale…");
+  await composer.fill("A cinematic draft.");
+  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByLabel("Reading view").selectOption("cinematic");
+  await page.keyboard.press("Escape");
+  await expect(composer).toHaveValue("A cinematic draft.");
+  await expect(page.getByText("Snow falls over the courtyard.")).toBeVisible();
+  await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
+  await page.getByRole("button", { name: "Show history" }).click();
+  await expect(page.getByText("Welcome, traveler.")).toBeVisible();
+  await page.getByRole("button", { name: "Focus on exchange" }).click();
+  await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
+  expect(api.writes).toHaveLength(0);
+});
