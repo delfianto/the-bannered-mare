@@ -183,6 +183,10 @@
     "searchPlaceholder": "Durchsuchen Sie die Bibliothek: Geschichten, Charaktere, Welten…"
   },
   "characters": {
+    "manageCard": "Karte verwalten",
+    "previewGreeting": "Begrüßung ansehen",
+    "greetingNumber": "Begrüßung {number}",
+    "previousTales": "Frühere Geschichten",
     "library": "Charakterbibliothek",
     "inCollection": "{count} Charakter(e) in Ihrer Sammlung",
     "importBtn": "Importieren",

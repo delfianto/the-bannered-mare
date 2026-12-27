@@ -81,6 +81,8 @@ export function installAppApi() {
               String(row.name ?? row.display_name)
                 .toLowerCase()
                 .includes(q.get("name__ilike")!.toLowerCase())) &&
+            (!q.has("character_id") ||
+              (row.character as Row | undefined)?.id === q.get("character_id")) &&
             (!q.has("scope") || row.scope === q.get("scope")) &&
             (!q.has("enabled") || String(row.enabled) === q.get("enabled")),
         );

@@ -61,7 +61,7 @@ function reload() {
         <AppSidebar drawer @navigate="navigation?.close()" />
       </NavigationDrawer>
       <WorkspacePanel :reading="reading">
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <div data-workspace-scroll class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <div
             v-if="renderError"
             class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center"

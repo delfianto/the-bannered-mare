@@ -1,3 +1,4 @@
+import { watch } from "vue";
 import type { components } from "@/api/schema";
 import { client, extractApiError } from "@/api/client";
 import { useCursorList } from "@/composables/useCursorList";
@@ -7,10 +8,11 @@ type ChatUpdate = components["schemas"]["ChatUpdate"];
 
 interface UseChatSessionsOptions {
   pageSize?: number;
+  characterId?: () => string;
 }
 
 export function useChatSessions(options: UseChatSessionsOptions = {}) {
-  const { pageSize = 20 } = options;
+  const { pageSize = 20, characterId } = options;
 
   // Chats page newest-first and append each older batch at the end.
   const {
@@ -24,10 +26,12 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
   } = useCursorList<Chat>({
     pageSize,
     hasMoreInitial: true,
-    autoLoad: true,
+    autoLoad: !characterId,
     errorContext: "Failed to load chats",
     fetchPage: (cursor, limit) =>
-      client.GET("/api/chats", { params: { query: { limit, cursor: cursor || undefined } } }),
+      client.GET("/api/chats", {
+        params: { query: { limit, cursor: cursor || undefined, character_id: characterId?.() } },
+      }),
     merge: (existing, batch, isInitial) => {
       if (isInitial) return batch;
       const knownIds = new Set(existing.map((chat) => chat.id));
@@ -39,6 +43,8 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
     reset();
     loadSessions();
   };
+
+  if (characterId) watch(characterId, refresh, { immediate: true });
 
   async function getChat(chatId: string) {
     const { data, error: apiError } = await client.GET("/api/chats/{chat_id}", {

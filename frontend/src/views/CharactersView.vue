@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
-import { useRouter } from "vue-router";
+import { ref, computed, nextTick, watch } from "vue";
+import { onBeforeRouteLeave, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useIntersectionObserver } from "@vueuse/core";
 import { useCharacters } from "@/composables/useCharacters";
@@ -126,6 +126,31 @@ useIntersectionObserver(
 // viewport, or a fast scroll): each finished load re-checks intersection.
 watch(loading, (isLoading) => {
   if (!isLoading) maybeLoadMore();
+});
+
+const gallery = ref<HTMLElement | null>(null);
+let restoreTop = Number(window.history.state?.characterGalleryScroll) || 0;
+onBeforeRouteLeave((to) => {
+  const panel = gallery.value?.closest("[data-workspace-scroll]");
+  if (panel && to.name === "character-detail") {
+    window.history.replaceState(
+      { ...window.history.state, characterGalleryScroll: panel.scrollTop },
+      "",
+    );
+  }
+});
+watch(loading, async (busy) => {
+  if (busy || !restoreTop) return;
+  await nextTick();
+  const panel = gallery.value?.closest("[data-workspace-scroll]");
+  if (!panel) return;
+  const maxTop = panel.scrollHeight - panel.clientHeight;
+  if (restoreTop > maxTop && hasMore.value) {
+    await loadMore();
+  } else {
+    panel.scrollTop = restoreTop;
+    restoreTop = 0;
+  }
 });
 
 const selectMode = ref(false);
@@ -262,7 +287,7 @@ async function onFileSelected(event: Event) {
       @change="onFileSelected"
     />
 
-    <div class="flex flex-1 flex-col space-y-6">
+    <div ref="gallery" class="flex flex-1 flex-col space-y-6">
       <!-- Filters -->
       <div v-if="characters.length > 0" class="animate-fade-in-up" style="animation-delay: 60ms">
         <FilterBar
@@ -311,10 +336,9 @@ async function onFileSelected(event: Event) {
         class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4 sm:grid-cols-3 lg:grid-cols-4"
       >
         <CharacterCard
-          v-for="(character, i) in filtered"
+          v-for="character in filtered"
           :key="character.id"
           :character="character"
-          :index="i"
           :select-mode="selectMode"
           :selected="selected.has(character.id)"
           @select="toggleSelect"

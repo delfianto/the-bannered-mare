@@ -204,10 +204,12 @@ export const handlers = [
 
     await delay(200);
 
-    // Sort chats by updated_at descending
-    const allChats = [...db.chats].sort((a, b) => {
-      return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
-    });
+    const characterId = url.searchParams.get("character_id");
+    const allChats = db.chats
+      .filter((chat) => !characterId || chat.character.id === characterId)
+      .sort((a, b) => {
+        return new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+      });
 
     let startIndex = 0;
     if (cursor) {

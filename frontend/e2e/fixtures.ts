@@ -145,6 +145,13 @@ export const test = base.extend<{ api: BrowserApi }>({
             "/api/bookmarks/sessions": [],
             "/api/bookmarks/messages": [],
           };
+          if (path === "/api/chats" && url.searchParams.has("character_id")) {
+            return list(
+              api.db.chats.filter(
+                (tale) => tale.character.id === url.searchParams.get("character_id"),
+              ),
+            );
+          }
           if (path in collections) return list(collections[path]);
           if (/^\/api\/chats\/[^/]+$/.test(path)) {
             const chat = api.db.chats.find((item) => path === `/api/chats/${item.id}`);

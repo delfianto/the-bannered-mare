@@ -183,6 +183,10 @@
     "searchPlaceholder": "Busque na biblioteca por contos, personagens, mundos…"
   },
   "characters": {
+    "manageCard": "Gerenciar ficha",
+    "previewGreeting": "Visualizar saudação",
+    "greetingNumber": "Saudação {number}",
+    "previousTales": "Histórias anteriores",
     "library": "Biblioteca de personagens",
     "inCollection": "{count} personagem(ns) na sua coleção",
     "importBtn": "Importar",

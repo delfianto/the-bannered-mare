@@ -89,3 +89,79 @@ it.each(["others", null])(
     expect(wrapper.get("img").attributes("src")).toBeTruthy();
   },
 );
+
+it("lets the reader preview alternate greetings and reopen a prior tale", async () => {
+  const { db } = installAppApi();
+  const character = db.characters[0];
+  character.first_message = "The study door is ajar.";
+  character.alternate_greetings = ["The library is still open."];
+  db.chats[0].character.id = character.id;
+  const { wrapper } = await mountView(
+    CharacterDetailView,
+    `/characters/${character.id}`,
+    "/characters/:id",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("The study door is ajar."));
+  await wrapper.get("select").setValue("1");
+  expect(wrapper.text()).toContain("The library is still open.");
+  const tale = db.chats[0];
+  await vi.waitFor(() =>
+    expect(wrapper.get(`a[href="/chats/${tale.id}"]`).text()).toBe(tale.title),
+  );
+});
+
+it("recovers when a linked character changes during an outstanding request", async () => {
+  const { db } = installAppApi();
+  let finishFirst: (() => void) | undefined;
+  server.use(
+    http.get("/api/characters/:id", async ({ params }) => {
+      if (params.id === db.characters[0].id) {
+        if (!finishFirst) await new Promise<void>((resolve) => (finishFirst = resolve));
+        return HttpResponse.json(db.characters[0]);
+      }
+      return HttpResponse.json(db.characters[1]);
+    }),
+  );
+  const { wrapper, router } = await mountView(
+    CharacterDetailView,
+    `/characters/${db.characters[0].id}`,
+    "/characters/:id",
+    "overview",
+  );
+  await vi.waitFor(() => expect(finishFirst).toBeDefined());
+  await router.push({ name: "overview", params: { id: db.characters[1].id } });
+  await vi.waitFor(() => expect(wrapper.get("h1").text()).toBe(db.characters[1].name));
+  finishFirst?.();
+  await flushPromises();
+  expect(wrapper.get("h1").text()).toBe(db.characters[1].name);
+  window.history.replaceState({ back: "/characters" }, "");
+  await button(wrapper, t("common.back")).trigger("click");
+  await vi.waitFor(() => expect(router.currentRoute.value.params.id).toBe(db.characters[0].id));
+  window.history.replaceState(null, "");
+});
+
+it("shows available card details and a scoped history failure", async () => {
+  const { db } = installAppApi();
+  const character = db.characters[0];
+  Object.assign(character, {
+    creator: "Archivist",
+    creator_notes: "Creator notes",
+    system_prompt: "Stay in the fictional scene.",
+    post_history_instructions: "Continue the scene.",
+    example_dialogues: ["What do you see?"],
+    avatar_large: null,
+    avatar: "/portrait.png",
+  });
+  server.use(
+    http.get("/api/chats", () => HttpResponse.json({ detail: "Unavailable" }, { status: 503 })),
+  );
+  const { wrapper } = await mountView(
+    CharacterDetailView,
+    `/characters/${character.id}`,
+    "/characters/:id",
+  );
+  await vi.waitFor(() => expect(wrapper.get("[role=alert]").text()).toBe(t("common.error")));
+  expect(wrapper.get("img").attributes("src")).toBe("/portrait.png");
+  expect(wrapper.text()).toContain(t("characters.detail.exampleDialogues"));
+  expect(wrapper.text()).toContain(t("characters.form.systemPrompt"));
+});

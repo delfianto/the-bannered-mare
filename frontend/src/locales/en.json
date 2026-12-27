@@ -183,6 +183,10 @@
     "searchPlaceholder": "Search the library for tales, characters, worlds…"
   },
   "characters": {
+    "manageCard": "Manage card",
+    "previewGreeting": "Preview greeting",
+    "greetingNumber": "Greeting {number}",
+    "previousTales": "Previous tales",
     "library": "Character Library",
     "inCollection": "{count} character(s) in your collection",
     "importBtn": "Import",

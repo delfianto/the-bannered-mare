@@ -43,7 +43,7 @@ it("filters, sorts, switches views, selects and bulk deletes characters", async 
   await vi.waitFor(() => expect(wrapper.findAllComponents(CharacterListRow)).toHaveLength(19));
   await wrapper.get(`button[aria-label="${t("characters.view.grid")}"]`).trigger("click");
   await button(wrapper, t("characters.view.select")).trigger("click");
-  await wrapper.findAllComponents(CharacterCard)[0]!.trigger("click");
+  await wrapper.findAllComponents(CharacterCard)[0]!.get("button").trigger("click");
   await wrapper.get(`button[aria-label="${t("characters.cancelSelection")}"]`).trigger("click");
 });
 it("imports cards with success/failure feedback and resets the file input", async () => {
@@ -87,4 +87,30 @@ it("restores URL filters, renders an empty library, and navigates to creation", 
   await vi.waitFor(() => expect(wrapper.text()).toContain(t("characters.libraryAwaits")));
   await button(wrapper, t("characters.createNew")).trigger("click");
   await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/characters/create"));
+});
+
+it("restores gallery position and saves it when entering a character", async () => {
+  const { db } = installAppApi();
+  const panel = document.createElement("div");
+  panel.dataset.workspaceScroll = "";
+  document.body.append(panel);
+  Object.defineProperties(panel, { scrollHeight: { value: 1800 }, clientHeight: { value: 800 } });
+  const originalState = window.history.state;
+  window.history.replaceState({ characterGalleryScroll: 300 }, "");
+  try {
+    const { wrapper, root, router } = await mountView(CharactersView, "/characters");
+    panel.append(root.element);
+    await vi.waitFor(() => expect(panel.scrollTop).toBe(300));
+    const card = wrapper.findComponent(CharacterCard);
+    await card.get("img").trigger("error");
+    expect((card.get("img").element as HTMLImageElement).style.display).toBe("none");
+    panel.scrollTop = 420;
+    await card.get("button").trigger("click");
+    await vi.waitFor(() => expect(router.currentRoute.value.params.id).toBe(db.characters[0].id));
+    expect(window.history.state.characterGalleryScroll).toBe(420);
+    root.unmount();
+  } finally {
+    window.history.replaceState(originalState, "");
+    panel.remove();
+  }
 });

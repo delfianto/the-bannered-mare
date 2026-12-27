@@ -23,7 +23,7 @@ test("character upload, export, save and reload", async ({ page, api }) => {
   });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/characters$/);
-  await expect(page.getByRole("heading", { name: "Browser Archivist", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Browser Archivist", exact: true })).toBeVisible();
   expect(
     api.writes.find((r) => r.method === "POST" && r.path === "/api/characters")?.body,
   ).toMatchObject({
@@ -31,7 +31,7 @@ test("character upload, export, save and reload", async ({ page, api }) => {
     avatar: { name: "portrait.png", type: "image/png" },
   });
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Browser Archivist", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Browser Archivist", exact: true })).toBeVisible();
 });
 test("character edits survive a rejected save and can be retried", async ({ page, api }) => {
   const char = api.db.characters[0];
@@ -45,7 +45,7 @@ test("character edits survive a rejected save and can be retried", async ({ page
   await expect(name).toHaveValue("Revised Archivist");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page).toHaveURL(/\/characters$/);
-  await expect(page.getByRole("heading", { name: "Revised Archivist", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Revised Archivist", exact: true })).toBeVisible();
 });
 test("profile dialog traps focus, restores focus on Escape and preserves a rejected draft", async ({
   page,

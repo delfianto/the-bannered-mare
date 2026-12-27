@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
+defineProps<{ downward?: boolean }>();
+
 defineEmits<{
   action: [name: string];
 }>();
@@ -19,7 +21,10 @@ const actions = [
 <template>
   <div class="relative">
     <button
-      class="flex size-7 items-center justify-center rounded-md transition-colors hover:bg-base-content/10"
+      aria-haspopup="true"
+      :aria-expanded="open"
+      :aria-label="$t('characters.manageCard')"
+      class="flex size-9 items-center justify-center rounded-md transition-colors hover:bg-base-content/10"
       @click.stop="open = !open"
     >
       <AppIcon name="i-lucide-ellipsis-vertical" class="size-4" />
@@ -36,7 +41,10 @@ const actions = [
       <div
         v-if="open"
         ref="menuRef"
-        class="absolute right-0 bottom-full z-50 mb-1 w-44 origin-bottom-right rounded-lg border bg-base-200 py-1 shadow-lg"
+        class="absolute right-0 z-50 w-44 rounded-lg border bg-base-200 py-1 shadow-lg"
+        :class="
+          downward ? 'top-full mt-1 origin-top-right' : 'bottom-full mb-1 origin-bottom-right'
+        "
         tabindex="-1"
         @blur.capture="open = false"
       >
