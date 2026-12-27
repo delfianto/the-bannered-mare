@@ -308,7 +308,7 @@ async function onFileSelected(event: Event) {
       <!-- Grid view -->
       <div
         v-else-if="filtered.length > 0 && filters.viewMode === 'grid'"
-        class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4"
+        class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4 sm:grid-cols-3 lg:grid-cols-4"
       >
         <CharacterCard
           v-for="(character, i) in filtered"

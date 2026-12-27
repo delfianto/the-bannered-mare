@@ -15,7 +15,7 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-  <div class="flex min-h-full w-full flex-1 flex-col p-8 lg:px-12" :class="[spacingClass]">
+  <div class="flex min-h-full w-full flex-1 flex-col p-4 sm:p-8 lg:px-12" :class="[spacingClass]">
     <!-- Header (Optional) -->
     <header
       v-if="title || $slots.header || $slots.headerActions"

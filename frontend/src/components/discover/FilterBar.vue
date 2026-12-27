@@ -48,7 +48,7 @@ function sortLabel(value: SortOption): string {
 <template>
   <div class="relative z-30 flex flex-wrap items-center gap-2">
     <!-- Search -->
-    <div class="relative min-w-50 flex-1">
+    <div class="relative min-w-0 basis-full sm:min-w-50 sm:flex-1">
       <div
         class="flex items-center gap-2 rounded-lg border px-3 transition-all duration-200"
         :class="
@@ -68,7 +68,7 @@ function sortLabel(value: SortOption): string {
           :placeholder="$t('characters.searchPlaceholder')"
           aria-label="Search characters"
           autocomplete="off"
-          class="h-9 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          class="h-9 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           @input="emit('update:search', ($event.target as HTMLInputElement).value)"
           @focus="searchFocused = true"
           @blur="searchFocused = false"

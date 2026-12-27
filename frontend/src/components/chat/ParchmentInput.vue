@@ -57,9 +57,11 @@ function handleKeyDown(e: KeyboardEvent) {
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-(--chat-max-width,72rem) px-4 pt-2 pb-4">
+  <div
+    class="mx-auto w-full max-w-(--chat-max-width,72rem) px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+  >
     <div
-      class="relative flex items-center gap-3 rounded-xl border bg-base-200 px-4 py-3 transition-all duration-300"
+      class="relative flex items-center gap-2 rounded-xl border bg-base-200 px-4 py-3 transition-all duration-300"
       :class="
         focused
           ? 'border-primary/40 shadow-[0_0_0_3px_var(--color-primary)/0.1,0_2px_16px_var(--color-primary)/0.08]'
@@ -67,7 +69,7 @@ function handleKeyDown(e: KeyboardEvent) {
       "
     >
       <!-- Quill icon -->
-      <div class="shrink-0">
+      <div class="hidden shrink-0 sm:block">
         <AppIcon
           name="i-lucide-pen-tool"
           class="size-5 transition-colors duration-300"
@@ -81,7 +83,7 @@ function handleKeyDown(e: KeyboardEvent) {
         v-model="value"
         :placeholder="$t('chat.inputPlaceholder')"
         rows="1"
-        class="max-h-35 flex-1 resize-none bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
+        class="max-h-35 min-w-0 flex-1 resize-none bg-transparent text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground"
         :disabled="disabled || generating"
         @input="handleInput"
         @focus="focused = true"
@@ -93,7 +95,7 @@ function handleKeyDown(e: KeyboardEvent) {
       <button
         v-if="generating"
         :aria-label="$t('chat.stopGeneration')"
-        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-base-300 text-foreground shadow-sm transition-all duration-200 hover:bg-base-300/70 active:scale-0.92"
+        class="flex size-11 shrink-0 items-center justify-center rounded-full bg-base-300 text-foreground shadow-sm transition-all duration-200 hover:bg-base-300/70 active:scale-0.92"
         @click="$emit('stop')"
       >
         <AppIcon name="i-lucide-square" class="size-3.5" />
@@ -104,7 +106,7 @@ function handleKeyDown(e: KeyboardEvent) {
         v-else
         :aria-label="$t('chat.sendMessage')"
         :disabled="!canSend || disabled"
-        class="flex size-8 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-0.92"
+        class="flex size-11 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-0.92"
         :class="
           canSend && !disabled
             ? 'bg-primary text-primary-content shadow-sm hover:shadow-[0_2px_12px_var(--color-primary)/0.3]'
@@ -116,7 +118,7 @@ function handleKeyDown(e: KeyboardEvent) {
       </button>
     </div>
 
-    <p class="mt-2 text-center text-3xs text-muted-foreground opacity-60">
+    <p class="mt-2 hidden text-center text-3xs pointer-fine:block text-muted-foreground opacity-60">
       {{ $t("chat.inputHint") }}
     </p>
   </div>

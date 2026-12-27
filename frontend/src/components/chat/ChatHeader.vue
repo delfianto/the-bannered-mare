@@ -23,7 +23,7 @@ function avatarSrc(): string {
 
 <template>
   <header
-    class="z-10 grid h-15.5 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b bg-base-100/80 gap-2 px-3 backdrop-blur-sm"
+    class="z-10 grid min-h-15.5 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b bg-base-100/80 gap-2 px-3 backdrop-blur-sm"
   >
     <button
       aria-haspopup="dialog"
@@ -36,7 +36,7 @@ function avatarSrc(): string {
     <!-- Center third stays dead-centered regardless of the side zones' widths,
          so changing the side controls never shifts the heading. -->
     <div class="flex min-w-0 items-center justify-center gap-3 justify-self-center">
-      <div class="relative shrink-0">
+      <div class="relative hidden shrink-0 sm:block">
         <img
           :src="avatarSrc()"
           :alt="character.name"
@@ -62,7 +62,7 @@ function avatarSrc(): string {
     <div class="flex items-center justify-self-end">
       <button
         :aria-label="$t('chat.sessionMenu')"
-        class="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
+        class="flex size-11 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
         @click="emit('openMenu')"
       >
         <AppIcon name="i-lucide-more-horizontal" class="size-5" />

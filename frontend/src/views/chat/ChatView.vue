@@ -386,7 +386,7 @@ async function handleEditMessage(messageId: string, content: string) {
       <!-- Message List -->
       <div
         ref="messageListRef"
-        class="flex-1 overflow-y-auto px-5 py-6"
+        class="flex-1 overflow-y-auto px-3 py-6 sm:px-5"
         style="scroll-behavior: smooth"
       >
         <div class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">

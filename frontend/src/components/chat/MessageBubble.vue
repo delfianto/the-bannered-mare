@@ -34,9 +34,6 @@ const isPending = computed(() => props.streaming === true && !props.message.cont
 const isEditing = ref(false);
 const editContent = ref("");
 
-// Whether to show swipe arrows (assistant messages only, on hover)
-const showSwipeArrows = computed(() => !isUser.value && hovered.value && !isEditing.value);
-
 // Alternative counter display
 const hasAlternatives = computed(
   () => props.alternativeCount != null && props.alternativeCount > 0,
@@ -101,7 +98,7 @@ const userActions = [
     @mouseleave="hovered = false"
   >
     <!-- Avatar — assistant only -->
-    <div v-if="!isUser && characterAvatar" class="mt-1 shrink-0">
+    <div v-if="!isUser && characterAvatar" class="mt-1 hidden shrink-0 sm:block">
       <img
         :src="characterAvatar"
         :alt="characterName"
@@ -111,27 +108,7 @@ const userActions = [
 
     <!-- Message Card — capped at a readable width so a wide message column still
          reads comfortably while assistant (left) / user (right) separate clearly. -->
-    <div class="relative max-w-2xl">
-      <!-- Swipe Left Arrow (assistant only) -->
-      <button
-        v-if="!isUser && (showSwipeArrows || hasAlternatives)"
-        :aria-label="$t('chat.swipe.previous')"
-        class="absolute top-1/2 -left-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-base-300/80 text-foreground transition-all hover:bg-base-300"
-        @click="emit('swipe', message.id, 'left')"
-      >
-        <AppIcon name="i-lucide-chevron-left" class="size-4" />
-      </button>
-
-      <!-- Swipe Right Arrow (assistant only) -->
-      <button
-        v-if="!isUser && (showSwipeArrows || hasAlternatives)"
-        :aria-label="$t('chat.swipe.next')"
-        class="absolute top-1/2 -right-10 flex size-7 -translate-y-1/2 items-center justify-center rounded-full bg-base-300/80 text-foreground transition-all hover:bg-base-300"
-        @click="emit('swipe', message.id, 'right')"
-      >
-        <AppIcon name="i-lucide-chevron-right" class="size-4" />
-      </button>
-
+    <div class="relative w-full min-w-0 max-w-2xl sm:w-auto">
       <!-- Sender name — assistant only -->
       <p
         v-if="!isUser && characterName"
@@ -143,7 +120,7 @@ const userActions = [
 
       <!-- Card -->
       <div
-        class="relative rounded-2xl px-5 py-4 transition-shadow duration-300"
+        class="relative rounded-2xl px-1.5 py-3 sm:px-5 sm:py-4 transition-shadow duration-300"
         :class="[
           isUser
             ? 'rounded-tr-md border border-primary/20 bg-primary/10'
@@ -190,7 +167,7 @@ const userActions = [
       <!-- Bottom row: actions + alt counter + timestamp -->
       <div
         v-if="!isPending"
-        class="mt-1.5 flex items-center gap-1"
+        class="mt-1.5 flex flex-wrap items-center gap-1"
         :class="isUser ? 'mr-1 flex-row-reverse' : 'ml-1'"
       >
         <!-- Inline action icons (always visible) -->
@@ -206,13 +183,25 @@ const userActions = [
           </button>
         </div>
 
-        <!-- Alternative counter badge (assistant only) -->
-        <span
-          v-if="hasAlternatives && !isUser"
-          class="rounded-full bg-base-300/60 px-2 py-0.5 text-3xs font-medium text-muted-foreground"
-        >
-          {{ (currentAltIndex ?? 0) + 1 }} / {{ alternativeCount }}
-        </span>
+        <div v-if="hasAlternatives && !isUser && !isEditing" class="flex items-center">
+          <button
+            class="btn btn-ghost btn-square min-h-11 min-w-11"
+            :aria-label="$t('chat.swipe.previous')"
+            @click="emit('swipe', message.id, 'left')"
+          >
+            <AppIcon name="i-lucide-chevron-left" class="size-4" />
+          </button>
+          <span class="text-xs text-muted-foreground">
+            {{ (currentAltIndex ?? 0) + 1 }} / {{ alternativeCount }}
+          </span>
+          <button
+            class="btn btn-ghost btn-square min-h-11 min-w-11"
+            :aria-label="$t('chat.swipe.next')"
+            @click="emit('swipe', message.id, 'right')"
+          >
+            <AppIcon name="i-lucide-chevron-right" class="size-4" />
+          </button>
+        </div>
 
         <!-- Timestamp -->
         <p class="text-3xs text-muted-foreground">

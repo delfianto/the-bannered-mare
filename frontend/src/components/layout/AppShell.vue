@@ -36,7 +36,7 @@ function reload() {
 
 <template>
   <div
-    class="relative isolate flex h-screen overflow-hidden bg-base-100 text-foreground transition-colors duration-400"
+    class="relative isolate flex h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] bg-base-100 text-foreground transition-colors duration-400"
   >
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 overflow-hidden">
       <div

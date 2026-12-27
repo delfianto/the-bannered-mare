@@ -40,7 +40,7 @@ function avatarSrc(): string {
 
 <template>
   <div
-    class="group relative aspect-3/4 animate-fade-in-up cursor-pointer overflow-hidden rounded-xl shadow-[0_2px_12px_var(--color-foreground)/0.06] transition-all duration-300 hover:scale-1.02 hover:shadow-[0_8px_32px_var(--color-primary)/0.18]"
+    class="group @container relative aspect-3/4 animate-fade-in-up cursor-pointer overflow-hidden rounded-xl shadow-[0_2px_12px_var(--color-foreground)/0.06] transition-all duration-300 hover:scale-1.02 hover:shadow-[0_8px_32px_var(--color-primary)/0.18]"
     :style="{ animationDelay: `${index * 40}ms` }"
     @click="handleClick"
   >
@@ -68,26 +68,26 @@ function avatarSrc(): string {
 
     <!-- Context menu (bottom-right, on hover) -->
     <div
-      class="absolute right-3 bottom-3 z-10 text-white/80 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+      class="absolute right-3 bottom-3 z-10 text-white/80 opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
     >
       <CharacterContextMenu @action="$emit('contextAction', $event, character.id)" />
     </div>
 
     <!-- Bottom info overlay -->
-    <div class="absolute inset-x-0 bottom-0 p-4">
+    <div class="absolute inset-x-0 bottom-0 p-3 pr-12 sm:p-4 sm:pr-14">
       <h3
-        class="mb-0.5 font-story text-base font-semibold text-white drop-shadow-lg"
+        class="mb-0.5 line-clamp-3 font-story wrap-anywhere text-base font-semibold text-white drop-shadow-lg"
         style="letter-spacing: 0.02em"
       >
         {{ character.name }}
       </h3>
       <p
         v-if="character.description || character.creator_notes"
-        class="mb-2 line-clamp-3 text-2xs leading-relaxed text-white/60"
+        class="mb-2 hidden text-2xs @md:line-clamp-2 leading-relaxed text-white/60"
       >
         {{ previewText(character) }}
       </p>
-      <div v-if="character.tags?.length" class="flex flex-wrap gap-1.5">
+      <div v-if="character.tags?.length" class="hidden flex-wrap gap-1.5 @md:flex">
         <span
           v-for="tag in character.tags.slice(0, 3)"
           :key="tag"

@@ -197,3 +197,31 @@ test("keeps the reading layout and restores focus after closing Tales", async ({
   await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: /Home/ }).click();
   await expect(page).toHaveURL("/");
 });
+
+test("keeps prose and gallery actions within narrow viewports", async ({ page, api }) => {
+  api.history(api.db.chats[0].id)[0].content =
+    "The lantern casts a faint light across the long hall and reveals an open door. ".repeat(12);
+
+  for (const [width, minimumProse] of [
+    [320, 270],
+    [390, 340],
+    [768, 540],
+    [1024, 540],
+    [1440, 540],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`/chats/${api.db.chats[0].id}`);
+    const prose = page.locator(".font-chat").first();
+    await expect(prose).toBeVisible();
+    expect((await prose.boundingBox())!.width).toBeGreaterThanOrEqual(minimumProse);
+    await expect(page.getByRole("button", { name: "Sessions", exact: true })).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
+
+    await page.goto("/characters");
+    const create = page.getByRole("button", { name: "Create New" });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  }
+});
