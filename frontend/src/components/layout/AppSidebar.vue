@@ -17,62 +17,49 @@ const { collapsed: preference, toggle: toggleSidebar } = useSidebar();
 const collapsed = computed(() => !props.drawer && preference.value);
 const { sessions } = useBookmarks();
 
-const navItems = [
-  { id: "home", to: "/", label: t("nav.home"), icon: "i-lucide-home", chapter: "I" },
+const groups = [
   {
-    id: "chats",
-    to: "/chats",
-    label: t("nav.sessions"),
-    icon: "i-lucide-scroll-text",
-    chapter: "II",
+    label: "nav.play",
+    links: [
+      { to: "/", label: "nav.home", icon: "i-lucide-home" },
+      { to: "/chats", label: "nav.myTales", icon: "i-lucide-scroll-text" },
+      { to: "/characters", label: "characters.library", icon: "i-lucide-compass" },
+      { to: "/bookmarks", label: "nav.bookmarks", icon: "i-lucide-bookmark" },
+    ],
   },
   {
-    id: "characters",
-    to: "/characters",
-    label: t("nav.discover"),
-    icon: "i-lucide-compass",
-    chapter: "III",
+    label: "nav.worldBuilding",
+    links: [
+      { to: "/lorebooks", label: "nav.lorebooks", icon: "i-lucide-book-open" },
+      { to: "/memory", label: "nav.memories", icon: "i-lucide-database" },
+      {
+        to: "/loadouts?tab=personas",
+        label: "profiles.tabs.personas",
+        icon: "i-lucide-user-circle",
+      },
+    ],
   },
   {
-    id: "lorebooks",
-    to: "/lorebooks",
-    label: t("nav.lorebooks"),
-    icon: "i-lucide-book-open",
-    chapter: "IV",
-  },
-  {
-    id: "memory",
-    to: "/memory",
-    label: t("nav.dataBank"),
-    icon: "i-lucide-database",
-    chapter: "V",
-  },
-  {
-    id: "bookmarks",
-    to: "/bookmarks",
-    label: t("nav.bookmarks"),
-    icon: "i-lucide-bookmark",
-    chapter: "VI",
-  },
-  {
-    id: "connections",
-    to: "/connections",
-    label: t("nav.connections"),
-    icon: "i-lucide-cable",
-    chapter: "VII",
-  },
-  {
-    id: "profiles",
-    to: "/loadouts",
-    label: t("nav.profiles"),
-    icon: "i-lucide-layers",
-    chapter: "VIII",
+    links: [{ to: "/workshop", label: "nav.workshop", icon: "i-lucide-cable" }],
   },
 ];
 
 function isActive(to: string) {
   if (to === "/") return route.path === "/";
-  return route.path.startsWith(to);
+  if (to === "/loadouts?tab=personas") {
+    return route.path === "/loadouts" && route.query.tab === "personas";
+  }
+  if (to === "/workshop") {
+    return (
+      route.path === to ||
+      route.path === "/connections" ||
+      (route.path === "/loadouts" && route.query.tab !== "personas") ||
+      (route.query.tab === "logs" && route.path === "/settings") ||
+      route.path.startsWith("/settings/")
+    );
+  }
+  if (to === "/settings") return route.path === to && route.query.tab !== "logs";
+  return route.path === to || route.path.startsWith(to + "/");
 }
 
 const favorites = computed(() => {
@@ -121,60 +108,35 @@ const favorites = computed(() => {
       </div>
     </div>
 
-    <!-- Navigation: editorial contents (expanded) / icon rail (collapsed) -->
-    <nav :class="collapsed ? 'mt-2 px-3' : 'mt-2 px-8'">
-      <template v-if="!collapsed">
-        <div class="mb-5 flex items-center gap-3 border-b pb-3">
-          <span class="font-story text-2xs font-semibold tracking-[0.2em] text-primary uppercase"
-            >Contents</span
-          >
-          <span class="h-px flex-1 bg-border" />
-        </div>
-        <div class="space-y-1">
-          <RouterLink
-            @click="emit('navigate')"
-            v-for="item in navItems"
-            :key="item.id"
-            :to="item.to"
-            class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-all duration-200"
-            :class="
-              isActive(item.to)
-                ? 'bg-primary/10 text-foreground shadow-sm ring-1 ring-inset ring-primary/10'
-                : 'text-muted-foreground hover:bg-base-content/5 hover:text-foreground'
-            "
-          >
-            <span
-              v-if="isActive(item.to)"
-              class="absolute top-1/2 left-1 size-1.5 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_8px_var(--color-primary)/0.55]"
-            />
-            <AppIcon :name="item.icon" class="size-4 shrink-0" />
-            <span class="flex-1 font-medium tracking-wide">{{ item.label }}</span>
-            <span class="font-story text-3xs text-muted-foreground">{{ item.chapter }}</span>
-          </RouterLink>
-        </div>
-      </template>
-
-      <div v-else class="space-y-0.5">
+    <nav class="min-h-0 overflow-y-auto" :class="collapsed ? 'px-2' : 'px-5'">
+      <div v-for="group in groups" :key="group.links[0].to" class="mb-3">
+        <p
+          v-if="group.label && !collapsed"
+          class="px-3 py-1 text-xs font-medium text-muted-foreground"
+        >
+          {{ t(group.label) }}
+        </p>
         <AppTooltip
-          v-for="item in navItems"
-          :key="item.id"
-          :text="item.label"
+          v-for="item in group.links"
+          :key="item.to"
+          :text="t(item.label)"
+          :disabled="!collapsed"
           side="right"
           class="block"
         >
           <RouterLink
-            @click="emit('navigate')"
             :to="item.to"
-            class="relative flex w-full items-center justify-center py-2.5 transition-colors duration-200"
-            :class="
-              isActive(item.to) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
-            "
+            :aria-label="t(item.label)"
+            :aria-current="isActive(item.to) ? 'page' : undefined"
+            class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-base-300/70"
+            :class="[
+              collapsed ? 'justify-center' : '',
+              isActive(item.to) ? 'bg-primary/10 text-primary' : 'text-foreground',
+            ]"
+            @click="emit('navigate')"
           >
-            <span
-              v-if="isActive(item.to)"
-              class="absolute top-1/2 -left-3 h-5 w-0.75 -translate-y-1/2 rounded-full bg-primary"
-            />
-            <AppIcon :name="item.icon" class="size-5" />
+            <AppIcon :name="item.icon" class="size-4 shrink-0" />
+            <span v-if="!collapsed">{{ t(item.label) }}</span>
           </RouterLink>
         </AppTooltip>
       </div>
@@ -186,7 +148,7 @@ const favorites = computed(() => {
     <!-- Favorites -->
     <div
       v-if="favorites.length > 0"
-      class="flex-1 overflow-y-auto"
+      class="min-h-12 flex-1 overflow-y-auto"
       :class="collapsed ? 'px-2' : 'px-3'"
     >
       <div v-if="!collapsed" class="mb-4 flex items-center gap-3 border-b pb-3">
@@ -260,7 +222,7 @@ const favorites = computed(() => {
     </div>
 
     <!-- Footer: Settings + Theme Toggle -->
-    <div class="space-y-0.5 border-t px-2 py-4">
+    <div class="mt-auto shrink-0 space-y-0.5 border-t px-2 py-2">
       <AppTooltip :text="$t('nav.settings')" side="right" :disabled="!collapsed" class="block">
         <RouterLink
           @click="emit('navigate')"

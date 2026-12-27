@@ -129,6 +129,10 @@ export const test = base.extend<{ api: BrowserApi }>({
           return json({ detail: "Save rejected by test server" }, 422);
         if (method === "GET") {
           if (path === "/api/model-families/parameter-docs") return json({});
+          if (path === "/admin/logs/llm/stats") return json({ total_calls: 0 });
+          if (["/admin/logs/http", "/admin/logs/llm", "/admin/logs/errors"].includes(path)) {
+            return list([]);
+          }
           const collections: Record<string, unknown[]> = {
             "/api/characters": api.db.characters,
             "/api/chats": api.db.chats,

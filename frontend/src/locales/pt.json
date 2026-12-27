@@ -41,6 +41,11 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "play": "Jogar",
+    "myTales": "Minhas histórias",
+    "worldBuilding": "Criação do mundo",
+    "memories": "Memórias",
+    "workshop": "Oficina",
     "menu": "Menu",
     "home": "Início",
     "discover": "Descobrir",

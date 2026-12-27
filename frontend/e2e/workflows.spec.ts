@@ -297,3 +297,23 @@ test("keeps artwork local to the selected tale and honors the text-only choice",
   await expect(artwork).toHaveCount(0);
   await expect(page.getByRole("heading", { name: first.title!, exact: true })).toBeVisible();
 });
+
+test("opens Workshop tools through the same navigation on desktop and mobile", async ({ page }) => {
+  await page.goto("/");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const revealNavigation = async () => {
+    if (await menu.isVisible()) await menu.click();
+  };
+  await revealNavigation();
+  await page.getByRole("link", { name: "Workshop", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Workshop" })).toBeVisible();
+  await page.getByRole("link", { name: "Logs", exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\?tab=logs$/);
+  await revealNavigation();
+  await expect(page.getByRole("link", { name: "Workshop" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.getByRole("link", { name: "Personas", exact: true }).click();
+  await expect(page).toHaveURL(/\/loadouts\?tab=personas$/);
+});

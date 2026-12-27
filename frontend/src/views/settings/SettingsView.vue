@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed } from "vue";
+import { useQueryState } from "@/composables/useQueryState";
 import SettingsTabs from "@/components/settings/SettingsTabs.vue";
 import InterfaceTab from "@/components/settings/InterfaceTab.vue";
 import LogsTab from "@/components/settings/LogsTab.vue";
 import AboutTab from "@/components/settings/AboutTab.vue";
 import TabbedPageContainer from "@/components/layout/TabbedPageContainer.vue";
 
-const activeTab = ref("interface");
+const { readQuery, patchQuery } = useQueryState();
+const activeTab = computed({
+  get() {
+    const tab = readQuery("tab");
+    return tab === "logs" || tab === "about" ? tab : "interface";
+  },
+  set(tab: string) {
+    patchQuery({ tab: tab === "interface" ? undefined : tab });
+  },
+});
 </script>
 
 <template>

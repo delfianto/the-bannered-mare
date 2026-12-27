@@ -41,6 +41,11 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "play": "Play",
+    "myTales": "My tales",
+    "worldBuilding": "World building",
+    "memories": "Memories",
+    "workshop": "Workshop",
     "menu": "Menu",
     "home": "Home",
     "discover": "Discover",

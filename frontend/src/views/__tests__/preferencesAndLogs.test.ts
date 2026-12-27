@@ -61,7 +61,7 @@ it("updates reading, suggestions, typography, language and custom colors", async
   setLocale("en");
   await nextTick();
   await button(wrapper, t("settings.tabs.about")).trigger("click");
-  expect(wrapper.text()).toContain("The Bannered Mare");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("The Bannered Mare"));
 });
 const now = Date.now();
 function logsApi(empty = false) {
