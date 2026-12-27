@@ -273,3 +273,27 @@ test("puts suggested replies into a draft and sends only after confirmation", as
   await expect(page.getByText("The archive opens. Your journey begins.")).toBeVisible();
   expect(sends()).toHaveLength(1);
 });
+
+test("keeps artwork local to the selected tale and honors the text-only choice", async ({
+  page,
+  api,
+}) => {
+  const [first, second] = api.db.chats;
+  await page.goto(`/chats/${first.id}`);
+  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByLabel("Scene artwork").selectOption("archive");
+  await page.keyboard.press("Escape");
+  const artwork = page.locator('img[src*="scene-archive"]');
+  await expect(artwork).toHaveCount(1);
+  await page.goto(`/chats/${second.id}`);
+  await expect(page.getByRole("heading", { name: second.title!, exact: true })).toBeVisible();
+  await expect(artwork).toHaveCount(0);
+  await page.goto("/");
+  await expect(artwork).toBeVisible();
+  await page.getByRole("link", { name: "Continue your tale" }).click();
+  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByLabel("Scene artwork").selectOption("none");
+  await page.keyboard.press("Escape");
+  await expect(artwork).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: first.title!, exact: true })).toBeVisible();
+});

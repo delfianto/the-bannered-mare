@@ -4,6 +4,8 @@ import { routeParam } from "@/utils/route";
 import { ref, computed, nextTick, watch } from "vue";
 import { useElementSize, useLocalStorage } from "@vueuse/core";
 import { useChatWidth } from "@/composables/useChatWidth";
+import { useSceneArtwork } from "@/composables/useSceneArtwork";
+import SceneArtwork from "@/components/shared/SceneArtwork.vue";
 import { useFontSize } from "@/composables/useFontSize";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -28,6 +30,7 @@ const router = useRouter();
 const route = useRoute();
 
 const activeSessionId = ref(routeParam(route.params.chatId));
+const { choice: sceneArtwork, sceneSrc } = useSceneArtwork(activeSessionId);
 
 // Wire to API via composables
 const {
@@ -179,10 +182,16 @@ watch(
     () => messages.value.at(-1)?.id,
     () => messages.value.at(-1)?.content,
     chronicle,
+    sceneSrc,
   ],
-  ([first, last, , mode], [previousFirst, previousLast, , previousMode]) => {
+  ([first, last, , mode, art], [previousFirst, previousLast, , previousMode, previousArt]) => {
     const list = messageListRef.value;
-    if (list && ((first !== previousFirst && last === previousLast) || mode !== previousMode)) {
+    if (
+      list &&
+      ((first !== previousFirst && last === previousLast) ||
+        mode !== previousMode ||
+        art !== previousArt)
+    ) {
       preserveReadingPosition(list);
     } else if (nearLatest.value) scrollToBottom();
   },
@@ -516,6 +525,15 @@ async function handleEditMessage(messageId: string, content: string) {
               <option value="dialogue">{{ t("chat.dialogue") }}</option>
             </select>
           </label>
+          <label
+            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm"
+          >
+            {{ t("chat.sceneArt") }}
+            <select v-model="sceneArtwork" class="select select-sm w-auto">
+              <option value="none">{{ t("chat.noSceneArt") }}</option>
+              <option value="archive">{{ t("chat.sceneArchive") }}</option>
+            </select>
+          </label>
         </template>
       </ChatDrawer>
 
@@ -536,24 +554,21 @@ async function handleEditMessage(messageId: string, content: string) {
             </button>
           </div>
 
-          <!-- Session Start Marker -->
-          <div class="flex items-center justify-center py-4">
-            <div class="flex items-center gap-3">
-              <div class="h-px w-12 bg-border" />
-              <div class="text-center">
-                <p
-                  class="font-story text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                >
-                  {{ activeSession.title || $t("chat.untitled") }}
-                </p>
-                <p class="mt-0.5 text-3xs text-muted-foreground/60">
-                  {{ $t("chat.sessionBegan") }} ·
-                  {{ new Date(activeSession.created_at).toLocaleDateString() }}
-                </p>
-              </div>
-              <div class="h-px w-12 bg-border" />
+          <header
+            v-if="!hasMore && !messagesLoading"
+            class="overflow-hidden rounded-lg bg-base-200"
+          >
+            <SceneArtwork v-if="sceneSrc" :src="sceneSrc" />
+            <div class="px-4 py-5 text-center">
+              <h1 class="font-story text-3xl leading-tight wrap-anywhere sm:text-4xl">
+                {{ activeSession.title || $t("chat.untitled") }}
+              </h1>
+              <p class="mt-1 text-xs text-muted-foreground">
+                {{ $t("chat.sessionBegan") }} ·
+                {{ new Date(activeSession.created_at).toLocaleDateString() }}
+              </p>
             </div>
-          </div>
+          </header>
 
           <!-- Loading messages -->
           <div v-if="messagesLoading && messages.length === 0" class="flex justify-center py-8">

@@ -288,6 +288,9 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "sceneArt": "Illustration de scène",
+    "noSceneArt": "Aucune illustration",
+    "sceneArchive": "Archives aux chandelles",
     "writingAs": "Vous écrivez en tant que {name}",
     "sendLabel": "Envoyer",
     "getSuggestions": "Générer des réponses",

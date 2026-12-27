@@ -202,3 +202,15 @@ it("offers creation when the library has no tales or characters", async () => {
   await vi.waitFor(() => expect(wrapper.get("h1").text()).toBe(t("home.firstTale")));
   expect(wrapper.get('a[href="/characters/create"]').text()).toBe(t("characters.createNew"));
 });
+
+it("reflects saved scene artwork on Home while keeping the title available without it", async () => {
+  const { db } = installAppApi();
+  localStorage.setItem("scene-artwork", JSON.stringify({ [db.chats[0].id]: "archive" }));
+  const { wrapper } = await mountView(HomeView, "/");
+  await vi.waitFor(() => expect(wrapper.find('img[src*="scene-archive"]').exists()).toBe(true));
+  expect(wrapper.get("h1").text()).toBe(db.chats[0].title);
+  const image = wrapper.get('img[src*="scene-archive"]');
+  await image.trigger("error");
+  expect((image.element as HTMLImageElement).style.display).toBe("none");
+  localStorage.removeItem("scene-artwork");
+});

@@ -13,10 +13,10 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 | Milestone | Outcome | Verified |
 | --- | --- | ---: |
 | P0 | Read, navigate and write comfortably on desktop and mobile | 4/4 |
-| P1 | Resume a tale, discover characters and find tools | 1/4 |
+| P1 | Resume a tale, discover characters and find tools | 2/4 |
 | P2 | Consult the world and navigate longer stories | 0/3 |
 | P3 | Explore alternate histories and optional sound | 0/2 |
-| Total | All proposed work | 5/13 |
+| Total | All proposed work | 6/13 |
 
 ### Delivery checklist
 
@@ -25,7 +25,7 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 - [x] [UI-03](#ui-03) **P0 · M · Verified** — Chronicle and Dialogue, passage controls and reading position. Depends on UI-01.
 - [x] [UI-04](#ui-04) **P0 · M · Verified** — Writing surface and editable suggestions. Integrate with UI-02 and UI-03 before release.
 - [x] [UI-05](#ui-05) **P1 · M · Verified** — Story-led Home. Use UI-06 for art, with a text fallback.
-- [ ] [UI-06](#ui-06) **P1 · M · Planned** — Scene artwork and chapter presentation. Depends on UI-03 for chat integration.
+- [x] [UI-06](#ui-06) **P1 · M · Verified** — Scene artwork and chapter presentation. Depends on UI-03 for chat integration.
 - [ ] [UI-07](#ui-07) **P1 · M · Planned** — Cast gallery and character introductions. Depends on UI-02.
 - [ ] [UI-08](#ui-08) **P1 · M · Planned** — Library, world building and Workshop navigation. Depends on UI-01 and UI-02.
 - [ ] [UI-09](#ui-09) **P2 · M · Discovery** — Scene drawer, references and saved passages. Depends on UI-03 and UI-08.
@@ -383,6 +383,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-03 | Codex | Verified | Chronicle commit | Chronicle is the default when no presentation preference exists. 473 unit and 42 browser tests passed. Verified copying, alternatives, reading position, draft retention and stream cancellation. Message bookmark and delete persistence remain in UI-09. |
 | 2026-12-28 | UI-04 | Codex | Verified | Composer commit | 473 unit tests and 44 browser tests passed. Suggestions became editable drafts, existing text could be inserted after or replaced, and sending required an explicit action. Drafts survive tale switching while the view is open. |
 | 2026-12-28 | UI-05 | Codex | Verified | Home commit | 475 unit tests, checks and build passed. Verified search and resume in the 390px MSW view. Home searches the loaded preview and uses text covers until UI-06. |
+| 2026-12-28 | UI-06 | Codex | Verified | Scene artwork commit | Original archive illustration generated for this project and shipped as a 94 KiB WebP. Browser-local choice, text-only fallback and per-tale isolation verified. The Nerys mock opts in by default. 476 unit tests and 46 browser tests passed. |
 
 ## Research and references
 

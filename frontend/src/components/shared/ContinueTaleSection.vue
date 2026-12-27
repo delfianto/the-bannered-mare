@@ -2,34 +2,34 @@
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Chat } from "@/types/chat";
+import SceneArtwork from "./SceneArtwork.vue";
+import { useSceneArtwork } from "@/composables/useSceneArtwork";
 import { timeAgo } from "@/utils/date";
 
 const { t } = useI18n();
 const props = defineProps<{ sessions: Chat[] }>();
 
 const featured = computed(() => props.sessions[0]);
+const { sceneSrc } = useSceneArtwork(() => featured.value?.id);
 const recent = computed(() => props.sessions.slice(1, 5));
 </script>
 
 <template>
   <section v-if="featured" class="space-y-9">
-    <article
-      class="relative isolate overflow-hidden rounded-lg border bg-base-200 px-5 py-7 sm:px-9 sm:py-12"
-    >
+    <article class="relative isolate overflow-hidden rounded-lg border bg-base-200">
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-primary/15 via-transparent to-base-300"
       />
-      <div class="flex items-center gap-5">
-        <slot name="portrait" :session="featured">
-          <img
-            v-if="featured.character.avatar_large || featured.character.avatar"
-            :src="featured.character.avatar_large || featured.character.avatar || undefined"
-            alt=""
-            class="hidden aspect-3/4 w-24 shrink-0 rounded-sm object-cover sm:block"
-            @error="($event.currentTarget as HTMLImageElement).style.display = 'none'"
-          />
-        </slot>
+      <SceneArtwork v-if="sceneSrc" :src="sceneSrc" />
+      <div class="flex items-center gap-5 px-5 py-7 sm:px-9 sm:py-10">
+        <img
+          v-if="!sceneSrc && (featured.character.avatar_large || featured.character.avatar)"
+          :src="featured.character.avatar_large || featured.character.avatar || undefined"
+          alt=""
+          class="hidden aspect-3/4 w-24 shrink-0 rounded-sm object-cover sm:block"
+          @error="($event.currentTarget as HTMLImageElement).style.display = 'none'"
+        />
         <div class="min-w-0 max-w-2xl">
           <p class="mb-2 text-xs text-muted-foreground wrap-anywhere">
             {{ featured.character.name }} · {{ timeAgo(featured.updated_at, t) }}

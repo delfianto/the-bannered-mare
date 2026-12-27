@@ -288,6 +288,9 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "sceneArt": "Szenenbild",
+    "noSceneArt": "Kein Bild",
+    "sceneArchive": "Archiv bei Kerzenschein",
     "writingAs": "Du schreibst als {name}",
     "sendLabel": "Senden",
     "getSuggestions": "Antworten erzeugen",
