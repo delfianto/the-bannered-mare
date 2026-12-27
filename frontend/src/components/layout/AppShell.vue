@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onErrorCaptured, ref, watch } from "vue";
+import { computed, onErrorCaptured, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
+import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import AppSidebar from "./AppSidebar.vue";
 import ServerStatusBanner from "./ServerStatusBanner.vue";
 import WorkspacePanel from "./WorkspacePanel.vue";
@@ -9,6 +10,8 @@ import AppIcon from "@/components/shared/AppIcon.vue";
 
 const { t } = useI18n();
 const route = useRoute();
+const reading = computed(() => route.name === "chat" || route.name === "chats");
+const navigation = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 
 // Route-level error boundary: a view that throws while rendering (or a lazy
 // chunk failure that slips past router.onError) shows a recoverable fallback
@@ -16,7 +19,10 @@ const route = useRoute();
 const renderError = ref<Error | null>(null);
 watch(
   () => route.fullPath,
-  () => (renderError.value = null),
+  () => {
+    renderError.value = null;
+    navigation.value?.close();
+  },
 );
 onErrorCaptured((err) => {
   renderError.value = err instanceof Error ? err : new Error(String(err));
@@ -43,10 +49,18 @@ function reload() {
         class="absolute right-[-12%] bottom-[-28%] size-160 rounded-full bg-primary/8 blur-3xl dark:bg-primary/6"
       />
     </div>
-    <AppSidebar />
+    <AppSidebar v-if="!reading" />
     <main class="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
       <ServerStatusBanner />
-      <WorkspacePanel>
+      <div class="flex shrink-0 items-center px-3" :class="reading ? '' : 'lg:hidden'">
+        <button class="btn btn-ghost min-h-11" aria-haspopup="dialog" @click="navigation?.open()">
+          {{ t("nav.menu") }}
+        </button>
+      </div>
+      <NavigationDrawer ref="navigation" :label="t('nav.menu')">
+        <AppSidebar drawer @navigate="navigation?.close()" />
+      </NavigationDrawer>
+      <WorkspacePanel :reading="reading">
         <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           <div
             v-if="renderError"

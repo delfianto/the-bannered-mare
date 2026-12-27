@@ -41,6 +41,7 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "menu": "Menu",
     "home": "Accueil",
     "discover": "Découvrir",
     "bookmarks": "Signets",
@@ -282,6 +283,7 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "pinTales": "Épingler les récits",
     "settings": {
       "title": "Paramètres de discussion"
     },

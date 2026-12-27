@@ -108,13 +108,13 @@ it("drafts a toned reply, loads candidates, sends a stream and changes sessions"
   await wrapper.get("textarea").trigger("keydown", { key: "Enter" });
   await vi.waitFor(() => expect(wrapper.text()).toContain("The archive opens."));
   expect((wrapper.get("textarea").element as HTMLTextAreaElement).value).toBe("");
-  const session = wrapper
+  const tales = new DOMWrapper(document.querySelector<HTMLDialogElement>("dialog")!);
+  const session = tales
     .findAll("button")
-    .find((b) => b.text().includes(db.chats[1].character.name))!;
-  await session.trigger("click");
+    .find((b) => b.text().includes(db.chats[1].character.name));
+  expect(session).toBeDefined();
+  await session!.trigger("click");
   await vi.waitFor(() => expect(router.currentRoute.value.params.chatId).toBe(db.chats[1].id));
-  await wrapper.get(`button[aria-label="${t("common.goBack")}"]`).trigger("click");
-  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/chats"));
 });
 it("shows failed suggestions and generation, supports retry and dismissal", async () => {
   const { db, setFail } = chatApi();

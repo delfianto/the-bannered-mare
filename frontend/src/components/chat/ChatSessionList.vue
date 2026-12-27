@@ -11,9 +11,11 @@ const props = defineProps<{
   sessions: Chat[];
   activeSessionId: string;
   loading?: boolean;
+  hasMore?: boolean;
 }>();
 
 const emit = defineEmits<{
+  loadMore: [];
   select: [id: string];
 }>();
 
@@ -41,7 +43,7 @@ function avatarSrc(chat: Chat): string {
 </script>
 
 <template>
-  <div class="flex h-full w-75 min-w-75 flex-col border-r border-base-content/10 bg-base-100/30">
+  <div class="flex min-h-0 flex-1 flex-col border-r border-base-content/10 bg-base-100/30">
     <!-- Search -->
     <div class="px-3 pt-4 pb-3">
       <div class="flex items-center gap-2 rounded-lg border bg-base-100/60 px-3 py-2">
@@ -63,7 +65,7 @@ function avatarSrc(chat: Chat): string {
     </p>
 
     <!-- Loading -->
-    <div v-if="loading" class="flex flex-1 items-center justify-center">
+    <div v-if="loading && !sessions.length" class="flex flex-1 items-center justify-center">
       <AppIcon name="i-lucide-loader-circle" class="size-5 animate-spin text-muted-foreground" />
     </div>
 
@@ -111,6 +113,14 @@ function avatarSrc(chat: Chat): string {
             {{ session.preview }}
           </p>
         </div>
+      </button>
+      <button
+        v-if="hasMore"
+        class="btn btn-ghost w-full"
+        :disabled="loading"
+        @click="emit('loadMore')"
+      >
+        {{ $t("chat.loadEarlier") }}
       </button>
     </div>
   </div>

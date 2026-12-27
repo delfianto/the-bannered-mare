@@ -57,7 +57,7 @@ test("Stop before the first token leaves no blank assistant reply", async ({ pag
 test("switching sessions cancels generation and isolates the new conversation", async ({
   page,
   api,
-}, testInfo) => {
+}) => {
   const [first, second] = api.db.chats;
   const stream = api.holdNextStream();
   await page.goto(`/chats/${first.id}`);
@@ -65,12 +65,12 @@ test("switching sessions cancels generation and isolates the new conversation", 
   await stream.connected;
   stream.send({ type: "text", content: "Only the first tale sees this." });
   await expect(page.getByText("Only the first tale sees this.", { exact: true })).toBeVisible();
-  if (testInfo.project.name === "mobile-chromium") {
-    await page.getByRole("button", { name: "Active Tales", exact: true }).click();
-    await page
-      .getByRole("option", { name: `${second.character.name} — ${second.title}`, exact: true })
-      .click();
-  } else await page.getByRole("button").filter({ hasText: second.title! }).click();
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Active Tales" })
+    .getByRole("button")
+    .filter({ hasText: second.title! })
+    .click();
   await stream.closed;
   await expect(page).toHaveURL(new RegExp(`/chats/${second.id}$`));
   await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();

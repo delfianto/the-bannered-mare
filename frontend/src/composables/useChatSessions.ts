@@ -28,13 +28,25 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
     errorContext: "Failed to load chats",
     fetchPage: (cursor, limit) =>
       client.GET("/api/chats", { params: { query: { limit, cursor: cursor || undefined } } }),
-    merge: (existing, batch, isInitial) => (isInitial ? batch : [...existing, ...batch]),
+    merge: (existing, batch, isInitial) => {
+      if (isInitial) return batch;
+      const knownIds = new Set(existing.map((chat) => chat.id));
+      return [...existing, ...batch.filter((chat) => !knownIds.has(chat.id))];
+    },
   });
 
   const refresh = () => {
     reset();
     loadSessions();
   };
+
+  async function getChat(chatId: string) {
+    const { data, error: apiError } = await client.GET("/api/chats/{chat_id}", {
+      params: { path: { chat_id: chatId } },
+    });
+    if (apiError) return null;
+    return data ?? null;
+  }
 
   const updateChat = async (chatId: string, updates: ChatUpdate) => {
     try {
@@ -117,6 +129,7 @@ export function useChatSessions(options: UseChatSessionsOptions = {}) {
     error,
     loadMore,
     refresh,
+    getChat,
     updateChat,
     deleteChat,
     applyProfile,

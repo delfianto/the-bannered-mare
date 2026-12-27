@@ -146,6 +146,10 @@ export const test = base.extend<{ api: BrowserApi }>({
             "/api/bookmarks/messages": [],
           };
           if (path in collections) return list(collections[path]);
+          if (/^\/api\/chats\/[^/]+$/.test(path)) {
+            const chat = api.db.chats.find((item) => path === `/api/chats/${item.id}`);
+            return chat ? json(chat) : json({ detail: "Tale not found" }, 404);
+          }
           const family = api.db.families.find((f) => path === `/api/model-families/${f.id}`);
           if (family) return json(family);
           if (api.db.providers.some((p) => path === `/api/providers/${p.id}/models/available`))

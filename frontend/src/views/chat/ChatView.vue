@@ -2,6 +2,8 @@
 import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, nextTick, watch } from "vue";
+import { useElementSize, useLocalStorage } from "@vueuse/core";
+import { useFontSize } from "@/composables/useFontSize";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useChatSessions } from "@/composables/useChatSessions";
@@ -16,6 +18,7 @@ import MoodChips from "@/components/chat/MoodChips.vue";
 import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
 import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
+import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
 
 const { t } = useI18n();
@@ -28,6 +31,9 @@ const activeSessionId = ref(routeParam(route.params.chatId));
 const {
   chatSessions,
   loading: sessionsLoading,
+  hasMore: hasMoreSessions,
+  loadMore: loadMoreSessions,
+  getChat,
   updateChat,
   deleteChat,
   applyProfile,
@@ -37,6 +43,15 @@ const {
 // The session-settings drawer (model/profile/persona/rename/delete) lives here so
 // ChatHeader stays presentational; the drawer sources its own picker lists.
 const drawerOpen = ref(false);
+const tales = ref<InstanceType<typeof NavigationDrawer> | null>(null);
+const readingPane = ref<HTMLElement | null>(null);
+const { width } = useElementSize(readingPane);
+const { fontSize } = useFontSize();
+const pinTales = useLocalStorage("pin-tales", false);
+const canPinTales = computed(() => width.value >= 76 * fontSize.value);
+const showPinnedTales = computed(
+  () => pinTales.value && canPinTales.value && !!activeSession.value,
+);
 
 const {
   messages,
@@ -71,6 +86,14 @@ watch(
 const activeSession = computed(() =>
   chatSessions.value.find((s) => s.id === activeSessionId.value),
 );
+
+watch([activeSessionId, sessionsLoading], async ([id, loading], _, onCleanup) => {
+  if (!id || loading || activeSession.value) return;
+  let cancelled = false;
+  onCleanup(() => (cancelled = true));
+  const session = await getChat(id);
+  if (!cancelled && session && !activeSession.value) chatSessions.value.unshift(session);
+});
 
 const characterAvatar = computed(() => {
   const char = activeSession.value?.character;
@@ -200,8 +223,9 @@ async function handleToneSelect(chip: MoodChip) {
 }
 
 function selectSession(id: string) {
+  tales.value?.close();
   activeSessionId.value = id;
-  router.replace({ name: "chat", params: { chatId: id } });
+  router.push({ name: "chat", params: { chatId: id } });
 }
 
 watch(
@@ -302,42 +326,41 @@ async function handleEditMessage(messageId: string, content: string) {
   </div>
 
   <!-- Normal chat view -->
-  <div v-else class="flex h-full overflow-hidden">
-    <!-- Session List (from API) -->
-    <ChatSessionList
-      :class="activeSession ? 'hidden lg:flex' : ''"
-      :sessions="chatSessions"
-      :active-session-id="activeSessionId"
-      :loading="sessionsLoading"
-      @select="selectSession"
-    />
+  <div v-else ref="readingPane" class="flex h-full overflow-hidden">
+    <aside
+      v-if="showPinnedTales"
+      class="flex w-64 shrink-0 flex-col border-r"
+      :aria-label="t('chat.activeTales')"
+    >
+      <ChatSessionList
+        :sessions="chatSessions"
+        :active-session-id="activeSessionId"
+        :loading="sessionsLoading"
+        :has-more="hasMoreSessions"
+        @select="selectSession"
+        @load-more="loadMoreSessions"
+      />
+    </aside>
+    <NavigationDrawer ref="tales" :label="t('chat.activeTales')">
+      <label v-if="canPinTales" class="flex min-h-11 items-center gap-2 border-b px-4 text-sm">
+        <input v-model="pinTales" type="checkbox" class="checkbox checkbox-sm" />
+        {{ t("chat.pinTales") }}
+      </label>
+      <ChatSessionList
+        :sessions="chatSessions"
+        :active-session-id="activeSessionId"
+        :loading="sessionsLoading"
+        :has-more="hasMoreSessions"
+        @select="selectSession"
+        @load-more="loadMoreSessions"
+      />
+    </NavigationDrawer>
 
-    <!-- Main Chat Area -->
     <div v-if="activeSession" class="flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25">
-      <div class="shrink-0 border-b p-2 lg:hidden">
-        <SelectMenu
-          :model-value="activeSessionId"
-          :items="
-            chatSessions.map((s) => ({
-              value: s.id,
-              label: `${s.character.name} — ${s.title || t('chat.untitled')}`,
-            }))
-          "
-          @update:model-value="selectSession"
-        >
-          <button
-            :aria-label="t('chat.activeTales')"
-            class="flex w-full items-center justify-between gap-2 rounded-lg border bg-base-200 px-3 py-2 text-sm text-foreground"
-          >
-            <span class="truncate">{{ activeSession.title || t("chat.untitled") }}</span>
-            <AppIcon name="i-lucide-chevron-down" class="size-4 shrink-0" />
-          </button>
-        </SelectMenu>
-      </div>
       <ChatHeader
         :character="activeSession.character"
         :session-title="activeSession.title || $t('chat.untitled')"
-        @back="router.push({ name: 'chats' })"
+        @open-tales="tales?.open()"
         @open-menu="drawerOpen = true"
       />
 
@@ -505,7 +528,7 @@ async function handleEditMessage(messageId: string, content: string) {
 
     <!-- No session selected -->
     <div v-else class="flex flex-1 items-center justify-center">
-      <p class="text-muted-foreground">{{ $t("chat.selectTale") }}</p>
+      <button class="btn" @click="tales?.open()">{{ $t("chat.selectTale") }}</button>
     </div>
   </div>
 </template>

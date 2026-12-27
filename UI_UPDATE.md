@@ -8,19 +8,19 @@ The first release should let a player open a tale, read the last exchange, write
 
 ## Implementation tracker
 
-The audit and concept are complete. **No implementation items have been verified.** Priorities, effort and acceptance targets are proposals. The checkboxes below are the source of truth for delivery. Each ID links to its scope and completion criteria.
+The audit and concept are complete. **UI-01 has been verified.** Priorities, effort and acceptance targets are proposals. The checkboxes below are the source of truth for delivery. Each ID links to its scope and completion criteria.
 
 | Milestone | Outcome | Verified |
 | --- | --- | ---: |
-| P0 | Read, navigate and write comfortably on desktop and mobile | 0/4 |
+| P0 | Read, navigate and write comfortably on desktop and mobile | 1/4 |
 | P1 | Resume a tale, discover characters and find tools | 0/4 |
 | P2 | Consult the world and navigate longer stories | 0/3 |
 | P3 | Explore alternate histories and optional sound | 0/2 |
-| Total | All proposed work | 0/13 |
+| Total | All proposed work | 1/13 |
 
 ### Delivery checklist
 
-- [ ] [UI-01](#ui-01) **P0 · S · Ready** — Reading layout and session navigation. No dependencies.
+- [x] [UI-01](#ui-01) **P0 · S · Verified** — Reading layout and session navigation. No dependencies.
 - [ ] [UI-02](#ui-02) **P0 · M · Ready** — Mobile and tablet repairs. Coordinate the chat header with UI-01.
 - [ ] [UI-03](#ui-03) **P0 · M · Planned** — Chronicle and Dialogue, passage controls and reading position. Depends on UI-01.
 - [ ] [UI-04](#ui-04) **P0 · M · Ready** — Writing surface and editable suggestions. Integrate with UI-02 and UI-03 before release.
@@ -378,7 +378,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | Date | ID | Owner | Status | Commit or baseline | Evidence and next action |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-28 | Review | Codex | Complete | `d56813c` | Source review, Chromium mock baseline and separate layout concept. Begin UI-01 and UI-02. |
-| — | UI-01 | Unassigned | Ready | — | Capture V-02 and V-03 before and after. |
+| 2026-12-28 | UI-01 | Codex | Verified | Reading layout commit | Production build and checks, 471 unit tests with coverage, 38 Chromium and mobile Chromium tests including pinning, focus and streaming. |
 
 ## Research and references
 

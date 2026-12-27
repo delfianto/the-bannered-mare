@@ -142,7 +142,7 @@ test("keyboard selection in a teleported menu persists reading preferences", asy
 test("switches conversations without carrying messages into another tale", async ({
   page,
   api,
-}, testInfo) => {
+}) => {
   const [first, second] = api.db.chats;
   await page.goto(`/chats/${first.id}`);
   await page.getByPlaceholder("Continue the tale…").fill("A message for the first tale");
@@ -150,12 +150,12 @@ test("switches conversations without carrying messages into another tale", async
   await expect(
     page.getByText("The archive opens. Your journey begins.", { exact: true }),
   ).toBeVisible();
-  if (testInfo.project.name === "mobile-chromium") {
-    await page.getByRole("button", { name: "Active Tales", exact: true }).click();
-    await page
-      .getByRole("option", { name: `${second.character.name} — ${second.title}`, exact: true })
-      .click();
-  } else await page.getByRole("button").filter({ hasText: second.title! }).click();
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Active Tales" })
+    .getByRole("button")
+    .filter({ hasText: second.title! })
+    .click();
   await expect(page).toHaveURL(new RegExp(`/chats/${second.id}$`));
   await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
   await expect(page.getByText("A message for the first tale", { exact: true })).not.toBeVisible();
@@ -166,8 +166,34 @@ test("switches conversations without carrying messages into another tale", async
 
 test("recovers a stale chat link by selecting an existing conversation", async ({ page, api }) => {
   await page.goto("/chats/missing-session");
+  await page.getByRole("button", { name: "Select a tale to continue…" }).click();
   await page.getByRole("button").filter({ hasText: api.db.chats[1].title! }).click();
   await expect(page).toHaveURL(new RegExp(`/chats/${api.db.chats[1].id}$`));
   await expect(page.getByPlaceholder("Continue the tale…")).toBeVisible();
   await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
+});
+
+test("keeps the reading layout and restores focus after closing Tales", async ({ page, api }) => {
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await page.goto(`/chats/${api.db.chats[0].id}`);
+  const tales = page.getByRole("button", { name: "Sessions", exact: true });
+  const drawer = page.getByRole("dialog", { name: "Active Tales" });
+  await tales.click();
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("checkbox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  await expect(tales).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await tales.click();
+  await drawer.getByRole("checkbox", { name: "Pin tales" }).check();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  const pinned = page.getByRole("complementary", { name: "Active Tales" });
+  await expect(pinned).toBeVisible();
+  await page.setViewportSize({ width: 1024, height: 844 });
+  await expect(pinned).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: /Home/ }).click();
+  await expect(page).toHaveURL("/");
 });

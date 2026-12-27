@@ -11,7 +11,10 @@ import AppTooltip from "@/components/shared/AppTooltip.vue";
 const { t } = useI18n();
 const route = useRoute();
 const { isDark, toggleTheme } = useTheme();
-const { collapsed, toggle: toggleSidebar } = useSidebar();
+const props = defineProps<{ drawer?: boolean }>();
+const emit = defineEmits<{ navigate: [] }>();
+const { collapsed: preference, toggle: toggleSidebar } = useSidebar();
+const collapsed = computed(() => !props.drawer && preference.value);
 const { sessions } = useBookmarks();
 
 const navItems = [
@@ -84,8 +87,15 @@ const favorites = computed(() => {
 
 <template>
   <aside
-    class="relative z-20 my-3 ml-3 hidden h-[calc(100vh-1.5rem)] flex-col overflow-hidden rounded-2xl border border-base-content/10 bg-base-100/65 shadow-[0_20px_60px_-24px_var(--color-base-content)/0.35] ring-1 ring-inset ring-base-content/5 backdrop-blur-2xl transition-[width,min-width] duration-300 ease-in-out lg:flex"
-    :class="collapsed ? 'w-18 min-w-18' : 'w-72 min-w-72'"
+    class="relative z-20 flex-col"
+    :class="
+      drawer
+        ? 'flex'
+        : [
+            'my-3 ml-3 hidden h-[calc(100vh-1.5rem)] overflow-hidden rounded-2xl border border-base-content/10 bg-base-100/65 shadow-[0_20px_60px_-24px_var(--color-base-content)/0.35] ring-1 ring-inset ring-base-content/5 backdrop-blur-2xl transition-[width,min-width] duration-300 ease-in-out lg:flex',
+            collapsed ? 'w-18 min-w-18' : 'w-72 min-w-72',
+          ]
+    "
   >
     <!-- Brand Mark -->
     <div class="pt-7 pb-5" :class="collapsed ? 'px-3' : 'px-8'">
@@ -94,6 +104,7 @@ const favorites = computed(() => {
         :class="collapsed ? 'justify-center' : 'justify-between gap-3'"
       >
         <button
+          v-if="!drawer"
           class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:scale-105 hover:opacity-90"
           :title="$t(collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
           :aria-label="$t(collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
@@ -121,6 +132,7 @@ const favorites = computed(() => {
         </div>
         <div class="space-y-1">
           <RouterLink
+            @click="emit('navigate')"
             v-for="item in navItems"
             :key="item.id"
             :to="item.to"
@@ -151,6 +163,7 @@ const favorites = computed(() => {
           class="block"
         >
           <RouterLink
+            @click="emit('navigate')"
             :to="item.to"
             class="relative flex w-full items-center justify-center py-2.5 transition-colors duration-200"
             :class="
@@ -190,7 +203,11 @@ const favorites = computed(() => {
         <template v-if="!collapsed">
           <div class="flex flex-wrap gap-3 px-1">
             <AppTooltip v-for="char in favorites" :key="char.id" :text="char.name" side="top">
-              <RouterLink :to="char.chatPath" class="group relative block">
+              <RouterLink
+                @click="emit('navigate')"
+                :to="char.chatPath"
+                class="group relative block"
+              >
                 <img
                   :src="char.avatar"
                   :alt="char.name"
@@ -219,6 +236,7 @@ const favorites = computed(() => {
             class="block"
           >
             <RouterLink
+              @click="emit('navigate')"
               :to="char.chatPath"
               class="group relative flex w-full items-center justify-center py-1"
             >
@@ -245,6 +263,7 @@ const favorites = computed(() => {
     <div class="space-y-0.5 border-t px-2 py-4">
       <AppTooltip :text="$t('nav.settings')" side="right" :disabled="!collapsed" class="block">
         <RouterLink
+          @click="emit('navigate')"
           to="/settings"
           class="flex w-full items-center rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-base-300/50 hover:text-foreground"
           :class="[

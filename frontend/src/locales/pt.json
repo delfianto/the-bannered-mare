@@ -41,6 +41,7 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "menu": "Menu",
     "home": "Início",
     "discover": "Descobrir",
     "bookmarks": "Marcadores",
@@ -282,6 +283,7 @@
     "cancelSelection": "Cancelar seleção"
   },
   "chat": {
+    "pinTales": "Fixar histórias",
     "settings": {
       "title": "Configurações do chat"
     },

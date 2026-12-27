@@ -41,6 +41,7 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "menu": "Menu",
     "home": "Home",
     "discover": "Discover",
     "bookmarks": "Bookmarks",
@@ -282,6 +283,7 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "pinTales": "Pin tales",
     "settings": {
       "title": "Chat settings"
     },

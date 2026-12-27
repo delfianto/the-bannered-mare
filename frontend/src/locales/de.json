@@ -41,6 +41,7 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "menu": "Menü",
     "home": "Startseite",
     "discover": "Entdecken",
     "bookmarks": "Lesezeichen",
@@ -282,6 +283,7 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "pinTales": "Geschichten anheften",
     "settings": {
       "title": "Chat-Einstellungen"
     },

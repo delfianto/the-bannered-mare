@@ -8,7 +8,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  back: [];
+  openTales: [];
   openMenu: [];
 }>();
 
@@ -23,14 +23,14 @@ function avatarSrc(): string {
 
 <template>
   <header
-    class="z-10 grid h-15.5 shrink-0 grid-cols-3 items-center border-b bg-base-100/80 px-5 backdrop-blur-sm"
+    class="z-10 grid h-15.5 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b bg-base-100/80 gap-2 px-3 backdrop-blur-sm"
   >
     <button
-      :aria-label="$t('common.goBack')"
-      class="flex size-9 items-center justify-center justify-self-start rounded-lg text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
-      @click="emit('back')"
+      aria-haspopup="dialog"
+      class="flex min-h-11 items-center justify-center justify-self-start px-2 rounded-lg text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
+      @click="emit('openTales')"
     >
-      <AppIcon name="i-lucide-arrow-left" class="size-5" />
+      {{ $t("nav.sessions") }}
     </button>
 
     <!-- Center third stays dead-centered regardless of the side zones' widths,
