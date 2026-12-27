@@ -15,6 +15,8 @@ const props = defineProps<{
   streaming?: boolean;
   canBookmark?: boolean;
   bookmarkPending?: boolean;
+  canChapter?: boolean;
+  hasChapter?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -206,6 +208,13 @@ function handleEditKeydown(e: KeyboardEvent) {
                 {{
                   $t(message.is_bookmarked ? "bookmarks.removeBookmark" : "chat.actions.bookmark")
                 }}
+              </button>
+              <button
+                v-if="canChapter"
+                class="btn btn-ghost justify-start"
+                @click="handleAction('chapter')"
+              >
+                {{ $t(hasChapter ? "chat.editChapter" : "chat.addChapter") }}
               </button>
               <time class="px-3 py-2 text-xs text-muted-foreground" :datetime="message.created_at">
                 {{ formattedTime }}

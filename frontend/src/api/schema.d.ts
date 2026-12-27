@@ -766,6 +766,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/chats/{chat_id}/messages/{message_id}/chapter": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Update Chapter
+     * @description Set or remove a chapter at the chosen passage.
+     */
+    put: operations["update_chapter_api_chats__chat_id__messages__message_id__chapter_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/chats/{chat_id}/messages": {
     parameters: {
       query?: never;
@@ -913,6 +933,26 @@ export interface paths {
      *     Read-only, no LLM call — powers the chat drawer's Session-info tab.
      */
     get: operations["get_prompt_preview_api_chats__chat_id__prompt_preview_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/chats/{chat_id}/chapters": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Chapters
+     * @description List a tale's chapter anchors in reading order.
+     */
+    get: operations["list_chapters_api_chats__chat_id__chapters_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1847,6 +1887,37 @@ export interface components {
       is_default?: boolean | null;
       /** Avatar */
       avatar?: string | null;
+    };
+    /**
+     * ChapterResponse
+     * @description Chapter metadata and the ID of its start passage.
+     */
+    ChapterResponse: {
+      /** Chapter Title */
+      chapter_title: string | null;
+      /** Chapter Location */
+      chapter_location?: string | null;
+      /** Chapter Time */
+      chapter_time?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * ChapterUpdate
+     * @description Set the chapter anchored to a passage, or clear it with a null title.
+     */
+    ChapterUpdate: {
+      /** Chapter Title */
+      chapter_title: string | null;
+      /** Chapter Location */
+      chapter_location?: string | null;
+      /** Chapter Time */
+      chapter_time?: string | null;
     };
     /**
      * CharacterFormPayload
@@ -5813,6 +5884,42 @@ export interface operations {
       };
     };
   };
+  update_chapter_api_chats__chat_id__messages__message_id__chapter_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_id: string;
+        message_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChapterUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChapterResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_chat_messages_api_chats__chat_id__messages_get: {
     parameters: {
       query?: {
@@ -6074,6 +6181,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ChatPromptPreviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_chapters_api_chats__chat_id__chapters_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChapterResponse"][];
         };
       };
       /** @description Validation Error */

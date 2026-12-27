@@ -63,6 +63,10 @@ class Message(BaseModel):
         Boolean, default=False, server_default="false", nullable=False
     )
 
+    chapter_title: Mapped[str | None] = mapped_column(String(160))
+    chapter_location: Mapped[str | None] = mapped_column(String(120))
+    chapter_time: Mapped[str | None] = mapped_column(String(120))
+
     chat: Mapped[Chat] = relationship(back_populates="messages")
     alternatives: Mapped[list[MessageAlternative]] = relationship(
         back_populates="message",

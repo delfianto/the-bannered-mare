@@ -22,6 +22,8 @@ import MoodChips from "@/components/chat/MoodChips.vue";
 import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
 import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
+import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
+import ChapterEditor from "@/components/chat/ChapterEditor.vue";
 import SceneNotes from "@/components/chat/SceneNotes.vue";
 import { listSavedPassages } from "@/composables/useBookmarks";
 import { usePassageBookmarks } from "@/composables/usePassageBookmarks";
@@ -55,6 +57,31 @@ const drawerOpen = ref(false);
 const tales = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 const notes = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 const notesOpen = ref(false);
+const chaptersEditor = ref<InstanceType<typeof NavigationDrawer> | null>(null);
+const chapterTarget = ref("");
+const {
+  chapters,
+  error: chaptersError,
+  saving: savingChapter,
+  save: saveChapter,
+} = useChapters(() => activeSessionId.value);
+const chaptersById = computed(
+  () => new Map(chapters.value.map((chapter) => [chapter.id, chapter])),
+);
+const lastRead = useLocalStorage<Record<string, number>>("tale-last-read", {});
+const showRecap = ref(false);
+watch(
+  activeSessionId,
+  (id) => {
+    if (!id) return;
+    const lastVisit = lastRead.value[id];
+    const now = Date.now();
+    showRecap.value = Number.isFinite(lastVisit) && now - lastVisit >= 86_400_000;
+    lastRead.value = { ...lastRead.value, [id]: now };
+  },
+  { immediate: true },
+);
+
 const noteBookmarks = ref<Message[]>([]);
 const { pending: bookmarkPending, setSaved } = usePassageBookmarks();
 let notesRevision = 0;
@@ -293,6 +320,7 @@ async function jumpToPassage(id: string) {
 watch(activeSessionId, () => {
   jumpRevision++;
   closeNotes();
+  chaptersEditor.value?.close();
 });
 watch(
   [() => route.query.passage, messagesLoading, activeSession],
@@ -309,6 +337,14 @@ watch(
   { immediate: true },
 );
 
+async function updateChapter(update: ChapterUpdate) {
+  try {
+    if (await saveChapter(chapterTarget.value, update)) chaptersEditor.value?.close();
+  } catch {
+    toast.error(t("chat.chapterFailed"));
+  }
+}
+
 async function handlePassageAction(id: string, action: string) {
   if (action === "regen") {
     if (messages.value.at(-1)?.id === id) await regenerate();
@@ -321,6 +357,9 @@ async function handlePassageAction(id: string, action: string) {
     } catch {
       toast.error(t("chat.copyFailed"));
     }
+  } else if (action === "chapter") {
+    chapterTarget.value = id;
+    chaptersEditor.value?.open();
   } else if (action === "bookmark") {
     const message = messages.value.find((item) => item.id === id);
     if (!message) return;
@@ -596,6 +635,38 @@ async function handleEditMessage(messageId: string, content: string) {
           :bookmarks="noteBookmarks"
           @jump="jumpToPassage"
           @navigate="closeNotes"
+        >
+          <template #chapters>
+            <section v-if="chapters.length || chaptersError">
+              <h3 class="font-story text-xl">{{ t("chat.chapters") }}</h3>
+              <p v-if="chaptersError" role="alert">{{ t("chat.chapterFailed") }}</p>
+              <ol>
+                <li v-for="chapter in chapters" :key="chapter.id">
+                  <button
+                    class="btn btn-ghost min-h-11 text-start"
+                    @click="jumpToPassage(chapter.id)"
+                  >
+                    {{ chapter.chapter_title }}
+                  </button>
+                </li>
+              </ol>
+            </section>
+          </template>
+        </SceneNotes>
+      </NavigationDrawer>
+
+      <NavigationDrawer
+        ref="chaptersEditor"
+        end
+        :label="t('chat.chapters')"
+        @close="chapterTarget = ''"
+      >
+        <ChapterEditor
+          v-if="chapterTarget"
+          :key="chapterTarget"
+          :chapter="chaptersById.get(chapterTarget)"
+          :saving="savingChapter"
+          @save="updateChapter"
         />
       </NavigationDrawer>
 
@@ -639,6 +710,20 @@ async function handleEditMessage(messageId: string, content: string) {
         </template>
       </ChatDrawer>
 
+      <section v-if="showRecap && activeSession.preview" class="border-b bg-base-200 px-4 py-2">
+        <div class="mx-auto flex max-w-(--chat-max-width,72rem) items-start gap-2">
+          <details class="min-w-0 flex-1">
+            <summary class="min-h-11 py-2 font-story text-lg">{{ t("chat.previously") }}</summary>
+            <p class="max-h-[25dvh] overflow-y-auto pb-2 font-chat text-story wrap-anywhere">
+              {{ activeSession.preview }}
+            </p>
+          </details>
+          <button class="btn btn-ghost min-h-11" @click="showRecap = false">
+            {{ t("chat.skipRecap") }}
+          </button>
+        </div>
+      </section>
+
       <!-- Message List -->
       <div
         ref="messageListRef"
@@ -681,23 +766,52 @@ async function handleEditMessage(messageId: string, content: string) {
           </div>
 
           <!-- Messages -->
-          <MessageBubble
-            v-for="(msg, i) in messages"
-            :key="msg.id"
-            :message="msg"
-            :chronicle="chronicle"
-            :can-bookmark="!isGenerating"
-            :bookmark-pending="bookmarkPending.has(msg.id)"
-            :can-regenerate="!isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
-            :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
-            :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
-            :alternative-count="getAlternativeCount(msg.id)"
-            :current-alt-index="getCurrentAltIndex(msg.id)"
-            :streaming="isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
-            @edit="handleEditMessage"
-            @swipe="handleSwipe"
-            @action="handlePassageAction"
-          />
+          <template v-for="(msg, i) in messages" :key="msg.id">
+            <div
+              v-if="chaptersById.has(msg.id)"
+              class="border-y border-primary/20 py-7 text-center"
+            >
+              <span aria-hidden="true" class="text-primary">✦</span>
+              <h2 class="font-story text-3xl wrap-anywhere">
+                {{ chaptersById.get(msg.id)?.chapter_title }}
+              </h2>
+              <p
+                v-if="
+                  chaptersById.get(msg.id)?.chapter_location ||
+                  chaptersById.get(msg.id)?.chapter_time
+                "
+                class="mt-1 text-sm text-muted-foreground"
+              >
+                {{
+                  [
+                    chaptersById.get(msg.id)?.chapter_location,
+                    chaptersById.get(msg.id)?.chapter_time,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                }}
+              </p>
+            </div>
+            <MessageBubble
+              :message="msg"
+              :chronicle="chronicle"
+              :can-chapter="!isGenerating"
+              :has-chapter="chaptersById.has(msg.id)"
+              :can-bookmark="!isGenerating"
+              :bookmark-pending="bookmarkPending.has(msg.id)"
+              :can-regenerate="
+                !isGenerating && i === messages.length - 1 && msg.role === 'assistant'
+              "
+              :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
+              :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
+              :alternative-count="getAlternativeCount(msg.id)"
+              :current-alt-index="getCurrentAltIndex(msg.id)"
+              :streaming="isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
+              @edit="handleEditMessage"
+              @swipe="handleSwipe"
+              @action="handlePassageAction"
+            />
+          </template>
 
           <!-- Generation failure (rejection / empty / content-filtered): surface
                inline with a retry instead of a silent blank reply. -->

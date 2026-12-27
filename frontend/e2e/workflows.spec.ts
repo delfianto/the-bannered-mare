@@ -339,3 +339,33 @@ test("saves a passage, opens it from Bookmarks after reload and removes it", asy
   await page.getByRole("button", { name: "Remove bookmark" }).click();
   await expect(page.getByRole("link", { name: "Open passage" })).toHaveCount(0);
 });
+
+test("anchors a chapter, returns through its index and skips the return recap", async ({
+  page,
+  api,
+}) => {
+  const tale = api.db.chats[0];
+  await page.addInitScript((id) => {
+    if (!localStorage.getItem("tale-last-read")) {
+      localStorage.setItem("tale-last-read", JSON.stringify({ [id]: Date.now() - 90_000_000 }));
+    }
+  }, tale.id);
+  await page.goto(`/chats/${tale.id}`);
+  await page.getByText("Previously in your tale").click();
+  await expect(page.locator("#app").getByText(tale.preview!, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByLabel("Passage actions", { exact: true }).click();
+  await page.getByRole("button", { name: "Add chapter" }).click();
+  await page.getByLabel("Chapter title").fill("The door");
+  await page.getByLabel("Location", { exact: true }).fill("Library");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "The door" })).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Scene notes" }).click();
+  await page.getByRole("button", { name: "The door" }).click();
+  await expect(page.locator("[data-message-id]").first()).toBeFocused();
+  await page.getByLabel("Passage actions", { exact: true }).click();
+  await page.getByRole("button", { name: "Edit chapter" }).click();
+  await page.getByRole("button", { name: "Remove chapter" }).click();
+  await expect(page.getByRole("heading", { name: "The door" })).toHaveCount(0);
+});

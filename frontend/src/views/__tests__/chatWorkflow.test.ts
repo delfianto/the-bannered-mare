@@ -351,3 +351,71 @@ it("reports an unavailable saved passage without changing the draft", async () =
   );
   expect(wrapper.get("textarea").element.value).toBe("My unfinished thought");
 });
+
+it("adds, edits and removes an anchored chapter without changing its passage", async () => {
+  const { db } = chatApi();
+  const chat = db.chats[0];
+  const chapter = { id: "assistant", created_at: new Date().toISOString(), chapter_title: "First" };
+  let reject = false;
+  server.use(
+    http.get("/api/chats/:id/chapters", () => HttpResponse.json([chapter])),
+    http.put("/api/chats/:id/messages/:messageId/chapter", async ({ request }) =>
+      reject
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json({ ...chapter, ...((await request.json()) as object) }),
+    ),
+    http.get("/api/bookmarks/messages", () => HttpResponse.json({ items: [] })),
+  );
+  localStorage.setItem("tale-last-read", JSON.stringify({ [chat.id]: Date.now() - 90_000_000 }));
+  const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(chapter.chapter_title));
+  expect(wrapper.text()).toContain(t("chat.previously"));
+  await button(wrapper, t("chat.skipRecap")).trigger("click");
+  expect(wrapper.text()).not.toContain(t("chat.previously"));
+
+  const editor = new DOMWrapper(
+    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.chapters")}"]`)!,
+  );
+  await button(wrapper, t("chat.editChapter")).trigger("click");
+  await editor.get("input[required]").setValue("Second");
+  await editor.findAll("input")[1].setValue("Library");
+  await editor.findAll("input")[2].setValue("Midnight");
+  reject = true;
+  await editor.get("form").trigger("submit");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((item) => item.title === t("chat.chapterFailed"))).toBe(true),
+  );
+  expect((editor.get("input[required]").element as HTMLInputElement).value).toBe("Second");
+  reject = false;
+  await editor.get("form").trigger("submit");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Library · Midnight"));
+  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+  const notes = new DOMWrapper(
+    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
+  );
+  await button(notes, "Second").trigger("click");
+  await button(wrapper, t("chat.editChapter")).trigger("click");
+  await button(editor, t("chat.removeChapter")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).not.toContain("Library · Midnight"));
+  expect(wrapper.text()).toContain("Welcome, traveler.");
+  await button(wrapper, t("chat.addChapter")).trigger("click");
+  expect((editor.get("input[required]").element as HTMLInputElement).value).toBe("");
+  await editor.get("form").trigger("submit");
+  expect(wrapper.text()).not.toContain(chapter.chapter_title);
+  localStorage.removeItem("tale-last-read");
+});
+
+it("exposes a chapter list failure without hiding the story", async () => {
+  const { db } = chatApi();
+  server.use(
+    http.get("/api/chats/:id/chapters", () =>
+      HttpResponse.json({ detail: "Offline" }, { status: 503 }),
+    ),
+  );
+  const root = await mountView(ChatView, `/chats/${db.chats[0].id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(root.wrapper.text()).toContain("Welcome, traveler."));
+  await root.wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+  await vi.waitFor(() =>
+    expect(document.querySelector("dialog[open]")?.textContent).toContain(t("chat.chapterFailed")),
+  );
+});

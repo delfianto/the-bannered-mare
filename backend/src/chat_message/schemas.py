@@ -3,9 +3,9 @@
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from src.chat_message.models import MessageRole
 from src.core.schemas import PaginatedResponse
@@ -41,6 +41,29 @@ class MessageResponse(MessageBase):
     is_bookmarked: bool = False
     created_at: datetime
 
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ChapterUpdate(BaseModel):
+    """Set the chapter anchored to a passage, or clear it with a null title."""
+
+    chapter_title: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+        | None
+    )
+    chapter_location: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None
+    ) = None
+    chapter_time: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=120)] | None
+    ) = None
+
+
+class ChapterResponse(ChapterUpdate):
+    """Chapter metadata and the ID of its start passage."""
+
+    id: str
+    created_at: datetime
     model_config = ConfigDict(from_attributes=True)
 
 

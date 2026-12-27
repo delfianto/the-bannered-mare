@@ -474,3 +474,26 @@ async def test_bookmarks_save_scope_and_remove_passage(
         result = await client.get("/api/bookmarks/messages")
         assert result.json()["items"] == []
         assert await async_db_session.get(Message, message.id) is not None
+
+
+@pytest.mark.asyncio
+async def test_chapter_anchors_and_scope(async_db_session: AsyncSession, async_test_chat_id: str):
+    message = Message(chat_id=async_test_chat_id, role=MessageRole.USER, content="Original words.")
+    async_db_session.add(message)
+    await async_db_session.commit()
+    endpoint = f"/api/chats/{async_test_chat_id}/messages/{message.id}/chapter"
+    chapters = f"/api/chats/{async_test_chat_id}/chapters"
+    async with _asgi_client() as client:
+        assert (await client.put(endpoint, json={"chapter_title": "  "})).status_code == 422
+        unrelated = f"/api/chats/another/messages/{message.id}/chapter"
+        assert (await client.put(unrelated, json={"chapter_title": "Chapter"})).status_code == 404
+        chapter = await client.put(
+            endpoint,
+            json={"chapter_title": " The Archive ", "chapter_location": "Library"},
+        )
+        assert chapter.status_code == 200
+        assert chapter.json()["chapter_title"] == "The Archive"
+        assert [item["id"] for item in (await client.get(chapters)).json()] == [message.id]
+        assert (await client.put(endpoint, json={"chapter_title": None})).status_code == 200
+        assert (await client.get(chapters)).json() == []
+        assert message.content == "Original words."

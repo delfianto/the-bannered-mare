@@ -19,7 +19,7 @@ from src.chat_message.repository_async import (
     AsyncMessageAlternativeRepository,
     AsyncMessageRepository,
 )
-from src.chat_message.schemas import MessageResponse, StreamEvent, SuggestionMode
+from src.chat_message.schemas import ChapterUpdate, MessageResponse, StreamEvent, SuggestionMode
 from src.chat_session.models import Chat
 from src.chat_session.repository_async import AsyncChatRepository
 from src.core.config import settings
@@ -241,6 +241,27 @@ class ChatMessageService:
                 {"role": m.get("role", ""), "content": m.get("content", "")} for m in api_messages
             ],
         }
+
+    async def list_chapters(self, chat_id: str) -> list[Message]:
+        """List chapter anchors for an existing tale."""
+        await self._get_chat_by_id(chat_id)
+        return await self.message_repo.find_chapter_anchors(chat_id)
+
+    async def update_chapter(
+        self, chat_id: str, message_id: str, chapter: ChapterUpdate
+    ) -> Message:
+        """Write a chapter label without changing the anchored passage."""
+        message = await self.message_repo.find_by_id_in_chat(message_id, chat_id)
+        if message is None:
+            raise NotFoundError(f"Message '{message_id}' not found in chat '{chat_id}'")
+        message.chapter_title = chapter.chapter_title
+        message.chapter_location = (
+            (chapter.chapter_location or None) if chapter.chapter_title else None
+        )
+        message.chapter_time = (chapter.chapter_time or None) if chapter.chapter_title else None
+        await self.message_repo.update(message)
+        await self.uow.commit()
+        return message
 
     # --- Message Editing (6.1) ---
 

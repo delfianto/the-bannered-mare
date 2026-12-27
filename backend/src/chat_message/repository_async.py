@@ -122,3 +122,13 @@ class AsyncMessageRepository(AsyncBaseRepository[Message]):
             stmt = stmt.where(Message.chat_id == chat_id)
         result = await self.db.execute(stmt.order_by(Message.created_at.desc(), Message.id.desc()))
         return list(result.scalars().all())
+
+    async def find_chapter_anchors(self, chat_id: str) -> list[Message]:
+        """List chapter anchors in passage order."""
+        stmt = (
+            select(Message)
+            .where(Message.chat_id == chat_id, Message.chapter_title.is_not(None))
+            .order_by(Message.created_at, Message.id)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())

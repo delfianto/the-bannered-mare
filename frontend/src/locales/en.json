@@ -297,6 +297,16 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "chapters": "Chapters",
+    "addChapter": "Add chapter",
+    "editChapter": "Edit chapter",
+    "removeChapter": "Remove chapter",
+    "chapterTitle": "Chapter title",
+    "chapterLocation": "Location",
+    "chapterTime": "Time",
+    "chapterFailed": "Could not update chapters",
+    "previously": "Previously in your tale",
+    "skipRecap": "Skip",
     "sceneNotes": "Scene notes",
     "bookmarkFailed": "Could not update saved passages",
     "openPassage": "Open passage",

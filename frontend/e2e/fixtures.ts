@@ -34,6 +34,7 @@ function createApi(streamServer: Awaited<ReturnType<typeof createStreamServer>>)
   for (const chat of db.chats)
     Object.assign(chat.character, { avatar: portrait, avatar_thumbnail: portrait });
   const messages = new Map<string, Message[]>();
+  const chapters = new Map<string, components["schemas"]["ChapterResponse"][]>();
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = [];
   const rejected = new Set<string>();
   let sequence = 0;
@@ -55,6 +56,7 @@ function createApi(streamServer: Awaited<ReturnType<typeof createStreamServer>>)
   return {
     db,
     writes,
+    chapters,
     history,
     rejected,
     failGeneration: false,
@@ -187,6 +189,8 @@ export const test = base.extend<{ api: BrowserApi }>({
             });
           const char = api.db.characters.find((c) => path === `/api/characters/${c.id}`);
           if (char) return json(char);
+          const chapterList = path.match(/^\/api\/chats\/([^/]+)\/chapters$/);
+          if (chapterList) return json(api.chapters.get(chapterList[1]) ?? []);
           const chatMessages = path.match(/^\/api\/chats\/([^/]+)\/messages$/);
           if (chatMessages) return list([...api.history(chatMessages[1])].reverse());
         }
@@ -284,6 +288,22 @@ export const test = base.extend<{ api: BrowserApi }>({
         }
         if (method === "POST" && /^\/api\/chats\/[^/]+\/messages\/suggestions$/.test(path)) {
           return json({ suggestions: ["Where does this path lead?"] });
+        }
+        const chapter = path.match(/^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/chapter$/);
+        if (method === "PUT" && chapter) {
+          const message = api.history(chapter[1]).find((item) => item.id === chapter[2]);
+          if (!message) return json({ detail: "Passage not found" }, 404);
+          const updated = {
+            id: message.id,
+            created_at: message.created_at,
+            ...body,
+          } as components["schemas"]["ChapterResponse"];
+          const items = (api.chapters.get(chapter[1]) ?? []).filter(
+            (item) => item.id !== updated.id,
+          );
+          if (updated.chapter_title) items.push(updated);
+          api.chapters.set(chapter[1], items);
+          return json(updated);
         }
         const bookmark = path.match(/^\/api\/bookmarks\/messages\/([^/]+)$/);
         if (method === "PUT" && bookmark) {

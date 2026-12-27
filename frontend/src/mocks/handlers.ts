@@ -19,6 +19,14 @@ import { conversationCache } from "@/mocks/loader";
 import "@/mocks/data/messages"; // Initialize registrations
 import type { components } from "@/api/schema";
 
+type MockChapter = components["schemas"]["ChapterResponse"] & { chat_id: string };
+const chapterKey = "mock-tale-chapters";
+let mockChapters: MockChapter[] = [];
+function getMockChapters(): MockChapter[] {
+  const raw = globalThis.localStorage?.getItem(chapterKey);
+  return raw ? (JSON.parse(raw) as MockChapter[]) : mockChapters;
+}
+
 type MockMessage = components["schemas"]["MessageResponse"];
 const seenMessages = new Map<string, MockMessage>();
 const storedBookmarkKey = "mock-saved-passages";
@@ -380,6 +388,27 @@ export const handlers = [
 
     await delay(150);
     return HttpResponse.json(preview);
+  }),
+
+  http.get("/api/chats/:chatId/chapters", ({ params }) =>
+    HttpResponse.json(getMockChapters().filter((chapter) => chapter.chat_id === params.chatId)),
+  ),
+  http.put("/api/chats/:chatId/messages/:messageId/chapter", async ({ params, request }) => {
+    const message = seenMessages.get(String(params.messageId));
+    if (!message || message.chat_id !== params.chatId) {
+      return HttpResponse.json({ detail: "Passage not found" }, { status: 404 });
+    }
+    const body = (await request.json()) as components["schemas"]["ChapterUpdate"];
+    const result = {
+      ...body,
+      chat_id: message.chat_id,
+      id: message.id,
+      created_at: message.created_at,
+    };
+    mockChapters = getMockChapters().filter((chapter) => chapter.id !== message.id);
+    if (result.chapter_title) mockChapters.push(result);
+    globalThis.localStorage?.setItem(chapterKey, JSON.stringify(mockChapters));
+    return HttpResponse.json(result);
   }),
 
   // Messages endpoint with lazy loading and cursor-based pagination

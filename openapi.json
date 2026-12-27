@@ -2704,6 +2704,68 @@
         }
       }
     },
+    "/api/chats/{chat_id}/messages/{message_id}/chapter": {
+      "put": {
+        "tags": [
+          "messages"
+        ],
+        "summary": "Update Chapter",
+        "description": "Set or remove a chapter at the chosen passage.",
+        "operationId": "update_chapter_api_chats__chat_id__messages__message_id__chapter_put",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          },
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Message Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChapterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chats/{chat_id}/messages": {
       "get": {
         "tags": [
@@ -3162,6 +3224,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChatPromptPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chats/{chat_id}/chapters": {
+      "get": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "List Chapters",
+        "description": "List a tale's chapter anchors in reading order.",
+        "operationId": "list_chapters_api_chats__chat_id__chapters_get",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChapterResponse"
+                  },
+                  "title": "Response List Chapters Api Chats  Chat Id  Chapters Get"
                 }
               }
             }
@@ -6117,6 +6226,111 @@
         },
         "type": "object",
         "title": "Body_update_persona_api_personas__persona_id__put"
+      },
+      "ChapterResponse": {
+        "properties": {
+          "chapter_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Title"
+          },
+          "chapter_location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Location"
+          },
+          "chapter_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Time"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chapter_title",
+          "id",
+          "created_at"
+        ],
+        "title": "ChapterResponse",
+        "description": "Chapter metadata and the ID of its start passage."
+      },
+      "ChapterUpdate": {
+        "properties": {
+          "chapter_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Title"
+          },
+          "chapter_location": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Location"
+          },
+          "chapter_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chapter Time"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chapter_title"
+        ],
+        "title": "ChapterUpdate",
+        "description": "Set the chapter anchored to a passage, or clear it with a null title."
       },
       "CharacterFormPayload": {
         "properties": {

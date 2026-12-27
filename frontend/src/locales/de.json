@@ -297,6 +297,16 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "chapters": "Kapitel",
+    "addChapter": "Kapitel hinzufügen",
+    "editChapter": "Kapitel bearbeiten",
+    "removeChapter": "Kapitel entfernen",
+    "chapterTitle": "Kapiteltitel",
+    "chapterLocation": "Ort",
+    "chapterTime": "Zeit",
+    "chapterFailed": "Kapitel konnten nicht aktualisiert werden",
+    "previously": "Bisher in deiner Geschichte",
+    "skipRecap": "Überspringen",
     "sceneNotes": "Szenennotizen",
     "bookmarkFailed": "Gespeicherte Passagen konnten nicht aktualisiert werden",
     "openPassage": "Passage öffnen",

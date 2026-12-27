@@ -9,6 +9,8 @@ from src.chat_message.dependencies import ChatMessageServiceDep
 from src.chat_message.llm_audit import classify_error
 from src.chat_message.schemas import (
     AlternativeResponse,
+    ChapterResponse,
+    ChapterUpdate,
     ChatPromptPreviewResponse,
     MessageCreate,
     MessageListResponse,
@@ -40,6 +42,20 @@ async def get_prompt_preview(chat_id: str, service: ChatMessageServiceDep):
     Read-only, no LLM call — powers the chat drawer's Session-info tab.
     """
     return await service.preview_prompt(chat_id)
+
+
+@preview_router.get("/chapters", response_model=list[ChapterResponse])
+async def list_chapters(chat_id: str, service: ChatMessageServiceDep):
+    """List a tale's chapter anchors in reading order."""
+    return await service.list_chapters(chat_id)
+
+
+@router.put("/{message_id}/chapter", response_model=ChapterResponse)
+async def update_chapter(
+    chat_id: str, message_id: str, body: ChapterUpdate, service: ChatMessageServiceDep
+):
+    """Set or remove a chapter at the chosen passage."""
+    return await service.update_chapter(chat_id, message_id, body)
 
 
 @router.get("", response_model=MessageListResponse)

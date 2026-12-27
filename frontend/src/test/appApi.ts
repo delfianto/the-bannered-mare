@@ -156,6 +156,7 @@ export function installAppApi() {
       HttpResponse.json({ items: db.characters.slice(0, 2) }),
     ),
     http.get("/api/bookmarks/sessions", () => HttpResponse.json({ items: db.chats.slice(0, 2) })),
+    http.get("/api/chats/:id/chapters", () => HttpResponse.json([])),
     http.get("/api/bookmarks/messages", () => HttpResponse.json({ items: [] })),
     http.get("/admin/logs/llm", () =>
       HttpResponse.json({ items: db.logs, meta: { has_more: false, total: db.logs.length } }),

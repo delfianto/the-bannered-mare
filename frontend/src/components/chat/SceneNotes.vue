@@ -35,6 +35,8 @@ onMounted(() => {
       {{ $t("chat.writingAs", { name: personaName }) }}
     </p>
 
+    <slot name="chapters" />
+
     <section v-if="bookmarks.length" class="space-y-2">
       <h3 class="font-story text-xl">{{ $t("bookmarks.pinnedFragments") }}</h3>
       <button

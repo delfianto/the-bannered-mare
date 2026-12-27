@@ -297,6 +297,16 @@
     "cancelSelection": "Cancelar selección"
   },
   "chat": {
+    "chapters": "Capítulos",
+    "addChapter": "Añadir capítulo",
+    "editChapter": "Editar capítulo",
+    "removeChapter": "Quitar capítulo",
+    "chapterTitle": "Título del capítulo",
+    "chapterLocation": "Lugar",
+    "chapterTime": "Hora",
+    "chapterFailed": "No se pudo actualizar los capítulos",
+    "previously": "Anteriormente en tu historia",
+    "skipRecap": "Omitir",
     "sceneNotes": "Notas de la escena",
     "bookmarkFailed": "No se pudieron actualizar los pasajes guardados",
     "openPassage": "Abrir pasaje",
