@@ -51,7 +51,7 @@ test("Stop before the first token leaves no blank assistant reply", async ({ pag
   await stream.closed;
   await expect(page.getByPlaceholder(composer)).toBeEnabled();
   await expect(page.getByText("Continue our journey", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(0);
 });
 
 test("switching sessions cancels generation and isolates the new conversation", async ({
@@ -133,7 +133,7 @@ test("stopping a regeneration restores the previous completed reply", async ({ p
   await expect(
     page.getByText("The archive opens. Your journey begins.", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(1);
 });
 
 test("assembles an SSE frame split across HTTP writes including split UTF-8", async ({

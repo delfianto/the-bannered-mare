@@ -225,3 +225,29 @@ test("keeps prose and gallery actions within narrow viewports", async ({ page, a
     );
   }
 });
+
+test("changes reading view while preserving the draft and current passage", async ({
+  page,
+  api,
+}) => {
+  const history = api.history(api.db.chats[0].id);
+  for (let index = 0; index < 8; index++) {
+    history.push({
+      ...history[0],
+      id: `passage-${index}`,
+      content: `Passage ${index}. ${"The lantern lights up the archive. ".repeat(16)}`,
+    });
+  }
+  await page.goto(`/chats/${api.db.chats[0].id}`);
+  const composer = page.getByPlaceholder("Continue the tale…");
+  const passage = page.locator('[data-message-id="passage-3"]');
+  await composer.fill("A draft worth keeping.");
+  await passage.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByLabel("Reading view").selectOption("dialogue");
+  await page.keyboard.press("Escape");
+  await expect(composer).toHaveValue("A draft worth keeping.");
+  await expect(passage).toBeInViewport();
+  expect(await page.evaluate(() => localStorage.getItem("chat-presentation"))).toBe("dialogue");
+  expect(api.writes).toHaveLength(0);
+});

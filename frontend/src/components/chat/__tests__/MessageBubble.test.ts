@@ -32,7 +32,7 @@ function makeMessage(overrides: Partial<Message> = {}): Message {
 describe("MessageBubble", () => {
   it("renders an assistant message's content, name, and action buttons", () => {
     const wrapper = mount(MessageBubble, {
-      props: { message: makeMessage(), index: 0, characterName: "Lydia" },
+      props: { message: makeMessage(), characterName: "Lydia", canRegenerate: true },
     });
     expect(wrapper.text()).toContain("Hail, traveler.");
     expect(wrapper.text()).toContain("Lydia");
@@ -41,7 +41,7 @@ describe("MessageBubble", () => {
 
   it("emits `action` with the message id + key when a character action is clicked", async () => {
     const wrapper = mount(MessageBubble, {
-      props: { message: makeMessage({ id: "abc" }), index: 0, characterName: "Lydia" },
+      props: { message: makeMessage({ id: "abc" }), characterName: "Lydia", canRegenerate: true },
     });
     await wrapper.get(`button[title="${t("chat.actions.regenerate")}"]`).trigger("click");
     expect(wrapper.emitted("action")?.[0]).toEqual(["abc", "regen"]);
@@ -49,7 +49,7 @@ describe("MessageBubble", () => {
 
   it("enters inline edit on a user message and emits `edit` with the new content", async () => {
     const wrapper = mount(MessageBubble, {
-      props: { message: makeMessage({ id: "u1", role: "user", content: "old" }), index: 1 },
+      props: { message: makeMessage({ id: "u1", role: "user", content: "old" }) },
     });
     await wrapper.get(`button[title="${t("chat.actions.edit")}"]`).trigger("click");
     await wrapper.get("textarea").setValue("new tale");
@@ -62,7 +62,6 @@ describe("MessageBubble", () => {
     const wrapper = mount(MessageBubble, {
       props: {
         message: makeMessage({ content: "*She opens the old journal.*" }),
-        index: 1,
       },
     });
 
@@ -78,7 +77,6 @@ describe("MessageBubble", () => {
     const wrapper = mount(MessageBubble, {
       props: {
         message: makeMessage({ content: "*She opens the old journal.*" }),
-        index: 1,
       },
     });
 
@@ -89,7 +87,6 @@ describe("MessageBubble", () => {
     const wrapper = mount(MessageBubble, {
       props: {
         message: makeMessage({ id: "a2" }),
-        index: 0,
         characterName: "Lydia",
         alternativeCount: 3,
         currentAltIndex: 0,

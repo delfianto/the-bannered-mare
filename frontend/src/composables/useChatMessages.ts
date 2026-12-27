@@ -422,18 +422,20 @@ export function useChatMessages(
     return msg.active_index ?? 0;
   }
 
-  async function handleSwipe(messageId: string, direction: "left" | "right") {
-    // Lazy-load alternatives if not cached
-    if (!alternativesCache.value.has(messageId)) {
-      const alts = await fetchAlternatives(messageId);
-      if (alts.length === 0) return;
-      alternativesCache.value.set(messageId, alts);
-      // Force reactivity by reassigning
-      alternativesCache.value = new Map(alternativesCache.value);
-    }
+  async function loadAlternatives(messageId: string) {
+    const cached = alternativesCache.value.get(messageId);
+    if (cached) return cached;
+    const chatId = getChatId();
+    const items = await fetchAlternatives(messageId);
+    if (chatId !== getChatId() || !messages.value.some((message) => message.id === messageId))
+      return [];
+    if (items.length) alternativesCache.value.set(messageId, items);
+    return items;
+  }
 
-    const alts = alternativesCache.value.get(messageId);
-    if (!alts || alts.length === 0) return;
+  async function handleSwipe(messageId: string, direction: "left" | "right") {
+    const alts = await loadAlternatives(messageId);
+    if (alts.length === 0) return;
 
     const msg = messages.value.find((m) => m.id === messageId);
     if (!msg) return;
@@ -487,5 +489,6 @@ export function useChatMessages(
     getAlternativeCount,
     getCurrentAltIndex,
     handleSwipe,
+    loadAlternatives,
   };
 }

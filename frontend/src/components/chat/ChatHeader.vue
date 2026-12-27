@@ -33,17 +33,12 @@ function avatarSrc(): string {
       {{ $t("nav.sessions") }}
     </button>
 
-    <!-- Center third stays dead-centered regardless of the side zones' widths,
-         so changing the side controls never shifts the heading. -->
     <div class="flex min-w-0 items-center justify-center gap-3 justify-self-center">
       <div class="relative hidden shrink-0 sm:block">
         <img
           :src="avatarSrc()"
           :alt="character.name"
           class="size-9 rounded-full object-cover ring-2 ring-primary/30"
-        />
-        <div
-          class="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-base-100 bg-success"
         />
       </div>
       <div class="min-w-0 text-center">

@@ -283,6 +283,15 @@
     "cancelSelection": "Cancelar selección"
   },
   "chat": {
+    "you": "Tú",
+    "passageActions": "Acciones del pasaje",
+    "alternatives": "Alternativas",
+    "noAlternatives": "Aún no hay respuestas alternativas",
+    "copyFailed": "No se pudo copiar el pasaje",
+    "presentation": "Vista de lectura",
+    "chronicle": "Crónica",
+    "dialogue": "Diálogo",
+    "latest": "Ir al más reciente",
     "pinTales": "Fijar historias",
     "settings": {
       "title": "Configuración del chat"

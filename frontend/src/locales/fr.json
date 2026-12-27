@@ -283,6 +283,15 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "you": "Vous",
+    "passageActions": "Actions du passage",
+    "alternatives": "Variantes",
+    "noAlternatives": "Aucune réponse alternative",
+    "copyFailed": "Impossible de copier le passage",
+    "presentation": "Mode de lecture",
+    "chronicle": "Chronique",
+    "dialogue": "Dialogue",
+    "latest": "Aller au dernier message",
     "pinTales": "Épingler les récits",
     "settings": {
       "title": "Paramètres de discussion"

@@ -225,3 +225,56 @@ it("provides an actionable empty chat library", async () => {
   await button(wrapper, "Browse Characters").trigger("click");
   await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/characters"));
 });
+
+it("preserves a passage and draft across reading views and offers honest passage actions", async () => {
+  const { db } = chatApi();
+  server.use(
+    http.get("/api/chats/:id/messages/:messageId/alternatives", () => HttpResponse.json([])),
+  );
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  const { wrapper } = await mountView(
+    ChatView,
+    `/chats/${db.chats[0].id}`,
+    "/chats/:chatId",
+    "chat",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  const passage = wrapper.get("[data-message-id]");
+  const draft = wrapper.get("textarea");
+  await draft.setValue("My draft");
+  await button(passage, t("chat.actions.copy")).trigger("click");
+  await vi.waitFor(() => expect(copy).toHaveBeenCalledWith("Welcome, traveler."));
+  copy.mockRejectedValueOnce(new Error("Clipboard unavailable"));
+  await button(passage, t("chat.actions.copy")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.copyFailed"))).toBe(true),
+  );
+  await button(passage, t("chat.alternatives")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.noAlternatives"))).toBe(
+      true,
+    ),
+  );
+  expect(passage.find("button[title='Bookmark']").exists()).toBe(false);
+
+  await wrapper.get('button[aria-label="Session menu"]').trigger("click");
+  const select = dialog().get("select");
+  await select.setValue("dialogue");
+  expect(wrapper.get("[data-message-id]").element).toBe(passage.element);
+  expect(draft.element.value).toBe("My draft");
+  await select.setValue("chronicle");
+});
+
+it("loads a direct link outside the first page and keeps the existing session selectable", async () => {
+  const { db } = chatApi();
+  const target = db.chats[1];
+  server.use(
+    http.get("/api/chats", () =>
+      HttpResponse.json({ items: [db.chats[0]], meta: { has_more: false, cursor: null } }),
+    ),
+    http.get("/api/chats/:id", () => HttpResponse.json(target)),
+  );
+  const { wrapper } = await mountView(ChatView, `/chats/${target.id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(target.title));
+  expect(wrapper.text()).toContain("Welcome, traveler.");
+});

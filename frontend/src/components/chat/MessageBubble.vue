@@ -1,15 +1,13 @@
 <script setup lang="ts">
-import { ref, computed } from "vue";
-import { useI18n } from "vue-i18n";
+import { ref, computed, nextTick } from "vue";
 import type { Message } from "@/types/chat";
 import NarrativeText from "./NarrativeText.vue";
 import QuillTypingIndicator from "./QuillTypingIndicator.vue";
 
-const { t } = useI18n();
-
 const props = defineProps<{
   message: Message;
-  index: number;
+  chronicle?: boolean;
+  canRegenerate?: boolean;
   characterName?: string;
   characterAvatar?: string;
   alternativeCount?: number;
@@ -23,7 +21,8 @@ const emit = defineEmits<{
   action: [messageId: string, action: string];
 }>();
 
-const hovered = ref(false);
+const tools = ref<HTMLDetailsElement | null>(null);
+const editor = ref<HTMLTextAreaElement | null>(null);
 const isUser = computed(() => props.message.role === "user");
 
 // The response bubble is created empty before the first token arrives; while it
@@ -54,6 +53,8 @@ function handleAction(action: string) {
   if (action === "edit") {
     isEditing.value = true;
     editContent.value = props.message.content;
+    if (tools.value) tools.value.open = false;
+    void nextTick(() => editor.value?.focus());
   } else {
     emit("action", props.message.id, action);
   }
@@ -65,10 +66,12 @@ function saveEdit() {
     emit("edit", props.message.id, trimmed);
   }
   isEditing.value = false;
+  void nextTick(() => tools.value?.querySelector("summary")?.focus());
 }
 
 function cancelEdit() {
   isEditing.value = false;
+  void nextTick(() => tools.value?.querySelector("summary")?.focus());
 }
 
 function handleEditKeydown(e: KeyboardEvent) {
@@ -76,69 +79,46 @@ function handleEditKeydown(e: KeyboardEvent) {
     cancelEdit();
   }
 }
-
-const characterActions = [
-  { icon: "i-lucide-rotate-ccw", label: t("chat.actions.regenerate"), key: "regen" },
-  { icon: "i-lucide-copy", label: t("chat.actions.copy"), key: "copy" },
-  { icon: "i-lucide-bookmark", label: t("chat.actions.bookmark"), key: "bookmark" },
-];
-
-const userActions = [
-  { icon: "i-lucide-pencil", label: t("chat.actions.edit"), key: "edit" },
-  { icon: "i-lucide-trash-2", label: t("chat.actions.delete"), key: "delete" },
-];
 </script>
 
 <template>
-  <div
-    class="flex animate-fade-in-up gap-3"
-    :class="isUser ? 'flex-row-reverse' : 'flex-row'"
-    :style="{ animationDelay: `${index * 60}ms` }"
-    @mouseenter="hovered = true"
-    @mouseleave="hovered = false"
+  <article
+    :data-message-id="message.id"
+    :class="
+      chronicle
+        ? ['min-w-0', isUser && 'border-s-2 border-primary/30 ps-3']
+        : ['flex gap-3', isUser && 'flex-row-reverse']
+    "
   >
-    <!-- Avatar — assistant only -->
-    <div v-if="!isUser && characterAvatar" class="mt-1 hidden shrink-0 sm:block">
-      <img
-        :src="characterAvatar"
-        :alt="characterName"
-        class="size-9 rounded-full object-cover ring-1 ring-border"
-      />
-    </div>
+    <img
+      v-if="!chronicle && !isUser && characterAvatar"
+      :src="characterAvatar"
+      alt=""
+      class="mt-1 hidden size-9 shrink-0 rounded-full object-cover sm:block"
+    />
 
-    <!-- Message Card — capped at a readable width so a wide message column still
-         reads comfortably while assistant (left) / user (right) separate clearly. -->
-    <div class="relative w-full min-w-0 max-w-2xl sm:w-auto">
-      <!-- Sender name — assistant only -->
-      <p
-        v-if="!isUser && characterName"
-        class="mb-1 ml-1 font-story text-xs font-medium text-muted-foreground"
-        style="letter-spacing: 0.02em"
-      >
-        {{ characterName }}
+    <div :class="chronicle ? 'min-w-0' : 'w-full min-w-0'">
+      <p v-if="characterName || isUser" class="mb-1 text-xs font-medium text-base-content/70">
+        {{ characterName || $t("chat.you") }}
       </p>
-
-      <!-- Card -->
       <div
-        class="relative rounded-2xl px-1.5 py-3 sm:px-5 sm:py-4 transition-shadow duration-300"
-        :class="[
-          isUser
-            ? 'rounded-tr-md border border-primary/20 bg-primary/10'
-            : 'rounded-tl-md border bg-base-300',
-          hovered
-            ? isUser
-              ? 'shadow-[0_4px_20px_var(--color-primary)/0.12]'
-              : 'shadow-[0_4px_20px_var(--color-foreground)/0.06]'
-            : '',
-        ]"
+        :class="
+          chronicle
+            ? ''
+            : [
+                'rounded-xl px-1.5 py-3 sm:px-5 sm:py-4',
+                isUser ? 'bg-primary/10' : 'bg-base-300/60',
+              ]
+        "
       >
         <!-- Edit mode -->
         <template v-if="isEditing">
           <textarea
+            ref="editor"
             v-model="editContent"
+            :aria-label="$t('chat.actions.edit')"
             class="w-full resize-none rounded-lg border bg-base-300/40 px-3 py-2 text-sm leading-relaxed text-foreground outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/30"
             rows="4"
-            autofocus
             @keydown="handleEditKeydown"
           />
           <div class="mt-2 flex items-center justify-end gap-2">
@@ -170,18 +150,51 @@ const userActions = [
         class="mt-1.5 flex flex-wrap items-center gap-1"
         :class="isUser ? 'mr-1 flex-row-reverse' : 'ml-1'"
       >
-        <!-- Inline action icons (always visible) -->
-        <div v-if="!isEditing" class="flex items-center gap-0.5">
+        <template v-if="!isEditing">
           <button
-            v-for="act in isUser ? userActions : characterActions"
-            :key="act.key"
-            :title="act.label"
-            class="flex size-6 items-center justify-center rounded text-muted-foreground/40 transition-colors hover:text-muted-foreground"
-            @click="handleAction(act.key)"
+            v-if="canRegenerate"
+            class="btn btn-ghost btn-square min-h-11 min-w-11"
+            :title="$t('chat.actions.regenerate')"
+            :aria-label="$t('chat.actions.regenerate')"
+            @click="handleAction('regen')"
           >
-            <AppIcon :name="act.icon" class="size-3" />
+            <AppIcon name="i-lucide-rotate-ccw" class="size-4" />
           </button>
-        </div>
+          <details ref="tools" class="relative">
+            <summary
+              class="btn btn-ghost btn-square min-h-11 min-w-11 list-none"
+              :aria-label="$t('chat.passageActions')"
+            >
+              <AppIcon name="i-lucide-more-horizontal" class="size-4" />
+            </summary>
+            <div
+              class="absolute bottom-full z-10 flex min-w-36 flex-col rounded-lg border bg-base-100 p-1 shadow-lg"
+              :class="isUser ? 'end-0' : 'start-0'"
+            >
+              <button
+                v-if="isUser"
+                :title="$t('chat.actions.edit')"
+                class="btn btn-ghost justify-start"
+                @click="handleAction('edit')"
+              >
+                {{ $t("chat.actions.edit") }}
+              </button>
+              <button class="btn btn-ghost justify-start" @click="handleAction('copy')">
+                {{ $t("chat.actions.copy") }}
+              </button>
+              <button
+                v-if="!isUser && !hasAlternatives"
+                class="btn btn-ghost justify-start"
+                @click="handleAction('alternatives')"
+              >
+                {{ $t("chat.alternatives") }}
+              </button>
+              <time class="px-3 py-2 text-xs text-muted-foreground" :datetime="message.created_at">
+                {{ formattedTime }}
+              </time>
+            </div>
+          </details>
+        </template>
 
         <div v-if="hasAlternatives && !isUser && !isEditing" class="flex items-center">
           <button
@@ -202,12 +215,7 @@ const userActions = [
             <AppIcon name="i-lucide-chevron-right" class="size-4" />
           </button>
         </div>
-
-        <!-- Timestamp -->
-        <p class="text-3xs text-muted-foreground">
-          {{ formattedTime }}
-        </p>
       </div>
     </div>
-  </div>
+  </article>
 </template>

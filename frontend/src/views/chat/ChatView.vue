@@ -3,6 +3,7 @@ import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, nextTick, watch } from "vue";
 import { useElementSize, useLocalStorage } from "@vueuse/core";
+import { useChatWidth } from "@/composables/useChatWidth";
 import { useFontSize } from "@/composables/useFontSize";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -69,6 +70,7 @@ const {
   getAlternativeCount,
   getCurrentAltIndex,
   handleSwipe,
+  loadAlternatives,
 } = useChatMessages(() => activeSessionId.value || null, { pageSize: 30 });
 
 // Auto-select first session if none specified
@@ -127,19 +129,62 @@ function dismissGenerationError() {
 }
 
 const messageListRef = ref<HTMLElement | null>(null);
+const presentation = useLocalStorage("chat-presentation", "chronicle");
+const chronicle = computed(() => presentation.value !== "dialogue");
+const { chatWidth } = useChatWidth();
+const readingWidths = { narrow: "34rem", cozy: "38rem", wide: "43rem", full: "48rem" };
+const readingStyle = computed(() =>
+  chronicle.value ? { "--chat-max-width": readingWidths[chatWidth.value] } : undefined,
+);
+const nearLatest = ref(true);
+
+function updateScrollState() {
+  const list = messageListRef.value;
+  if (list) nearLatest.value = list.scrollHeight - list.scrollTop - list.clientHeight < 96;
+}
+
+function visiblePassage(list: HTMLElement) {
+  const top = list.getBoundingClientRect().top;
+  return Array.from(list.querySelectorAll<HTMLElement>("[data-message-id]")).find(
+    (passage) => passage.getBoundingClientRect().bottom > top,
+  );
+}
+
+function preserveReadingPosition(list: HTMLElement) {
+  const passage = visiblePassage(list);
+  const top = passage?.getBoundingClientRect().top ?? 0;
+  void nextTick(() => {
+    if (passage?.isConnected && list === messageListRef.value) {
+      list.scrollTop += passage.getBoundingClientRect().top - top;
+    }
+    updateScrollState();
+  });
+}
 
 function scrollToBottom() {
   nextTick(() => {
     if (messageListRef.value) {
       messageListRef.value.scrollTop = messageListRef.value.scrollHeight;
+      nearLatest.value = true;
     }
   });
 }
 
-// Scroll on new messages
+watch(activeSessionId, () => (nearLatest.value = true));
+
 watch(
-  () => messages.value.length,
-  () => scrollToBottom(),
+  [
+    () => messages.value[0]?.id,
+    () => messages.value.at(-1)?.id,
+    () => messages.value.at(-1)?.content,
+    chronicle,
+  ],
+  ([first, last, , mode], [previousFirst, previousLast, , previousMode]) => {
+    const list = messageListRef.value;
+    if (list && ((first !== previousFirst && last === previousLast) || mode !== previousMode)) {
+      preserveReadingPosition(list);
+    } else if (nearLatest.value) scrollToBottom();
+  },
 );
 
 // Auto-title (once) after the first exchange, when the chat has no title yet.
@@ -166,6 +211,25 @@ const MOOD_CHIPS: MoodChip[] = [
 
 const inputRef = ref<InstanceType<typeof ParchmentInput> | null>(null);
 const toast = useAppToast();
+
+async function handlePassageAction(id: string, action: string) {
+  if (action === "regen") {
+    if (messages.value.at(-1)?.id === id) await regenerate();
+  } else if (action === "copy") {
+    const message = messages.value.find((item) => item.id === id);
+    if (!message) return;
+    try {
+      await navigator.clipboard.writeText(message.content);
+      toast.success(t("common.copied"));
+    } catch {
+      toast.error(t("chat.copyFailed"));
+    }
+  } else if (action === "alternatives") {
+    const session = activeSessionId.value;
+    const items = await loadAlternatives(id);
+    if (session === activeSessionId.value && items.length < 2) toast.info(t("chat.noAlternatives"));
+  }
+}
 
 // #1: model-generated reply candidates (clicking one sends it). Full sentences,
 // rendered as cards rather than pills.
@@ -356,7 +420,11 @@ async function handleEditMessage(messageId: string, content: string) {
       />
     </NavigationDrawer>
 
-    <div v-if="activeSession" class="flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25">
+    <div
+      v-if="activeSession"
+      class="flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25"
+      :style="readingStyle"
+    >
       <ChatHeader
         :character="activeSession.character"
         :session-title="activeSession.title || $t('chat.untitled')"
@@ -381,13 +449,25 @@ async function handleEditMessage(messageId: string, content: string) {
         @change-model="handleChangeModel"
         @change-task-model="handleChangeTaskModel"
         @change-persona="handleChangePersona"
-      />
+      >
+        <template #presentation>
+          <label
+            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm"
+          >
+            {{ t("chat.presentation") }}
+            <select v-model="presentation" class="select select-sm w-auto">
+              <option value="chronicle">{{ t("chat.chronicle") }}</option>
+              <option value="dialogue">{{ t("chat.dialogue") }}</option>
+            </select>
+          </label>
+        </template>
+      </ChatDrawer>
 
       <!-- Message List -->
       <div
         ref="messageListRef"
-        class="flex-1 overflow-y-auto px-3 py-6 sm:px-5"
-        style="scroll-behavior: smooth"
+        class="flex-1 overflow-y-auto px-3 py-6 [overflow-anchor:none] sm:px-5"
+        @scroll.passive="updateScrollState"
       >
         <div class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">
           <!-- Load More -->
@@ -432,7 +512,8 @@ async function handleEditMessage(messageId: string, content: string) {
             v-for="(msg, i) in messages"
             :key="msg.id"
             :message="msg"
-            :index="i"
+            :chronicle="chronicle"
+            :can-regenerate="!isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
             :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
             :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
             :alternative-count="getAlternativeCount(msg.id)"
@@ -440,11 +521,7 @@ async function handleEditMessage(messageId: string, content: string) {
             :streaming="isGenerating && i === messages.length - 1 && msg.role === 'assistant'"
             @edit="handleEditMessage"
             @swipe="handleSwipe"
-            @action="
-              (_id, action) => {
-                if (action === 'regen' && i === messages.length - 1) regenerate();
-              }
-            "
+            @action="handlePassageAction"
           />
 
           <!-- Generation failure (rejection / empty / content-filtered): surface
@@ -522,6 +599,9 @@ async function handleEditMessage(messageId: string, content: string) {
         </div>
       </div>
 
+      <button v-if="!nearLatest" class="btn btn-ghost self-center" @click="scrollToBottom">
+        {{ t("chat.latest") }}
+      </button>
       <!-- Input -->
       <ParchmentInput ref="inputRef" :generating="isGenerating" @send="handleSend" @stop="stop" />
     </div>

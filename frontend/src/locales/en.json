@@ -283,6 +283,15 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "you": "You",
+    "passageActions": "Passage actions",
+    "alternatives": "Alternatives",
+    "noAlternatives": "No alternate responses yet",
+    "copyFailed": "Could not copy the passage",
+    "presentation": "Reading view",
+    "chronicle": "Chronicle",
+    "dialogue": "Dialogue",
+    "latest": "Jump to latest",
     "pinTales": "Pin tales",
     "settings": {
       "title": "Chat settings"

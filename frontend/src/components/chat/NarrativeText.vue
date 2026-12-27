@@ -142,14 +142,14 @@ const nodes = computed<TextNode[]>(() => {
            touch heavier, preserving the distinction without italic paragraphs. -->
       <span
         v-else-if="node.type === 'action'"
-        class="text-muted-foreground"
+        class="text-base-content/85"
         :class="{ italic: narrativeItalics }"
         >{{ node.text }}</span
       >
       <span v-else-if="node.type === 'dialogue'" class="font-medium text-dialogue">{{
         node.text
       }}</span>
-      <span v-else class="text-muted-foreground">{{ node.text }}</span>
+      <span v-else class="text-base-content/85">{{ node.text }}</span>
     </template>
   </div>
 </template>

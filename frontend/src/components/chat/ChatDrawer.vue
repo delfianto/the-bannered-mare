@@ -78,6 +78,8 @@ const activeTab = ref("character");
           </button>
         </div>
 
+        <slot name="presentation" />
+
         <!-- Tabs -->
         <Tabs v-model="activeTab" :tabs="tabs" class="shrink-0" />
 
