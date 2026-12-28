@@ -159,7 +159,6 @@ const {
   loadMore,
   editMessage,
   getAlternativeCount,
-  getCurrentAltIndex,
   handleSwipe,
   loadAlternatives,
 } = useChatMessages(() => activeSessionId.value || null, { pageSize: 30 });
@@ -960,7 +959,7 @@ async function handleDeleteChat() {
               :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
               :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
               :alternative-count="getAlternativeCount(msg.id)"
-              :current-alt-index="getCurrentAltIndex(msg.id)"
+              :current-alt-index="msg.active_index ?? 0"
               :streaming="isGenerating && msg.id === latestId && msg.role === 'assistant'"
               :save-passage="unconfirmedPassages.has(msg.id) ? undefined : editMessage"
               @swipe="handleSwipe"

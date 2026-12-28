@@ -87,7 +87,7 @@ function emptyMessagesResponse(): Response {
 // recorded request lines so tests can assert on them (e.g. regenerate=true).
 function installFetch(routes: {
   stream: (init: RequestInit) => Response | Promise<Response>;
-  messages?: () => Response;
+  messages?: (url: URL) => Response;
 }): { calls: { method: string; url: string }[] } {
   const calls: { method: string; url: string }[] = [];
   vi.stubGlobal(
@@ -101,7 +101,7 @@ function installFetch(routes: {
         return routes.stream(init ?? {});
       }
       if (method === "GET" && url.includes("/messages")) {
-        return (routes.messages ?? emptyMessagesResponse)();
+        return (routes.messages ?? emptyMessagesResponse)(new URL(url));
       }
       throw new Error(`unexpected request: ${method} ${url}`);
     }),
@@ -462,32 +462,48 @@ describe("useChatMessages — stopping a regenerate restores the prior reply", (
     vi.unstubAllGlobals();
   });
 
-  it("restores the optimistically-removed reply when a regen is aborted mid-stream", async () => {
+  it("restores the reply and preserves older loaded pages and the history cursor after Stop", async () => {
     // Regenerate persists only on completion, so an aborted regen leaves the prior
-    // reply as the server's truth; loadMessages refetches it. GET is newest-first
-    // (loadMessages reverses → [user, assistant]).
-    const page = () =>
+    // reply as the server's truth. GET is newest-first.
+    const page = (url: URL) =>
       new Response(
         JSON.stringify({
-          items: [
-            {
-              id: "asst-1",
-              role: "assistant",
-              content: "The original reply.",
-              active_index: 0,
-              created_at: "2020-01-02T00:00:00Z",
-              chat_id: CHAT_ID,
-            },
-            {
-              id: "user-1",
-              role: "user",
-              content: "Hello",
-              active_index: 0,
-              created_at: "2020-01-01T00:00:00Z",
-              chat_id: CHAT_ID,
-            },
-          ],
-          meta: { limit: 30, has_more: false, cursor: null, total: 2, page: 1 },
+          items: url.searchParams.has("cursor")
+            ? [
+                {
+                  id: "older",
+                  role: "assistant",
+                  content: "An older passage.",
+                  active_index: 0,
+                  created_at: "2019-12-31T00:00:00Z",
+                  chat_id: CHAT_ID,
+                },
+              ]
+            : [
+                {
+                  id: "asst-1",
+                  role: "assistant",
+                  content: "The original reply.",
+                  active_index: 0,
+                  created_at: "2020-01-02T00:00:00Z",
+                  chat_id: CHAT_ID,
+                },
+                {
+                  id: "user-1",
+                  role: "user",
+                  content: "Hello",
+                  active_index: 0,
+                  created_at: "2020-01-01T00:00:00Z",
+                  chat_id: CHAT_ID,
+                },
+              ],
+          meta: {
+            limit: 30,
+            has_more: !url.searchParams.has("cursor"),
+            cursor: url.searchParams.has("cursor") ? null : "older",
+            total: 3,
+            page: 1,
+          },
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
@@ -503,6 +519,8 @@ describe("useChatMessages — stopping a regenerate restores the prior reply", (
     await flushPromises();
     expect(chat.messages.value.at(-1)?.content).toBe("The original reply.");
 
+    await chat.loadMore();
+    expect(chat.hasMore.value).toBe(false);
     const regen = chat.regenerate(); // removes asst-1, adds an empty placeholder
     await flushPromises(); // stream starts; `start` swaps the placeholder id
     chat.stop(); // abort → readStream re-throws AbortError → regenerate refetches
@@ -511,8 +529,9 @@ describe("useChatMessages — stopping a regenerate restores the prior reply", (
 
     // The prior reply is back, with no empty placeholder / lost message.
     const assistants = chat.messages.value.filter((m) => m.role === "assistant");
-    expect(assistants).toHaveLength(1);
-    expect(assistants[0]?.content).toBe("The original reply.");
+    expect(assistants.map((message) => message.id)).toEqual(["older", "asst-1"]);
+    expect(assistants.at(-1)?.content).toBe("The original reply.");
+    expect(chat.hasMore.value).toBe(false);
     expect(chat.messages.value.some((m) => m.content === "")).toBe(false);
   });
 });

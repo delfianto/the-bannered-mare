@@ -121,7 +121,7 @@ describe("chat actions", () => {
     await api.handleSwipe("m", "left");
     expect(api.messages.value[0].content).toBe("Reply 2");
     expect(api.getAlternativeCount("m")).toBe(3);
-    expect(api.getCurrentAltIndex("m")).toBe(2);
+    expect(api.messages.value.find(({ id }) => id === "m")?.active_index).toBe(2);
     await api.handleSwipe("m", "right");
     expect(api.messages.value[0].active_index).toBe(0);
     expect(reads).toBe(1);
@@ -286,7 +286,13 @@ it("an SSE error cancels the unfinished body reader and preserves the provider e
       cancel,
     }),
   );
-  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(response)
+      .mockResolvedValueOnce(HttpResponse.json({ items: [], meta: { has_more: false } })),
+  );
   await api.sendMessage("hello");
   expect(cancel).toHaveBeenCalledTimes(1);
   expect(response.body?.locked).toBe(false);

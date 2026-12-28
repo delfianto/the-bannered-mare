@@ -128,7 +128,11 @@ export function useChatMessages(
 
   // Helper to process the SSE stream (Shared logic). The empty assistant
   // placeholder is created by the caller so the bubble shows immediately.
-  const readStream = async (response: Response, placeholderId: string) => {
+  const readStream = async (
+    response: Response,
+    placeholderId: string,
+    onStart?: (id: string) => void,
+  ) => {
     if (!response.body) return;
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -172,6 +176,7 @@ export function useChatMessages(
               if (startIdx === -1) return;
               messages.value[startIdx] = { ...messages.value[startIdx], id: event.message_id };
               currentId = event.message_id;
+              onStart?.(currentId);
             }
             continue;
           }
@@ -225,13 +230,12 @@ export function useChatMessages(
     const chatId = getChatId();
     if (!chatId || isGenerating.value) return;
 
-    // Optimistic UI Update: Remove the "bad" response immediately
-    const lastMsg = messages.value.at(-1);
-    if (lastMsg?.role === "assistant") {
-      messages.value = messages.value.slice(0, -1);
-    }
+    const tail = messages.value.at(-1);
+    const previousReply = tail?.role === "assistant" ? tail : undefined;
+    if (previousReply) messages.value.pop();
 
     const placeholderId = addAssistantPlaceholder();
+    let generatedId = placeholderId;
     isGenerating.value = true;
     error.value = null;
     const controller = new AbortController();
@@ -253,20 +257,31 @@ export function useChatMessages(
         throw new Error(err.detail || "Regeneration failed");
       }
 
-      await readStream(response, placeholderId);
+      await readStream(response, placeholderId, (id) => (generatedId = id));
     } catch (err) {
-      if ((err as Error)?.name === "AbortError") {
-        // Stopped mid-regen: readStream dropped the placeholder, so the reply we
-        // optimistically removed would otherwise vanish. Refetch to bring it back
-        // — but only if we're still on this chat (a chat switch reloads on its own).
-        if (!disposed && getChatId() === chatId && abortController === controller)
-          await loadMessages();
-        return;
+      if (disposed || abortController !== controller || getChatId() !== chatId) return;
+      // Only roll back the speculative reply. The history cursor still points
+      // to the oldest loaded page, even if more pages arrived during the stream.
+      messages.value = messages.value.filter((message) => message.id !== generatedId);
+      if (previousReply) messages.value.push(previousReply);
+      try {
+        const { data } = await client.GET("/api/chats/{chat_id}/messages", {
+          params: { path: { chat_id: chatId }, query: { limit: 2 } },
+        });
+        if (disposed || abortController !== controller || getChatId() !== chatId) return;
+        const saved = data?.items.find(
+          (message) => message.id === (previousReply?.id ?? generatedId),
+        );
+        if (saved) {
+          if (previousReply) messages.value[messages.value.length - 1] = saved;
+          else messages.value.push(saved);
+        }
+      } catch {
+        // The previous reply is already restored locally.
       }
-      if (abortController !== controller) return;
-      const failure = err instanceof Error ? err : new Error("Regeneration failed");
-      await loadMessages();
-      if (abortController === controller) error.value = failure;
+      if (abortController === controller && (err as Error)?.name !== "AbortError") {
+        error.value = err instanceof Error ? err : new Error("Regeneration failed");
+      }
     } finally {
       if (abortController === controller) {
         abortController = null;
@@ -420,12 +435,6 @@ export function useChatMessages(
     return alts ? alts.length : undefined;
   }
 
-  function getCurrentAltIndex(messageId: string): number | undefined {
-    const msg = messages.value.find((m) => m.id === messageId);
-    if (!msg) return undefined;
-    return msg.active_index ?? 0;
-  }
-
   async function loadAlternatives(messageId: string) {
     const cached = alternativesCache.value.get(messageId);
     if (cached) return cached;
@@ -493,7 +502,6 @@ export function useChatMessages(
     fetchAlternatives,
     activateAlternative,
     getAlternativeCount,
-    getCurrentAltIndex,
     handleSwipe,
     loadAlternatives,
   };
