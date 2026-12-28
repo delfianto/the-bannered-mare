@@ -88,8 +88,19 @@ Aggregate Vitest coverage across all 217 product files (567 unit/component tests
 | Functions | 92.05% (1,843 / 2,002) | **95.00%** (1,902 / 2,002) |
 | Lines | 95.32% (6,280 / 6,588) | **97.42%** (6,420 / 6,590) |
 
-### Unused files and remaining notes
+### Third pass (cleanup, save guards, and full-stack smoke)
 
-- Five product files have zero callers in `src/` and were left untouched pending a keep/remove decision: `useOverlayTransition.ts` (21 lines / 18 branches), `MessageActions.vue` (7 lines / 6 branches), `PersonaView.vue` (1 line / 2 branches; `/persona` redirects to `/loadouts?tab=personas`), `pinnedCharacters.ts` (1 line), and `placeholders.ts` (1 line). Removing them would reclaim 31 uncovered lines and 26 uncovered branches of dead code without altering runtime behavior.
-- In `PresetView.vue` and `TemplateView.vue`, the "no changes" save toast branch is currently unreachable because `updates.parameters` / `updates.component_order` / `updates.components_enabled` are always assigned before checking `Object.keys(updates).length === 0`.
-- Remaining unexecuted paths are largely error-logging `instanceof Error` ternaries (e.g., `useLorebooks.ts`), browser-layout-dependent measurements (e.g., `ChatView.vue` dock breakpoint resize observers), and the separate Playwright / full-stack smoke gap noted above.
+- Removed the five unused product files (`useOverlayTransition.ts`, `MessageActions.vue`, `PersonaView.vue`, `pinnedCharacters.ts`, `placeholders.ts`) and updated the stale `PersonaView.vue` note in [main-screens.md](docs/architecture/frontend/main-screens.md).
+- Fixed the unreachable "no changes" save check in [PresetView.vue](frontend/src/views/settings/PresetView.vue) (canonical JSON parameter comparison) and [TemplateView.vue](frontend/src/views/settings/TemplateView.vue) (order/enabled comparison and `max_history_tokens ?? null` normalization), with regression assertions for both no-op saves and real edits.
+- Parameterized the Vite proxy target via `VITE_API_TARGET` in [vite.config.ts](frontend/vite.config.ts), added opt-in Firefox/WebKit projects gated by `PW_CROSS_BROWSER=true` in [playwright.config.ts](frontend/playwright.config.ts), and added an isolated full-stack smoke runner ([fullstack-smoke.py](scripts/fullstack-smoke.py), [smoke.fullstack.ts](frontend/e2e/smoke.fullstack.ts), [playwright.smoke.config.ts](frontend/playwright.smoke.config.ts), and [fullstack-smoke.yml](.github/workflows/fullstack-smoke.yml)). Verified live against a disposable `tensorchord/vchord-postgres:pg18-v1.1.1` container, FastAPI, a fake LM Studio SSE server (`HF_HUB_OFFLINE=1`, RAG/audit disabled), and the built Vue SPA in Chromium (`1 passed` in `2.6s`).
+
+Aggregate Vitest coverage across all 212 product files (567 unit/component tests across 78 files):
+
+| Metric | After second pass | After cleanup & fixes |
+| --- | ---: | ---: |
+| Statements | 96.04% (7,114 / 7,407) | **96.62%** (7,135 / 7,384) |
+| Branches | 89.66% (4,875 / 5,437) | **90.08%** (4,898 / 5,437) |
+| Functions | 95.00% (1,902 / 2,002) | **95.44%** (1,908 / 1,999) |
+| Lines | 97.42% (6,420 / 6,590) | **97.93%** (6,438 / 6,574) |
+
+Remaining items outside this machine's local install: running the opt-in `PW_CROSS_BROWSER=true` Firefox/WebKit matrix (browsers are not installed locally; configured in `.github/workflows/fullstack-smoke.yml`) and optional visual image-diff baselines.

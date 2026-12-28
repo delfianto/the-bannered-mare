@@ -50,6 +50,10 @@ async function setup() {
 describe("template settings screen", () => {
   it("edits prompt text, component switches and token budget without mutating the loaded template", async () => {
     const { wrapper, writes } = await setup();
+    await button(wrapper, t("common.save")).trigger("click");
+    expect(useToastState().value.at(-1)?.title).toBe(t("connections.template.toast.noChanges"));
+    expect(writes).toEqual([]);
+
     await wrapper.get('input[placeholder="Template name"]').setValue("Edited template");
     await wrapper.findAll("textarea")[1].setValue("You are {{character_name}}");
     await wrapper.get('input[aria-label="Default template"]').setValue(false);

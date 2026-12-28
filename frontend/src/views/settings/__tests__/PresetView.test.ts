@@ -41,12 +41,30 @@ describe("preset editor", () => {
       temperature: 0.8,
     };
     const { wrapper, writes } = await setup(parameters);
+    await button(wrapper, t("common.save")).trigger("click");
+    expect(useToastState().value.at(-1)?.title).toBe(t("connections.preset.toast.noChanges"));
+    expect(writes).toEqual([]);
+
     await wrapper
       .get('input[placeholder="' + t("connections.preset.namePlaceholder") + '"]')
       .setValue("Renamed");
     await button(wrapper, t("common.save")).trigger("click");
     await vi.waitFor(() => expect(writes).toHaveLength(1));
-    expect(writes[0]).toMatchObject({ name: "Renamed", parameters });
+    expect(writes[0]).toEqual({ name: "Renamed" });
+
+    // Changing one parameter sends the full map while preserving untouched types.
+    await button(wrapper, t("connections.preset.addParam")).trigger("click");
+    await wrapper
+      .findAll('input[placeholder="' + t("connections.preset.paramNamePlaceholder") + '"]')
+      .at(-1)!
+      .setValue("extra");
+    await wrapper
+      .findAll('input[placeholder="' + t("connections.preset.paramValuePlaceholder") + '"]')
+      .at(-1)!
+      .setValue("true");
+    await button(wrapper, t("common.save")).trigger("click");
+    await vi.waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual({ parameters: { ...parameters, extra: true } });
   });
 
   it("adds numeric and text sampler overrides and removes a row", async () => {
@@ -148,7 +166,7 @@ it("shows error state on load failure, toggles default, skips blank keys, and su
   await button(wrapper, t("connections.preset.addParam")).trigger("click");
   await button(wrapper, t("common.save")).trigger("click");
   await vi.waitFor(() => expect(writes).toHaveLength(1));
-  expect(writes[0]).toMatchObject({ is_default: true, parameters: { temperature: 0.8 } });
+  expect(writes[0]).toEqual({ is_default: true });
 
   await button(wrapper, t("common.delete")).trigger("click");
   await button(wrapper, t("common.deleteConfirm")).trigger("click");

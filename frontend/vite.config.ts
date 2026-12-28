@@ -23,8 +23,9 @@ function viteYaml(): Plugin {
 
 export default defineConfig(({ command }) => {
   const useMocks = process.env.VITE_USE_MOCKS === "true";
+  const apiTarget = process.env.VITE_API_TARGET || "http://localhost:8000";
   console.log(
-    `[vite config] VITE_USE_MOCKS=${process.env.VITE_USE_MOCKS}, proxy ${useMocks ? "DISABLED" : "ENABLED"}`,
+    `[vite config] VITE_USE_MOCKS=${process.env.VITE_USE_MOCKS}, proxy ${useMocks ? "DISABLED" : `ENABLED (${apiTarget})`}`,
   );
 
   return {
@@ -51,12 +52,12 @@ export default defineConfig(({ command }) => {
         ? undefined
         : {
             "/api": {
-              target: "http://localhost:8000",
+              target: apiTarget,
               changeOrigin: true,
             },
             // Admin/observability endpoints live at the server root, not under /api
             "/admin": {
-              target: "http://localhost:8000",
+              target: apiTarget,
               changeOrigin: true,
             },
           },

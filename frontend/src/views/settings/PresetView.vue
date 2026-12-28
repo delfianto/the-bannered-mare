@@ -88,6 +88,17 @@ function parametersToObject(): Record<string, unknown> {
   return obj;
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+      a.localeCompare(b),
+    );
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "undefined";
+}
+
 async function handleSave() {
   if (!preset.value) return;
   const updates: Record<string, unknown> = {};
@@ -95,7 +106,10 @@ async function handleSave() {
   if (form.description !== (preset.value.description || ""))
     updates.description = form.description || null;
   if (form.is_default !== preset.value.is_default) updates.is_default = form.is_default;
-  updates.parameters = parametersToObject();
+  const nextParameters = parametersToObject();
+  if (canonicalJson(nextParameters) !== canonicalJson(preset.value.parameters ?? {})) {
+    updates.parameters = nextParameters;
+  }
 
   if (Object.keys(updates).length === 0) {
     toast.info(t("connections.preset.toast.noChanges"));

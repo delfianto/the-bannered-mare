@@ -77,8 +77,11 @@ server is for transport behavior; neither path exercises a real LLM provider.
 3. Add drag/drop imports, lorebook/memory CRUD and more responsive/layout assertions.
 4. Add Firefox/WebKit projects and a scheduled CI matrix, then accessibility checks
    and a small set of stable visual baselines using local fonts.
-5. Create a separate full-stack smoke job with FastAPI, a disposable migrated/seeded
-   PostgreSQL database and a fake LLM service. Never reset a developer's database.
+5. Run the isolated full-stack smoke test (`python3 scripts/fullstack-smoke.py` from the
+   repo root), which boots a disposable `tensorchord/vchord-postgres:pg18-v1.1.1`
+   container, a local fake LM Studio SSE server, FastAPI, and the built frontend —
+   never touching `backend/.env` or a developer database. Set `PW_CROSS_BROWSER=true`
+   to enable the Firefox and WebKit Playwright projects alongside Chromium.
 
 Browser results supplement the existing 85% Vitest coverage gates; they do not
 contribute to or replace those percentages.

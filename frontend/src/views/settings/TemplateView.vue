@@ -66,6 +66,12 @@ function toggleDefault() {
   form.is_default = !form.is_default;
 }
 
+function enabledMapEqual(a: Record<string, boolean>, b: Record<string, boolean>): boolean {
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  return aKeys.length === bKeys.length && aKeys.every((key) => a[key] === b[key]);
+}
+
 async function handleSave() {
   if (!template.value) return;
   const updates: Record<string, unknown> = {};
@@ -75,9 +81,17 @@ async function handleSave() {
   if (form.is_default !== template.value.is_default) updates.is_default = form.is_default;
   if (form.system_template !== template.value.system_template)
     updates.system_template = form.system_template;
-  updates.component_order = form.component_order;
-  updates.components_enabled = form.components_enabled;
-  if (form.max_history_tokens !== template.value.max_history_tokens)
+  const originalOrder = template.value.component_order ?? [];
+  if (
+    form.component_order.length !== originalOrder.length ||
+    form.component_order.some((item, index) => item !== originalOrder[index])
+  ) {
+    updates.component_order = form.component_order;
+  }
+  if (!enabledMapEqual(form.components_enabled, template.value.components_enabled ?? {})) {
+    updates.components_enabled = form.components_enabled;
+  }
+  if (form.max_history_tokens !== (template.value.max_history_tokens ?? null))
     updates.max_history_tokens = form.max_history_tokens;
 
   if (Object.keys(updates).length === 0) {

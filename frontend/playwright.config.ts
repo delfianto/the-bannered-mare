@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: ["**/*.fullstack.ts"],
   tsconfig: "./tsconfig.e2e.json",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -21,6 +22,13 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+    ...(process.env.PW_CROSS_BROWSER === "true"
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] } },
+          { name: "webkit", use: { ...devices["Desktop Safari"] } },
+          { name: "mobile-webkit", use: { ...devices["iPhone 14"] } },
+        ]
+      : []),
   ],
   webServer: {
     command: "just fe-e2e-serve",

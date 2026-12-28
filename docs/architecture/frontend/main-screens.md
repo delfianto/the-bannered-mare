@@ -97,7 +97,7 @@ live under `views/settings/`.
   - `ModelFamilyView.vue` (`/settings/model-families/:id`) — edit a model family.
   - `TemplateView.vue`, `FragmentView.vue`, `PresetView.vue` (`/settings/templates|fragments|presets/:id`) — edit a prompt template, fragment, or preset.
 
-> A standalone `PersonaView.vue` file exists but is a stub and is not routed; the legacy `/persona` route now redirects to `/loadouts?tab=personas`.
+> The legacy `/persona` route redirects to `/loadouts?tab=personas`.
 
 
 ## 11. Setup Wizard (`SetupWizardView.vue`)

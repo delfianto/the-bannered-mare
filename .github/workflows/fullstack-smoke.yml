@@ -1,0 +1,79 @@
+name: Full-Stack Smoke & Cross-Browser
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fullstack-smoke:
+    name: Full-Stack Smoke (FastAPI + PostgreSQL + Chromium)
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.15"
+      SMOKE_DATABASE_URL: postgresql://tbm_smoke:tbm_smoke@127.0.0.1:5432/tbm_smoke
+    services:
+      postgres:
+        image: tensorchord/vchord-postgres:pg18-v1.1.1
+        env:
+          POSTGRES_USER: tbm_smoke
+          POSTGRES_PASSWORD: tbm_smoke
+          POSTGRES_DB: tbm_smoke
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tbm_smoke -d tbm_smoke"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - name: Install backend dependencies
+        working-directory: backend
+        run: uv sync --locked --extra dev
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: bun install --frozen-lockfile
+      - name: Install Chromium
+        working-directory: frontend
+        run: bunx playwright install --with-deps chromium
+      - name: Run full-stack smoke suite
+        run: python3 scripts/fullstack-smoke.py
+
+  cross-browser:
+    name: Cross-Browser Playwright (Firefox + WebKit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      PW_CROSS_BROWSER: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: extractions/setup-just@v4
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Install browsers
+        run: bunx playwright install --with-deps firefox webkit
+      - name: Build frontend
+        run: bun run build
+      - name: Run Playwright cross-browser suite
+        run: bun run test:e2e:run --project=firefox --project=webkit --project=mobile-webkit
