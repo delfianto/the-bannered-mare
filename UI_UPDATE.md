@@ -340,6 +340,15 @@ Follow [root instructions](AGENTS.md), [frontend instructions](frontend/AGENTS.m
 
 ## Verification
 
+### Release verification
+
+- Frontend checks passed, including format, lint, native TypeScript, production build, 492 unit and component tests with coverage, and 58 Chromium end-to-end tests across desktop and mobile profiles.
+- The running MSW app kept the composer and gallery actions in view at 24px text size. The reader loaded all six palette families in light and dark appearance plus the Custom theme. Gallery actions were checked at 320, 390, 768, 1024 and 1440px.
+- All five locales contain the same 778 keys and interpolation placeholders.
+- Backend checks passed, including Ruff, Basedpyright, 1,172 unit tests, 11 PostgreSQL integration tests, migration replay, and a clean Alembic schema drift check. The saved-passage, chapter and branch migrations were verified on an isolated database.
+- Physical soft-keyboard testing, screen-reader testing and a live provider pass remain manual verification. Audio files were checked for decoding, duration, levels and browser playback controls. Listening review remains open.
+- The mock app does not require migrations. Apply the checked-in migrations before using this revision with a regular backend database.
+
 ### Browser matrix
 
 Record observed results for each affected milestone in the delivery log. The following checks are pending for the proposed UI. The earlier audit supplies baseline evidence only.
