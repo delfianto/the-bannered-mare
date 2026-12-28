@@ -119,6 +119,52 @@ describe("template settings screen", () => {
     expect(writes).toEqual([{ fragment_id: fragment.id, position: "pre_history", ordinal }]);
   });
 
+  it("retries the failed page when every fragment on the first page is already attached", async () => {
+    const { wrapper, writes, fragments } = await setup();
+    const fragment = { ...promptFragments[0], id: "page-two", name: "Second page fragment" };
+    const pages: number[] = [];
+    server.use(
+      http.get("/api/prompt-fragments/", ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get("page"));
+        pages.push(page);
+        if (page === 2 && pages.length === 2) {
+          return HttpResponse.json({ detail: "Page two failed" }, { status: 503 });
+        }
+        return HttpResponse.json({
+          items: page === 1 ? fragments.map((entry) => entry.fragment) : [fragment],
+          meta: { page, has_more: page === 1 },
+        });
+      }),
+    );
+
+    const opener = button(wrapper, t("connections.template.attachFragment"));
+    opener.element.focus();
+    await opener.trigger("click");
+    const dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="dialog"]')!);
+    await vi.waitFor(() =>
+      expect(dialog.text()).toContain(t("connections.template.noAvailableFragments")),
+    );
+    expect(button(dialog, t("connections.template.attachFragment")).element.disabled).toBe(true);
+    await button(dialog, t("setup.next")).trigger("click");
+    await vi.waitFor(() => expect(dialog.get('[role="alert"]').text()).toBe("Page two failed"));
+    await button(dialog, t("common.retry")).trigger("click");
+    await vi.waitFor(() => expect(dialog.text()).toContain(fragment.name));
+    expect(pages).toEqual([1, 2, 2]);
+
+    await dialog.findAll("select")[0].setValue(fragment.id);
+    await button(dialog, t("common.back")).trigger("click");
+    await vi.waitFor(() =>
+      expect(dialog.text()).toContain(t("connections.template.noAvailableFragments")),
+    );
+    expect(button(dialog, t("connections.template.attachFragment")).element.disabled).toBe(true);
+    await dialog
+      .get('button[aria-label="' + t("common.close") + '"]')
+      .trigger("keydown", { key: "Escape" });
+    await vi.waitFor(() => expect(dialog.attributes("aria-hidden")).toBe("true"));
+    expect(document.activeElement).toBe(opener.element);
+    expect(writes).toEqual([]);
+  });
+
   it("failed previews surface an error and leave the action available for retry", async () => {
     const { wrapper } = await setup();
     server.use(

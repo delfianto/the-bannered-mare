@@ -17,6 +17,7 @@ const { fragments, loading, error, page, hasMore, loadPage } = usePromptFragment
 });
 const positions = ["after_system", "pre_history", "post_history"] as const;
 const fragmentId = ref("");
+let requestedPage = 1;
 const position = ref<(typeof positions)[number]>(positions[0]);
 const saving = ref(false);
 const saveError = ref("");
@@ -30,14 +31,15 @@ watch(
   () => props.show,
   (show) => {
     if (!show) return;
-    fragmentId.value = "";
     position.value = positions[0];
     saveError.value = "";
-    void loadPage(1);
+    moveTo(1);
   },
+  { immediate: true },
 );
 
 function moveTo(next: number) {
+  requestedPage = next;
   fragmentId.value = "";
   void loadPage(next);
 }
@@ -102,7 +104,12 @@ async function submit() {
         >
           {{ $t("setup.next") }}
         </button>
-        <button v-if="error" type="button" class="btn btn-ghost min-h-11" @click="moveTo(page)">
+        <button
+          v-if="error"
+          type="button"
+          class="btn btn-ghost min-h-11"
+          @click="moveTo(requestedPage)"
+        >
           {{ $t("common.retry") }}
         </button>
       </div>
