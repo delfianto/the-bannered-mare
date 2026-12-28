@@ -5,6 +5,7 @@ All imports from `src.core.persistence.models` continue to work unchanged.
 
 from src.core.persistence.models._base import StringList
 from src.core.persistence.models.audit_log import ErrorLog, HttpLog, LlmAuditLog
+from src.core.persistence.models.bootstrap import CatalogBootstrapState
 from src.core.persistence.models.character import Character
 from src.core.persistence.models.chat import (
     Chat,
@@ -33,6 +34,7 @@ from src.core.persistence.models.rag import DataBankEntry, Embedding
 
 __all__ = [
     "StringList",
+    "CatalogBootstrapState",
     "ErrorLog",
     "HttpLog",
     "LlmAuditLog",

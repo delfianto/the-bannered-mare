@@ -13,11 +13,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../backend" && pwd)"
 cd "$PROJECT_ROOT"
 
-# Find uvicorn
+# Find uvicorn and python
 if [ -f ".venv/bin/uvicorn" ]; then
   UVICORN=".venv/bin/uvicorn"
+  PYTHON=".venv/bin/python"
 elif command -v uvicorn >/dev/null 2>&1; then
   UVICORN="uvicorn"
+  PYTHON="python3"
 else
   echo "Error: uvicorn not found. Run: pip install -e '.[dev]'"
   exit 1
@@ -29,6 +31,8 @@ HOST="${API_HOST:-$(grep -E '^API_HOST=' .env 2>/dev/null | cut -d= -f2- || echo
 PORT="${API_PORT:-$(grep -E '^API_PORT=' .env 2>/dev/null | cut -d= -f2- || echo '8000')}"
 
 if [ "${1:-}" = "--prod" ]; then
+  echo "Seeding catalog defaults before starting workers"
+  $PYTHON -m src.fixtures.service
   echo "Starting The Bannered Mare (production) on $HOST:$PORT"
   exec $UVICORN src.main:app --host "$HOST" --port "$PORT" --workers 4
 else

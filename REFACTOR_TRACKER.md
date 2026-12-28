@@ -57,12 +57,12 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
 
 ## Deployment and module boundaries
 
-- [ ] **BE-07 — Run catalog seeding once and expose incomplete startup state**
+- [x] **BE-07 — Run catalog seeding once and expose incomplete startup state**
 
   **Issue.** The production launcher starts four workers. Each runs startup seeding, which performs check-then-insert work across several commits. The seed helper suppresses failures and health checks only test connectivity and storage. Concurrent startup can race on missing rows, and a partial catalog can be reported as healthy. This risk was identified from code inspection. The architecture review did not reproduce a four-worker startup race. [Launcher](scripts/start-backend.sh#L31) · [App lifespan](backend/src/main.py#L38) · [Provider seeder](backend/src/fixtures/seed_providers.py#L37) · [Error handling](backend/src/fixtures/service.py#L60) · [Health endpoint](backend/src/health/router.py#L21)
 
-  - [ ] Seed required defaults in a single deployment step or coordinate startup through PostgreSQL so one process initializes the catalog. Keep reruns idempotent and preserve user-customized values such as provider endpoints. Make failure actionable and tie readiness to successful initialization of required data.
-  - [ ] Verify concurrent startup on a fresh migrated database, then simulate a failed seed stage and recovery. Confirm workers agree on readiness, required rows appear exactly once, and a rerun preserves customized values.
+  - [x] Seed required defaults in a single deployment step or coordinate startup through PostgreSQL so one process initializes the catalog. Keep reruns idempotent and preserve user-customized values such as provider endpoints. Make failure actionable and tie readiness to successful initialization of required data.
+  - [x] Verify concurrent startup on a fresh migrated database, then simulate a failed seed stage and recovery. Confirm workers agree on readiness, required rows appear exactly once, and a rerun preserves customized values.
 
 - [ ] **BE-08 — Enforce model and provider availability when resolving a route**
 

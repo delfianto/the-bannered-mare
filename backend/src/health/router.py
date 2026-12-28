@@ -1,4 +1,4 @@
-"""Health check API endpoint"""
+"""Health and readiness check API endpoint."""
 
 from typing import Annotated
 
@@ -20,22 +20,24 @@ HealthServiceDep = Annotated[HealthService, Depends(get_health_service)]
 
 @router.get("", status_code=status.HTTP_200_OK)
 def get_health_status(service: HealthServiceDep):
-    """Get application health status"""
+    """Get application health and catalog readiness status."""
     db_ok = service.get_db_status()
     storage_ok = service.get_storage_status()
+    catalog_status, catalog_error = (
+        service.get_catalog_status() if db_ok else ("error", "Database unavailable.")
+    )
 
-    is_healthy = db_ok and storage_ok
+    is_healthy = db_ok and storage_ok and catalog_status == "ok"
 
-    content = {
+    content: dict[str, str] = {
         "status": "healthy" if is_healthy else "unhealthy",
         "database": "ok" if db_ok else "error",
         "storage": "ok" if storage_ok else "error",
+        "catalog": catalog_status,
     }
+    if catalog_error is not None:
+        content["catalog_error"] = catalog_error
 
     if is_healthy:
         return content
-    else:
-        return JSONResponse(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            content=content,
-        )
+    return JSONResponse(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, content=content)
