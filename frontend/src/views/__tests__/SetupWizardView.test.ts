@@ -130,6 +130,52 @@ describe("first-run setup journey", () => {
     expect(wrapper.findComponent(ProfileForm).exists()).toBe(true);
   });
 
+  it("keeps the import open after an invalid file and uses the imported profile ID on retry", async () => {
+    const { wrapper, writes } = await setup();
+    const uploads: string[] = [];
+    server.use(
+      http.post("/api/presets/import", async ({ request }) => {
+        const file = (await request.formData()).get("file") as File;
+        uploads.push(file.name);
+        if (file.name === "invalid.json") {
+          return HttpResponse.json({ detail: "Invalid preset" }, { status: 422 });
+        }
+        return HttpResponse.json({
+          template_id: "template-from-upload",
+          template_name: "Uploaded template",
+          profile_id: "profile-from-upload",
+        });
+      }),
+      http.put("/api/profiles/profile-from-upload", async ({ request }) => {
+        const body = (await request.json()) as object;
+        writes.push(body);
+        return HttpResponse.json({ ...profiles[0], ...body, id: "profile-from-upload" });
+      }),
+    );
+    await wrapper
+      .findAll("button")
+      .find((element) => element.text().includes(t("setup.importPreset")))!
+      .trigger("click");
+    const picker = wrapper.get('input[type="file"]');
+    const upload = async (name: string) => {
+      Object.defineProperty(picker.element, "files", {
+        configurable: true,
+        value: [new File(["{}"], name, { type: "application/json" })],
+      });
+      await picker.trigger("change");
+    };
+    await upload("invalid.json");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("presetImport.failed")));
+    await upload("preset.json");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("setup.attachModel")));
+    expect(wrapper.text()).toContain(t("setup.importedProfileFallback"));
+    await pickOption(button(wrapper, t("setup.selectModel")), "Usable model");
+    await button(wrapper, t("setup.finish")).trigger("click");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("setup.allSet")));
+    expect(uploads).toEqual(["invalid.json", "preset.json"]);
+    expect(writes).toEqual([{ model_id: "usable", persona_id: null, is_default: true }]);
+  });
+
   it("resumes an unfinished import and requires a model before finalizing it", async () => {
     const { wrapper, writes } = await setup(true);
     await button(wrapper, t("setup.finishSetup")).trigger("click");

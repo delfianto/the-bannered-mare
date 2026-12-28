@@ -83,3 +83,72 @@ test("first-run wizard creates a persona and ready profile, then starts a tale",
   await expect(page).toHaveURL(/\/chats\/browser-/);
   await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
 });
+
+test("imports a preset, retries profile setup, and starts a tale with the imported profile", async ({
+  page,
+  api,
+}) => {
+  const profile = {
+    ...api.db.profiles[0],
+    id: "imported-browser-profile",
+    name: "Imported Campaign",
+    model_id: null,
+    is_default: false,
+  };
+  api.db.profiles.splice(0);
+  const model = api.db.models.find((row) => row.enabled && row.provider_enabled)!;
+  await page.route("**/api/presets/import", (route) => {
+    expect(route.request().method()).toBe("POST");
+    expect(route.request().headers()["content-type"]).toContain("multipart/form-data");
+    api.db.profiles.push(profile);
+    return route.fulfill({
+      json: {
+        template_id: "imported-template",
+        template_name: "Imported Template",
+        profile_id: profile.id,
+        profile_name: profile.name,
+      },
+    });
+  });
+  const updates: unknown[] = [];
+  await page.route(`**/api/profiles/${profile.id}`, (route) => {
+    const update = route.request().postDataJSON();
+    updates.push(update);
+    if (updates.length === 1) {
+      return route.fulfill({ status: 503, json: { detail: "Unavailable" } });
+    }
+    Object.assign(profile, update);
+    return route.fulfill({ json: profile });
+  });
+
+  await page.goto("/setup");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await page.getByRole("button", { name: /Import ST Preset/ }).click();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "campaign.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ temperature: 0.7, prompts: [], prompt_order: [] })),
+  });
+  await expect(page.getByRole("heading", { name: "Attach a Model" })).toBeVisible();
+  await expect(page.getByText(/Imported Campaign/)).toBeVisible();
+  await page.getByRole("button", { name: "Select a model…", exact: true }).click();
+  await page.getByRole("option", { name: model.display_name, exact: true }).click();
+  const finish = page.getByRole("button", { name: "Finish", exact: true });
+  await finish.click();
+  await expect(page.getByText("Failed to finish setup", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: model.display_name, exact: true })).toBeVisible();
+  await expect(finish).toBeEnabled();
+  await finish.click();
+  await expect(page.getByRole("heading", { name: "You're all set", exact: true })).toBeVisible();
+  expect(updates).toEqual(
+    Array(2).fill({ model_id: model.id, persona_id: null, is_default: true }),
+  );
+
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.goto(`/characters/${api.db.characters[0].id}`);
+  await page.getByRole("button", { name: "Start Tale", exact: true }).click();
+  await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
+  expect(
+    api.writes.find((request) => request.method === "POST" && request.path === "/api/chats")?.body,
+  ).toMatchObject({ profile_id: profile.id });
+});
