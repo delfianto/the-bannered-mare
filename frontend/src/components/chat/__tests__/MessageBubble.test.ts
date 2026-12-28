@@ -125,6 +125,34 @@ describe("MessageBubble", () => {
     expect(menu.find(`button[aria-label="${t("chat.swipe.next")}"]`).exists()).toBe(false);
   });
 
+  it("keeps illustrated Dialogue portraits in the panel and retains author labels when art fails", async () => {
+    const wrapper = mount(MessageBubble, {
+      props: {
+        message: makeMessage({ role: "user", is_bookmarked: true }),
+        turnPortrait: "/player.webp",
+        playerName: "Iona",
+        widePortrait: true,
+      },
+    });
+    expect(wrapper.text()).toContain(t("chat.you"));
+    expect(wrapper.text()).toContain("Writing as Iona");
+    const image = wrapper.get("img");
+    expect(image.attributes("src")).toBe("/player.webp");
+    await image.trigger("error");
+    expect(image.element.style.visibility).toBe("hidden");
+    expect(wrapper.text()).toContain(t("chat.you"));
+
+    await wrapper.setProps({
+      message: makeMessage(),
+      turnPortrait: "/character.webp",
+      characterName: "Lydia",
+    });
+    expect(wrapper.text()).toContain("Lydia");
+    expect(wrapper.text()).not.toContain("Writing as Iona");
+    await wrapper.setProps({ widePortrait: false });
+    expect(wrapper.get("img").classes()).toContain("size-9");
+  });
+
   it("shows swipe arrows and emits `swipe` when alternatives exist", async () => {
     const wrapper = mount(MessageBubble, {
       props: {

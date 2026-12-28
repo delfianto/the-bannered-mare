@@ -325,7 +325,6 @@
     "branchFailed": "Could not create timeline",
     "branchTimeline": "Branch timeline",
     "sourceTimeline": "Open source timeline",
-    "cinematic": "Cinematic",
     "showHistory": "Show history",
     "focusExchange": "Focus on exchange",
     "chapters": "Chapters",
@@ -342,6 +341,7 @@
     "bookmarkFailed": "Could not update saved passages",
     "openPassage": "Open passage",
     "passageMissing": "This passage is no longer available",
+    "sceneArtToggle": "Scene art",
     "sceneArt": "Scene artwork",
     "noSceneArt": "No artwork",
     "sceneArchive": "Candlelit archive",
@@ -784,11 +784,11 @@
       "textSize": "Text Size",
       "textSizeDescription": "Scale the interface text for comfortable reading — applies everywhere.",
       "textSizeSample": "The tavern's hearth crackled as she leaned in, her voice barely above a whisper. ‘The roads north aren't safe after dusk anymore,’ she murmured, eyes flicking to the door.",
+      "sceneArtDescription": "Add scene backdrops and character portraits to the reading style.",
       "chatStyle": "Chat style",
       "chatStyleDescription": {
         "chronicle": "Continuous prose with quiet markers for your turns.",
-        "dialogue": "Message bubbles with visible speaker labels.",
-        "cinematic": "A scene stage with a portrait and the latest exchange."
+        "dialogue": "Message bubbles with visible speaker labels."
       },
       "chatWidth": "Chat Width",
       "chatWidthDescription": "How wide the conversation column is.",

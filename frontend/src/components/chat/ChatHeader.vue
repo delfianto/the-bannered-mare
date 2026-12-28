@@ -10,14 +10,17 @@ defineProps<{
   talesDockable: boolean;
   toolsExpanded: boolean;
   toolsModeless: boolean;
+  focusExchange: boolean;
 }>();
 
 const presentation = defineModel<ChatPresentation>("presentation", { required: true });
+const illustrated = defineModel<boolean>("illustrated", { required: true });
 
 const emit = defineEmits<{
   toggleTales: [];
   toggleTools: [];
   toggleZen: [];
+  toggleHistory: [];
 }>();
 </script>
 
@@ -61,13 +64,32 @@ const emit = defineEmits<{
         </select>
         <button
           class="btn btn-ghost min-h-11 gap-1.5 px-2 text-xs"
+          :class="{ 'bg-primary/10 text-primary': illustrated }"
+          :aria-label="$t('chat.sceneArtToggle')"
+          :title="$t('chat.sceneArtToggle')"
+          :aria-pressed="illustrated"
+          @click="illustrated = !illustrated"
+        >
+          <AppIcon name="i-lucide-image" class="size-4" />
+          <span class="hidden sm:inline">{{ $t("chat.sceneArtToggle") }}</span>
+        </button>
+        <button
+          class="btn btn-ghost min-h-11 min-w-11"
+          :aria-label="$t(focusExchange ? 'chat.showHistory' : 'chat.focusExchange')"
+          :title="$t(focusExchange ? 'chat.showHistory' : 'chat.focusExchange')"
+          @click="emit('toggleHistory')"
+        >
+          <AppIcon :name="focusExchange ? 'i-lucide-list' : 'i-lucide-focus'" class="size-4" />
+        </button>
+        <button
+          class="btn btn-ghost min-h-11 gap-1.5 px-2 text-xs"
           :aria-label="$t('chat.sceneTools')"
           :aria-expanded="toolsExpanded"
           :aria-haspopup="toolsModeless ? undefined : 'dialog'"
           @click="emit('toggleTools')"
         >
           <AppIcon name="i-lucide-book-open" class="size-4" />
-          {{ $t("chat.sceneTools") }}
+          <span class="hidden sm:inline">{{ $t("chat.sceneTools") }}</span>
         </button>
       </template>
       <button class="btn btn-ghost min-h-11 px-2 text-xs" @click="emit('toggleZen')">

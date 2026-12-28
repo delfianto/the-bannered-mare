@@ -430,7 +430,7 @@ it("exposes a chapter list failure without hiding the story", async () => {
   await vi.waitFor(() => expect(dialog().text()).toContain(t("chat.chapterFailed")));
 });
 
-it("keeps cinematic history on demand and falls back when stage art fails", async () => {
+it("migrates Cinematic and keeps art and history independent when images fail", async () => {
   const { db } = chatApi();
   const chat = db.chats[0];
   const rows = [1, 2, 3]
@@ -448,23 +448,70 @@ it("keeps cinematic history on demand and falls back when stage art fails", asyn
     ),
   );
   localStorage.setItem("scene-artwork", JSON.stringify({ [chat.id]: "archive" }));
+  localStorage.setItem("chat-presentation", "cinematic");
   const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
-  await vi.waitFor(() => expect(wrapper.text()).toContain("Cinematic passage 1"));
-  const select = wrapper.get('select[aria-label="Reading view"]');
-  await select.setValue("cinematic");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Cinematic passage 3"));
+  expect(localStorage.getItem("chat-presentation")).toBe("chronicle");
+  const art = wrapper.get('button[aria-label="Scene art"]');
+  expect(art.attributes("aria-pressed")).toBe("true");
   expect(wrapper.text()).not.toContain("Cinematic passage 1");
-  expect(wrapper.text()).toContain("Cinematic passage 3");
-  const stage = wrapper.get(`section[aria-label="${chat.title}"]`);
+
+  const stage = wrapper.get('section[aria-label="Scene art"]');
+  expect(stage.findAll("img").length).toBeGreaterThan(0);
   for (const img of stage.findAll("img")) {
     await img.trigger("error");
-    expect(img.element.style.display).toBe("none");
+    expect(img.element.style.visibility).toBe("hidden");
   }
-  await button(wrapper, t("chat.showHistory")).trigger("click");
-  expect(wrapper.text()).toContain("Cinematic passage 1");
-  await button(wrapper, t("chat.focusExchange")).trigger("click");
+
+  await art.trigger("click");
+  expect(wrapper.find('section[aria-label="Scene art"]').exists()).toBe(false);
   expect(wrapper.text()).not.toContain("Cinematic passage 1");
-  await select.setValue("chronicle");
+  const showHistory = wrapper.get(`button[aria-label="${t("chat.showHistory")}"]`);
+  await showHistory.trigger("click");
+  expect(wrapper.text()).toContain("Cinematic passage 1");
+  await wrapper.get(`button[aria-label="${t("chat.focusExchange")}"]`).trigger("click");
+  expect(wrapper.text()).not.toContain("Cinematic passage 1");
+  await wrapper.get(`button[aria-label="${t("chat.showHistory")}"]`).trigger("click");
   localStorage.removeItem("scene-artwork");
+  localStorage.removeItem("chat-presentation");
+  localStorage.removeItem("chat-scene-art");
+  localStorage.removeItem("chat-focus-exchange");
+});
+
+it("illustrates the current Dialogue exchange without reattributing earlier player turns", async () => {
+  const { db } = chatApi();
+  const chat = db.chats[0];
+  const persona = db.personas[0];
+  chat.persona_id = persona.id;
+  persona.avatar = "/persona.webp";
+  server.use(
+    http.get("/api/chats/:id/messages", () =>
+      HttpResponse.json({
+        items: [
+          { id: "reply", role: "assistant", content: "A new reply." },
+          { id: "current-player", role: "user", content: "A new turn." },
+          { id: "past-player", role: "user", content: "An earlier turn." },
+        ].map((row) => ({ chat_id: chat.id, created_at: new Date().toISOString(), ...row })),
+        meta: { has_more: false },
+      }),
+    ),
+  );
+  localStorage.setItem("chat-presentation", "dialogue");
+  localStorage.setItem("chat-scene-art", "true");
+  const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
+
+  const current = () => wrapper.get('[data-message-id="current-player"]');
+  await vi.waitFor(() => expect(current().get("img").attributes("src")).toBe("/persona.webp"));
+  expect(current().text()).toContain("Writing as " + persona.name);
+  const earlier = wrapper.get('[data-message-id="past-player"]');
+  expect(earlier.text()).toContain(t("chat.you"));
+  expect(earlier.find("img").exists()).toBe(false);
+  expect(wrapper.get('[data-message-id="reply"]').findAll("img")).toHaveLength(1);
+
+  await wrapper.get('button[aria-label="Scene art"]').trigger("click");
+  expect(current().find("img").exists()).toBe(false);
+  localStorage.removeItem("chat-presentation");
+  localStorage.removeItem("chat-scene-art");
 });
 
 it("keeps the branch form after failure and submits a selected alternate without editing the source", async () => {

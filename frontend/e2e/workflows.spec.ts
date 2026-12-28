@@ -415,7 +415,7 @@ test("keeps the default reading measure across presentations and scales it with 
   const view = page.getByLabel("Reading view");
   const proseWidth = async () => Math.round((await prose.boundingBox())?.width ?? 0);
 
-  for (const mode of ["chronicle", "dialogue", "cinematic"]) {
+  for (const mode of ["chronicle", "dialogue"]) {
     await view.selectOption(mode);
     await expect.poll(proseWidth).toBe(576);
     await page.getByRole("button", { name: "Zen", exact: true }).click();
@@ -491,9 +491,15 @@ test("renders quiet Chronicle turns and shares Chat Style with Interface setting
   const view = page.getByLabel("Reading view");
   await expect(view).toHaveValue("dialogue");
   await expect(reply.getByText(tale.character.name, { exact: true })).toBeVisible();
-  await view.selectOption("cinematic");
+  await view.selectOption("chronicle");
+  const sceneArt = page.getByRole("button", { name: "Scene art", exact: true });
+  await sceneArt.click();
   await page.goto("/settings");
-  await expect(styles.getByRole("radio", { name: "Cinematic", exact: true })).toBeChecked();
+  await expect(styles.getByRole("radio", { name: "Chronicle", exact: true })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Scene art", exact: true })).toBeChecked();
+  await page.getByRole("switch", { name: "Scene art", exact: true }).uncheck();
+  await page.goto(url);
+  await expect(sceneArt).toHaveAttribute("aria-pressed", "false");
 });
 
 test("changes reading view while preserving the draft and current passage", async ({
@@ -680,11 +686,19 @@ test("anchors a chapter, returns through its index and skips the return recap", 
   await expect(page.getByRole("heading", { name: "The door" })).toHaveCount(0);
 });
 
-test("focuses Cinematic on the latest exchange and exposes full history", async ({ page, api }) => {
+test("migrates Cinematic and keeps scene art, illustrated turns and history independent", async ({
+  page,
+  api,
+}) => {
   const tale = api.db.chats[0];
+  const persona = api.db.personas[0];
+  tale.persona_id = persona.id;
+  persona.avatar_large = tale.character.avatar;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript((id) => {
     localStorage.setItem("scene-artwork", JSON.stringify({ [id]: "archive" }));
+    if (!localStorage.getItem("chat-presentation"))
+      localStorage.setItem("chat-presentation", "cinematic");
   }, tale.id);
   const history = api.history(tale.id);
   history.push(
@@ -693,24 +707,41 @@ test("focuses Cinematic on the latest exchange and exposes full history", async 
   );
   await page.goto(`/chats/${tale.id}`);
   const composer = page.getByPlaceholder("Continue the tale…");
-  await composer.fill("A cinematic draft.");
-  await page.getByLabel("Reading view").selectOption("cinematic");
-  await expect(composer).toHaveValue("A cinematic draft.");
-  const latest = page.getByText("Snow falls over the courtyard.");
-  await expect(latest).toBeVisible();
-  const stage = page.getByRole("region", { name: tale.title!, exact: true });
+  const view = page.getByLabel("Reading view");
+  const art = page.getByRole("button", { name: "Scene art", exact: true });
+  const stage = page.getByRole("region", { name: "Scene art", exact: true });
   const backdrop = stage.locator('img[src*="scene-archive"]').first();
-  const portrait = stage.locator('img:not([src*="scene-archive"])');
+  const reply = page.locator('[data-message-id="latest-reply"]');
+  const player = page.locator('[data-message-id="latest-user"]');
+  const prose = reply.locator(".font-chat");
+  const width = async () => Math.round((await prose.boundingBox())?.width ?? 0);
+
+  await composer.fill("A draft in the scene.");
+  await expect(view).toHaveValue("chronicle");
+  await expect(art).toHaveAttribute("aria-pressed", "true");
   await expect(backdrop).toBeVisible();
-  await expect(portrait).toBeVisible();
   expect((await backdrop.boundingBox())!.height).toBeGreaterThan(600);
-  const widePortrait = (await portrait.boundingBox())!;
-  expect(widePortrait.width).toBeGreaterThan(150);
-  expect(widePortrait.x + widePortrait.width).toBeLessThan((await latest.boundingBox())!.x);
+  await expect(stage.locator('img:not([src*="scene-archive"])')).toHaveCount(2);
+  await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
+  await expect.poll(width).toBe(576);
+
+  await view.selectOption("dialogue");
+  await expect(stage.locator('img:not([src*="scene-archive"])')).toHaveCount(0);
+  await expect(reply.locator("img")).toBeVisible();
+  await expect(player.locator("img")).toBeVisible();
+  await expect(player.getByText("You", { exact: true })).toBeVisible();
+  await expect(player.getByText(`Writing as ${persona.name}`)).toBeVisible();
+  await expect.poll(width).toBe(576);
+  expect((await reply.locator("img").boundingBox())!.width).toBeGreaterThan(100);
+
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(async () => (await portrait.boundingBox())!.width).toBeLessThan(120);
+  await expect
+    .poll(async () => (await reply.locator("img").boundingBox())?.width ?? Infinity)
+    .toBeLessThan(100);
   await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
-  await expect(composer).toHaveValue("A cinematic draft.");
+  await expect(composer).toHaveValue("A draft in the scene.");
+  await art.click();
+  await expect(stage).toHaveCount(0);
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
   await page.getByRole("button", { name: "Show history" }).click();
   await expect(page.getByText("Welcome, traveler.")).toBeVisible();

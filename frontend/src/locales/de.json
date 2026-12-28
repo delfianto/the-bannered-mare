@@ -325,7 +325,6 @@
     "branchFailed": "Handlungsstrang konnte nicht erstellt werden",
     "branchTimeline": "Verzweigter Handlungsstrang",
     "sourceTimeline": "Ursprünglichen Handlungsstrang öffnen",
-    "cinematic": "Filmisch",
     "showHistory": "Verlauf anzeigen",
     "focusExchange": "Aktuellen Austausch anzeigen",
     "chapters": "Kapitel",
@@ -342,6 +341,7 @@
     "bookmarkFailed": "Gespeicherte Passagen konnten nicht aktualisiert werden",
     "openPassage": "Passage öffnen",
     "passageMissing": "Diese Passage ist nicht mehr verfügbar",
+    "sceneArtToggle": "Szenenkunst",
     "sceneArt": "Szenenbild",
     "noSceneArt": "Kein Bild",
     "sceneArchive": "Archiv bei Kerzenschein",
@@ -784,11 +784,11 @@
       "textSize": "Textgröße",
       "textSizeDescription": "Skaliere den Text der Oberfläche für angenehmes Lesen – gilt überall.",
       "textSizeSample": "Das Kaminfeuer der Taverne knisterte, als sie sich vorbeugte, ihre Stimme kaum lauter als ein Flüstern.",
+      "sceneArtDescription": "Ergänzt den Lesestil um Szenenhintergründe und Figurenporträts.",
       "chatStyle": "Chatstil",
       "chatStyleDescription": {
         "chronicle": "Fortlaufender Text mit dezenten Markierungen für deine Beiträge.",
-        "dialogue": "Sprechblasen mit sichtbaren Sprechernamen.",
-        "cinematic": "Eine Szene mit Porträt und dem letzten Austausch."
+        "dialogue": "Sprechblasen mit sichtbaren Sprechernamen."
       },
       "chatWidth": "Chat-Breite",
       "chatWidthDescription": "Wie breit die Unterhaltungsspalte ist.",

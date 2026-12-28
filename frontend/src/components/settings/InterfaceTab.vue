@@ -60,7 +60,7 @@ function onSliderUp() {
   dragRect = null;
 }
 const { chatWidth, setChatWidth } = useChatWidth();
-const chatPresentation = useChatPresentation();
+const { presentation: chatPresentation, illustrated } = useChatPresentation();
 const { replySuggestionsEnabled, autoGenerateTones } = useSuggestionSettings();
 const { typographyPreset, chatFont, narrativeItalics, setNarrativeItalics } = useTypography();
 const { locale, t } = useI18n();
@@ -231,6 +231,21 @@ function previewBg(preset: (typeof COLOR_PRESETS)[number]) {
               </label>
             </div>
           </fieldset>
+          <label class="flex cursor-pointer items-center justify-between gap-3">
+            <span>
+              <span class="block text-sm font-medium text-foreground">{{
+                $t("chat.sceneArtToggle")
+              }}</span>
+              <span class="block text-xs text-muted-foreground">{{
+                $t("settings.interface.sceneArtDescription")
+              }}</span>
+            </span>
+            <AppToggle
+              v-model="illustrated"
+              class="shrink-0"
+              :aria-label="$t('chat.sceneArtToggle')"
+            />
+          </label>
         </div>
       </section>
 

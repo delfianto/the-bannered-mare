@@ -13,6 +13,9 @@ const props = defineProps<{
   canRegenerate?: boolean;
   characterName?: string;
   characterAvatar?: string;
+  turnPortrait?: string;
+  widePortrait?: boolean;
+  playerName?: string;
   alternativeCount?: number;
   currentAltIndex?: number;
   streaming?: boolean;
@@ -104,6 +107,10 @@ function dismissActions(event: KeyboardEvent) {
   menu.querySelector("summary")?.focus({ preventScroll: true });
 }
 
+function hideFailedPortrait(event: Event) {
+  (event.currentTarget as HTMLImageElement).style.visibility = "hidden";
+}
+
 function handleEditKeydown(e: KeyboardEvent) {
   if (e.key === "Escape") {
     cancelEdit();
@@ -118,11 +125,16 @@ function handleEditKeydown(e: KeyboardEvent) {
     :class="
       chronicle
         ? ['min-w-0', isUser && 'border-s-2 border-primary/30 ps-3']
-        : ['flex gap-3', isUser && 'flex-row-reverse']
+        : [
+            'mx-auto flex gap-3',
+            !(turnPortrait && widePortrait) &&
+              'sm:max-w-[calc(var(--chat-max-width,32rem)+5.5rem)]',
+            isUser && 'flex-row-reverse',
+          ]
     "
   >
     <img
-      v-if="!chronicle && !isUser && characterAvatar"
+      v-if="!chronicle && !isUser && characterAvatar && !turnPortrait"
       :src="characterAvatar"
       alt=""
       class="mt-1 hidden size-9 shrink-0 rounded-full object-cover sm:block"
@@ -130,17 +142,24 @@ function handleEditKeydown(e: KeyboardEvent) {
 
     <div
       :class="
-        chronicle ? 'min-w-0' : 'w-full min-w-0 sm:max-w-[calc(var(--chat-max-width,32rem)+2.5rem)]'
+        chronicle
+          ? 'min-w-0'
+          : [
+              'w-full min-w-0',
+              turnPortrait && widePortrait
+                ? 'max-w-(--chat-surface-width)'
+                : 'sm:max-w-[calc(var(--chat-max-width,32rem)+2.5rem)]',
+            ]
       "
     >
       <AppIcon
-        v-if="message.is_bookmarked"
+        v-if="message.is_bookmarked && !turnPortrait"
         name="i-lucide-bookmark"
         class="float-end size-4 text-primary"
         :aria-label="$t('bookmarks.pinnedFragments')"
       />
       <p
-        v-if="isUser || (characterName && (!editorial || openingReply))"
+        v-if="!turnPortrait && (isUser || (characterName && (!editorial || openingReply)))"
         class="mb-1 text-xs font-medium text-base-content/70"
         :aria-hidden="editorial || undefined"
       >
@@ -152,10 +171,60 @@ function handleEditKeydown(e: KeyboardEvent) {
             ? ''
             : [
                 'rounded-xl px-1.5 py-3 sm:px-5 sm:py-4',
-                isUser ? 'bg-primary/10' : 'bg-base-300/60',
+                turnPortrait
+                  ? 'relative isolate overflow-hidden bg-base-100 ring-1 ring-inset ring-base-content/15'
+                  : isUser
+                    ? 'bg-primary/10'
+                    : 'bg-base-300/60',
+                turnPortrait && widePortrait && ['min-h-30', isUser ? 'sm:pe-35' : 'sm:ps-35'],
               ]
         "
       >
+        <div
+          v-if="turnPortrait && widePortrait"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-y-0 -z-10 w-30"
+          :class="isUser ? 'end-0' : 'start-0'"
+        >
+          <img
+            :key="turnPortrait"
+            :src="turnPortrait"
+            alt=""
+            class="size-full object-cover object-top"
+            @error="hideFailedPortrait"
+          />
+          <div
+            class="absolute inset-0 from-base-100 from-0% via-base-100/15 via-35% to-transparent"
+            :class="
+              isUser
+                ? 'ltr:bg-linear-to-r rtl:bg-linear-to-l'
+                : 'ltr:bg-linear-to-l rtl:bg-linear-to-r'
+            "
+          />
+        </div>
+        <div v-if="turnPortrait" class="mb-2 flex items-center gap-2">
+          <img
+            v-if="!widePortrait"
+            :key="turnPortrait"
+            :src="turnPortrait"
+            alt=""
+            class="size-9 shrink-0 rounded-md border object-cover object-top"
+            @error="hideFailedPortrait"
+          />
+          <div class="min-w-0 flex-1 text-xs wrap-anywhere">
+            <p class="font-semibold">{{ characterName || $t("chat.you") }}</p>
+            <p v-if="isUser && playerName" class="text-muted-foreground">
+              {{ $t("chat.writingAs", { name: playerName }) }}
+            </p>
+          </div>
+          <AppIcon
+            v-if="message.is_bookmarked"
+            name="i-lucide-bookmark"
+            class="size-4 shrink-0 text-primary"
+            :aria-label="$t('bookmarks.pinnedFragments')"
+          />
+        </div>
+
         <!-- Edit mode -->
         <template v-if="isEditing">
           <textarea

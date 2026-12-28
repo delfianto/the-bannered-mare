@@ -415,6 +415,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | Reading measure follow-up | Codex | Verified | Reading measure commit | Measured the Nerys mock fixture at 82 median characters per full line with the old Cozy width and 69 at 32rem. Checked the same default width across presentations and Zen, larger text and saved presets. The production build, 492 unit tests with coverage and 68 browser tests passed. |
 | 2026-12-28 | Turn presentation follow-up | Codex | Verified | Chronicle and Chat Style commit | Production build, 493 unit tests with coverage and 70 Chromium workflows. Verified style selection in both directions, passage menu geometry and keyboard focus, player attribution after changing persona, regeneration and bookmarks. |
 | 2026-12-28 | Artwork-led Cinematic follow-up | Codex | Verified | Cinematic stage commit | Production build, 493 unit tests with coverage and 70 Chromium workflows. Verified the full-height backdrop and margin portrait at 1440px, the compact portrait and composer at 390px, history controls and missing-image fallback. |
+| 2026-12-28 | Illustrated turns follow-up | Codex | Verified | Independent Scene art commit | Production build, 495 unit tests with coverage, and 70 Chromium workflows. Verified migration, current persona and character panels, the same 576px Cozy text measure in illustrated Dialogue, compact portraits on phones, and independent history controls. |
 
 ## Turn presentation follow-up
 
@@ -439,7 +440,7 @@ The Chronicle revision removes the repeated visible character labels from replie
 
 - [x] **UI-11 follow-up** — Use the selected scene artwork as a full-height backdrop. On wide layouts, place the main character portrait in the spare margin beside the reading column. On narrow layouts, show a compact illustrated header. Keep the same reading width, composer, and on-demand full history.
 - [x] **Preview the artwork with a representative fixture.** The Nerys mock tale uses an original [Nerys portrait](frontend/public/mock/nerys-portrait.webp) with the existing archive scene. Live tales continue to use their character art and scene artwork selection. Without a scene image, the stage uses the current theme.
-- [ ] **Default style decision.** Review the artwork layer and preference migration in the [illustrated turns proposal](#illustrated-turns-proposal) before choosing a new default.
+- [x] **Presentation split.** The standalone Cinematic choice has been replaced by the [Scene art and focus controls](#illustrated-turns). Chronicle stays the default for a fresh browser. Existing Cinematic choices migrate with their art and focus enabled.
 
 The reference screenshot is from the RPG Companion extension for SillyTavern. Its illustration beside the transcript motivated the stage composition. The extension's RPG stats and dice belong to its own interaction model. [Original post](https://www.reddit.com/r/SillyTavernAI/comments/1o6jhfm/rpg_companion_extension_for_sillytavern/) · [RPG Companion extension](https://github.com/SpicyMarinara/rpg-companion-sillytavern)
 
@@ -452,9 +453,9 @@ Generated with the built-in ImageGen tool and exported as a 660 × 880 WebP for 
 
 </details>
 
-## Illustrated turns proposal
+## Illustrated turns
 
-**Proposed · UI-03 / UI-11 follow-up.** Keep **Chronicle** and **Dialogue** as the reading styles. Make **Scene art** an independent on/off control beside the quick style selector, with the saved value also available in Settings → Interface. The toggle controls the backdrop and portrait treatment together. The scene artwork picker in Scene tools still chooses the image. **Focus exchange** and **Show history** control the transcript independently of artwork.
+**UI-03 / UI-11 follow-up.** **Chronicle** and **Dialogue** set the reading style. **Scene art** is an independent toggle beside the style selector and in Settings → Interface. The scene artwork picker in Scene tools chooses the backdrop. **Focus on exchange** and **Show history** control the transcript independently of artwork.
 
 SillyTavern exposes Visual Novel Mode as a toggle. Ren'Py's side images can represent the speaking character or the player character and its NVL mode supports a continuous text presentation. Use the relationship between portrait and turn without copying either interface. [SillyTavern Visual Novel Mode](https://docs.sillytavern.app/usage/user-settings/visual-novel/) · [Ren'Py side images](https://www.renpy.org/doc/html/side_image.html) · [Ren'Py dialogue and narration](https://www.renpy.org/doc/html/dialogue.html)
 
@@ -463,11 +464,11 @@ SillyTavern exposes Visual Novel Mode as a toggle. Ren'Py's side images can repr
 | Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels on the latest exchange. The character portrait joins its panel at the leading edge and the player's persona portrait joins theirs at the trailing edge. Let each portrait share the corner and border of its panel with a short fade into the surface. Older turns keep compact styling. |
 | Chronicle | The continuous prose layout and its quiet player-turn markers. | Keep portrait art in the scene margin or the opening scene header. Avoid repeating large portraits on each paragraph or turn. Leave both authors' text on the same column. |
 
-### Proposed delivery checklist
+### Delivery checklist
 
-- [ ] **Keep text width stable.** Prototype a 42–44rem maximum outer width for illustrated Dialogue on roomy desktops, beginning with the current 32rem Cozy text measure. Use the extra width for the portrait and its frame. Reserve the illustrated card's geometry before loading its image so streaming and image decode do not rewrap the text. At narrow sizes, use a compact portrait in the speaker row with single-column prose. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
-- [ ] **Keep portraits readable and honest.** Blend art into the border before it reaches text, and use a solid theme surface behind the words. Verify a 4.5:1 contrast ratio for ordinary text with both light and dark art in light and dark themes. Keep names and actions legible with broken or missing art. The active character and player persona can appear in the current scene. Historical player turns retain **You** unless the original persona has been recorded for that turn. [WCAG contrast technique G18](https://www.w3.org/WAI/WCAG21/Techniques/general/G18)
-- [ ] **Preserve choices.** When retiring Cinematic as a reading style, migrate an existing Cinematic choice to Chronicle with Scene art on and the latest exchange initially in focus. Preserve existing explicit Dialogue and Chronicle preferences. Keep the focus/history control reachable with either art state. Test fresh preferences, migrated values, resize, high text size and opening tools while reading.
+- [x] **Keep text width stable.** At the default Cozy setting, illustrated Dialogue uses a 42rem outer panel and a 32rem text column where space allows. The card reserves room for its portrait before the image loads. Earlier turns keep their compact width. At narrow sizes, the portrait sits in the speaker row with single-column prose. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+- [x] **Keep portraits readable and honest.** Portraits fade into an opaque panel before the text begins. Built-in light and dark palettes measured at least 6.57:1 for the checked prose colors on that surface. A missing portrait leaves the name and actions readable. Illustrated player turns retain **You** and identify the active persona separately with **Writing as**. [WCAG contrast technique G18](https://www.w3.org/WAI/WCAG21/Techniques/general/G18)
+- [x] **Preserve choices.** Existing Cinematic preferences migrate to Chronicle with Scene art and exchange focus enabled. Users with Dialogue or Chronicle selected keep their style. Browser checks cover style and artwork persistence, history independent of artwork, wide and narrow layout, and opening Scene tools around prose.
 
 ## Research and references
 

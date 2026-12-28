@@ -28,7 +28,7 @@ import type { MoodChip } from "@/types/chat";
 import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
 import AmbienceControls from "@/components/chat/AmbienceControls.vue";
 import { useAmbientSound } from "@/composables/useAmbientSound";
-import CinematicStage from "@/components/chat/CinematicStage.vue";
+import SceneArt from "@/components/chat/SceneArt.vue";
 import { useTaleBranches } from "@/composables/useTaleBranches";
 import type { components } from "@/api/schema";
 import BranchEditor from "@/components/chat/BranchEditor.vue";
@@ -219,38 +219,53 @@ function dismissGenerationError() {
 }
 
 const messageListRef = ref<HTMLElement | null>(null);
-const presentation = useChatPresentation();
+const { presentation, illustrated, focusLatest } = useChatPresentation();
 const chronicle = computed(() => presentation.value === "chronicle");
-const cinematic = computed(() => presentation.value === "cinematic");
-const cinematicPortrait = computed(
+const characterPortrait = computed(
   () =>
     activeSession.value?.character.avatar_large ||
     activeSession.value?.character.avatar ||
+    activeSession.value?.character.avatar_thumbnail ||
     undefined,
 );
-const cinematicPortraitWidth = computed(() => {
+const marginPortraitWidth = computed(() => {
+  if (!proseWidth.value) return 0;
   const margin = (readingColumnWidth.value - proseWidth.value) / 2;
   const available = margin - 2.5 * fontSize.value;
   return available >= 8.5 * fontSize.value ? Math.min(available, 18 * fontSize.value) : 0;
 });
-const cinematicHistory = ref(false);
-const focusExchange = computed(() => cinematic.value && !cinematicHistory.value);
+
+const historyOverride = ref(false);
+const recentExchange = computed(() => messages.value.slice(-2));
+const focusExchange = computed(() => focusLatest.value && !historyOverride.value);
 const visibleMessages = computed(() =>
-  focusExchange.value ? messages.value.slice(-2) : messages.value,
+  focusExchange.value ? recentExchange.value : messages.value,
 );
 const latestId = computed(() => messages.value.at(-1)?.id);
 const openingReplyId = computed(() =>
   hasMore.value ? undefined : messages.value.find((message) => message.role === "assistant")?.id,
 );
 
-function toggleCinematicHistory() {
-  cinematicHistory.value = !cinematicHistory.value;
-  if (!cinematicHistory.value) scrollToBottom();
+function toggleHistory() {
+  focusLatest.value = !focusExchange.value;
+  historyOverride.value = false;
+  if (focusLatest.value) scrollToBottom();
 }
 
-watch(activeSessionId, () => (cinematicHistory.value = false));
+watch(activeSessionId, () => (historyOverride.value = false));
 const { chatWidth } = useChatWidth();
-const readingStyle = computed(() => ({ "--chat-max-width": CHAT_WIDTHS[chatWidth.value] }));
+const wideIllustratedDialogue = computed(
+  () =>
+    illustrated.value &&
+    !chronicle.value &&
+    readingColumnWidth.value >= (parseFloat(CHAT_WIDTHS[chatWidth.value]) + 12.5) * fontSize.value,
+);
+const readingStyle = computed(() => ({
+  "--chat-max-width": CHAT_WIDTHS[chatWidth.value],
+  "--chat-surface-width": chronicle.value
+    ? CHAT_WIDTHS[chatWidth.value]
+    : `calc(${CHAT_WIDTHS[chatWidth.value]} + ${wideIllustratedDialogue.value ? 10 : 5.5}rem)`,
+}));
 const nearLatest = ref(true);
 
 function updateScrollState() {
@@ -293,18 +308,22 @@ watch(
     () => messages.value.at(-1)?.id,
     () => messages.value.at(-1)?.content,
     presentation,
+    illustrated,
+    wideIllustratedDialogue,
     chatWidth,
     sceneSrc,
     zen,
     showPinnedTales,
   ],
   (
-    [first, last, , mode, measure, art, focused, left],
+    [first, last, , mode, artworkOn, wideArt, measure, art, focused, left],
     [
       previousFirst,
       previousLast,
       ,
       previousMode,
+      previousArtworkOn,
+      previousWideArt,
       previousMeasure,
       previousArt,
       previousZen,
@@ -313,7 +332,11 @@ watch(
   ) => {
     const list = messageListRef.value;
     const layoutChanged =
-      focused !== previousZen || left !== previousLeft || measure !== previousMeasure;
+      focused !== previousZen ||
+      left !== previousLeft ||
+      measure !== previousMeasure ||
+      artworkOn !== previousArtworkOn ||
+      wideArt !== previousWideArt;
     if (layoutChanged && nearLatest.value) scrollToBottom();
     else if (
       list &&
@@ -351,9 +374,24 @@ const MOOD_CHIPS: MoodChip[] = [
 
 const inputRef = ref<InstanceType<typeof ParchmentInput> | null>(null);
 const { personas } = usePersonas();
-const personaName = computed(
-  () => personas.value.find((item) => item.id === activeSession.value?.persona_id)?.name,
+const activePersona = computed(() =>
+  personas.value.find((item) => item.id === activeSession.value?.persona_id),
 );
+const personaName = computed(() => activePersona.value?.name);
+const personaPortrait = computed(
+  () =>
+    activePersona.value?.avatar_large ||
+    activePersona.value?.avatar ||
+    activePersona.value?.avatar_thumbnail ||
+    undefined,
+);
+const illustratedPlayerId = computed(
+  () => recentExchange.value.findLast((msg) => msg.role === "user")?.id,
+);
+const illustratedCharacterId = computed(
+  () => recentExchange.value.findLast((msg) => msg.role === "assistant")?.id,
+);
+
 const drafts = new Map<string, string>();
 const draftText = ref("");
 const suggestionsOpen = ref(false);
@@ -387,7 +425,7 @@ function closeTools() {
 let jumpRevision = 0;
 async function jumpToPassage(id: string) {
   closeTools();
-  if (cinematic.value) cinematicHistory.value = true;
+  if (focusExchange.value) historyOverride.value = true;
   const revision = ++jumpRevision;
   nearLatest.value = false;
   while (
@@ -749,6 +787,8 @@ async function handleEditMessage(messageId: string, content: string) {
       <ChatHeader
         ref="header"
         v-model:presentation="presentation"
+        v-model:illustrated="illustrated"
+        :focus-exchange="focusExchange"
         :character-name="activeSession.character.name"
         :session-title="activeSession.title || t('chat.untitled')"
         :persona-name="personaName"
@@ -758,6 +798,7 @@ async function handleEditMessage(messageId: string, content: string) {
         :tools-expanded="showTools"
         :tools-modeless="toolsModeless"
         @toggle-tales="toggleTales"
+        @toggle-history="toggleHistory"
         @toggle-tools="toolsOpen = !toolsOpen"
         @toggle-zen="zen = !zen"
       />
@@ -827,15 +868,14 @@ async function handleEditMessage(messageId: string, content: string) {
         </div>
       </section>
 
-      <CinematicStage
-        v-if="cinematic"
+      <SceneArt
+        v-if="illustrated"
         :artwork="sceneSrc"
-        :portrait="cinematicPortrait"
-        :portrait-width="cinematicPortraitWidth"
+        :character-portrait="chronicle ? characterPortrait : undefined"
         :character-name="activeSession.character.name"
-        :title="activeSession.title || t('chat.untitled')"
-        :history-open="cinematicHistory"
-        @toggle-history="toggleCinematicHistory"
+        :player-portrait="chronicle ? personaPortrait : undefined"
+        :player-name="personaName || t('chat.you')"
+        :portrait-width="chronicle ? marginPortraitWidth : 0"
       />
 
       <!-- Message List -->
@@ -848,7 +888,7 @@ async function handleEditMessage(messageId: string, content: string) {
         <div
           ref="proseColumn"
           class="mx-auto max-w-(--chat-max-width,32rem) space-y-5"
-          :class="{ 'sm:max-w-[calc(var(--chat-max-width)+5.5rem)]': !chronicle && !cinematic }"
+          :class="{ 'sm:max-w-(--chat-surface-width)': !chronicle }"
         >
           <!-- Load More -->
           <div v-if="hasMore && !focusExchange" class="flex justify-center py-2">
@@ -861,10 +901,10 @@ async function handleEditMessage(messageId: string, content: string) {
           </div>
 
           <header
-            v-if="!cinematic && !hasMore && !messagesLoading"
+            v-if="!focusExchange && !hasMore && !messagesLoading"
             class="overflow-hidden rounded-lg border-b"
           >
-            <SceneArtwork v-if="sceneSrc" :src="sceneSrc" />
+            <SceneArtwork v-if="sceneSrc && !illustrated" :src="sceneSrc" />
             <p class="px-4 py-3 text-center text-xs text-muted-foreground">
               {{ $t("chat.sessionBegan") }} ·
               {{ new Date(activeSession.created_at).toLocaleDateString() }}
@@ -908,7 +948,22 @@ async function handleEditMessage(messageId: string, content: string) {
             </div>
             <MessageBubble
               :message="msg"
-              :chronicle="chronicle || cinematic"
+              :chronicle="chronicle"
+              :wide-portrait="wideIllustratedDialogue"
+              :turn-portrait="
+                illustrated && !chronicle
+                  ? msg.id === illustratedPlayerId
+                    ? personaPortrait
+                    : msg.id === illustratedCharacterId
+                      ? characterPortrait
+                      : undefined
+                  : undefined
+              "
+              :player-name="
+                illustrated && !chronicle && msg.id === illustratedPlayerId
+                  ? personaName
+                  : undefined
+              "
               :editorial="chronicle"
               :opening-reply="msg.id === openingReplyId"
               :current="msg.id === latestId"
