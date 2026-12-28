@@ -131,7 +131,8 @@ class AuxiliaryGenerationService:
             )
 
         # Impersonate drafts the user's actual next turn, so keep full context on main model.
-        # Pass the trailing instruction into assemble so budgeting accounts for it directly.
+        # Validate model/route/provider/key before assembling RAG/lore context.
+        gateway = gateway_factory.build_gateway(chat)
         tone_clause = f" Give it a {tone} tone." if tone else ""
         instruction = (
             f"You are now writing on behalf of {user_name} (the human user), NOT "
@@ -141,7 +142,7 @@ class AuxiliaryGenerationService:
             "the task."
         )
         api_messages = await self.context.assemble(chat, messages, extra_instruction=instruction)
-        return api_messages, gateway_factory.build_gateway(chat)
+        return api_messages, gateway
 
     @staticmethod
     def _enforce_task_budget(chat: ChatSnapshot, api_messages: list[dict[str, Any]]) -> None:

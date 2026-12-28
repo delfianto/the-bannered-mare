@@ -1,10 +1,4 @@
-"""Build ProviderGateways for a chat's main + task models.
-
-Extracted from ChatMessageService: resolving a canonical model's active route,
-validating the provider key, and constructing the gateway are transport/config
-concerns independent of message business logic. Kept as module functions (they
-are stateless — everything comes from the eager-loaded ``Chat``).
-"""
+"""Build ProviderGateways for a chat's main + task models with unified eligibility checks."""
 
 from __future__ import annotations
 
@@ -12,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from src.chat_session.models import Chat
 from src.core.exceptions import ValidationError
+from src.model.availability import route_availability_error
 from src.model.models import ModelRegistry, ModelRoute
 from src.provider.gateway import ProviderGateway
 
@@ -20,30 +15,40 @@ if TYPE_CHECKING:
 
 
 def resolve_active_route(model: ModelRegistry | ModelSnapshot) -> ModelRoute | RouteSnapshot:
-    """The route a canonical model currently resolves to (provider + identifier)."""
+    """Return the model's active route without checking enablement/credentials."""
     route = model.active_route
     if route is None:
         raise ValidationError(f"Model '{model.display_name}' has no active route configured.")
     return route
 
 
+def resolve_eligible_route(model: ModelRegistry | ModelSnapshot) -> ModelRoute | RouteSnapshot:
+    """Validate model, active route, provider enablement, and credentials before dispatch."""
+    error = route_availability_error(model, check_credentials=True)
+    if error is not None:
+        raise ValidationError(error)
+    return resolve_active_route(model)
+
+
 def validate_model_and_key(chat: Chat | ChatSnapshot) -> None:
-    """Validate that the chat has a model whose active route's provider is keyed."""
+    """Validate that the chat's main model is eligible for dispatch."""
     if not chat.model:
         raise ValidationError("Chat does not have a valid model assigned.")
-    provider = resolve_active_route(chat.model).provider
-    if not provider.has_api_key():
-        env_var_name = provider.get_env_var_name()
-        raise ValidationError(
-            f"API key not configured for provider '{provider.name}'. Set {env_var_name}"
-        )
+    _ = resolve_eligible_route(chat.model)
 
 
-def build_gateway(chat: Chat | ChatSnapshot) -> ProviderGateway:
-    """Gateway from the main model's active route + optional preset params."""
+def build_gateway(chat: Chat | ChatSnapshot, *, check_eligibility: bool = True) -> ProviderGateway:
+    """Gateway from the main model's active route + optional preset params.
+
+    Read-only inspection (``preview_prompt``) passes ``check_eligibility=False``.
+    """
     if chat.model is None:
         raise ValidationError("Chat does not have a valid model assigned.")
-    route = resolve_active_route(chat.model)
+    route = (
+        resolve_eligible_route(chat.model)
+        if check_eligibility
+        else resolve_active_route(chat.model)
+    )
     preset_params = chat.preset.parameters if chat.preset else None
     return ProviderGateway(
         route.provider, chat.model, route.model_identifier, preset_parameters=preset_params
@@ -53,22 +58,15 @@ def build_gateway(chat: Chat | ChatSnapshot) -> ProviderGateway:
 def build_task_gateway(
     chat: Chat | ChatSnapshot, *, minimize_reasoning: bool = False
 ) -> ProviderGateway:
-    """Gateway for auxiliary calls (titles, suggestions). Uses the chat's task
-    model, falling back to the main model, at model defaults (no RP preset).
+    """Gateway for auxiliary calls (titles, suggestions).
 
-    ``minimize_reasoning`` suppresses reasoning tokens for throwaway calls; it is
-    a no-op unless the task model's family is reasoning-capable.
+    If ``chat.task_model`` is explicitly configured, it is validated directly and
+    never silently falls back to ``chat.model`` when disabled or unkeyed.
     """
-    model = chat.task_model or chat.model
+    model = chat.task_model if chat.task_model is not None else chat.model
     if model is None:
         raise ValidationError("Chat does not have a valid model assigned.")
-    route = resolve_active_route(model)
-    provider = route.provider
-    if not provider.has_api_key():
-        raise ValidationError(
-            f"API key not configured for provider '{provider.name}'. "
-            f"Set {provider.get_env_var_name()}"
-        )
+    route = resolve_eligible_route(model)
     return ProviderGateway(
         route.provider,
         model,

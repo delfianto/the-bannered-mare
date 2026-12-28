@@ -112,8 +112,9 @@ class ModelRegistry(BaseModel):
     @property
     def provider_enabled(self) -> bool:
         """Reachable only if the active route exists and it + its provider are enabled."""
-        route = self.active_route
-        return bool(route and route.enabled and route.provider.enabled)
+        from src.model.availability import is_route_chain_enabled
+
+        return is_route_chain_enabled(self)
 
 
 @final

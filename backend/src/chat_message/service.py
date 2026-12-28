@@ -221,7 +221,7 @@ class ChatMessageService:
                 enforce_limit=False,
             )
         )
-        gateway = gateway_factory.build_gateway(snap)
+        gateway = gateway_factory.build_gateway(snap, check_eligibility=False)
         route = gateway_factory.resolve_active_route(snap.model) if snap.model else None
         return {
             "model_display_name": snap.model.display_name if snap.model else None,

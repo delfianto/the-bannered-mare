@@ -104,8 +104,9 @@ class ModelSnapshot:
 
     @property
     def provider_enabled(self) -> bool:
-        route = self.active_route
-        return bool(route and route.enabled and route.provider.enabled)
+        from src.model.availability import is_route_chain_enabled
+
+        return is_route_chain_enabled(self)
 
 
 @dataclass(frozen=True, slots=True)

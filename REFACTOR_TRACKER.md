@@ -64,12 +64,12 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
   - [x] Seed required defaults in a single deployment step or coordinate startup through PostgreSQL so one process initializes the catalog. Keep reruns idempotent and preserve user-customized values such as provider endpoints. Make failure actionable and tie readiness to successful initialization of required data.
   - [x] Verify concurrent startup on a fresh migrated database, then simulate a failed seed stage and recovery. Confirm workers agree on readiness, required rows appear exactly once, and a rerun preserves customized values.
 
-- [ ] **BE-08 — Enforce model and provider availability when resolving a route**
+- [x] **BE-08 — Enforce model and provider availability when resolving a route**
 
   **Issue.** The model exposes availability based on route and provider flags. The generation gateway uses the active route and checks credentials without consistently checking whether the model, route, or provider is enabled. A previously configured chat can therefore dispatch calls through a disabled provider. [Availability flag](backend/src/core/persistence/models/model.py#L112) · [Gateway factories](backend/src/chat_message/gateway_factory.py#L15)
 
-  - [ ] Define dispatch eligibility in one resolver used by ordinary chat and auxiliary task models. Check the model, route, provider, and credentials before dispatch. Keep the catalog's advertised availability aligned with that rule. Define and test how a configured but unavailable task model behaves.
-  - [ ] Verify that disabling any of the three levels prevents new calls from existing chats over JSON, SSE, and the auxiliary paths. Assert that the provider transport is never invoked and that callers get a useful reason.
+  - [x] Define dispatch eligibility in one resolver used by ordinary chat and auxiliary task models. Check the model, route, provider, and credentials before dispatch. Keep the catalog's advertised availability aligned with that rule. Define and test how a configured but unavailable task model behaves.
+  - [x] Verify that disabling any of the three levels prevents new calls from existing chats over JSON, SSE, and the auxiliary paths. Assert that the provider transport is never invoked and that callers get a useful reason.
 
 - [ ] **BE-09 — Guard actual application boundaries across the backend**
 
