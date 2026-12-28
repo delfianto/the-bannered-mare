@@ -33,6 +33,7 @@ class CompletionOutcome(enum.StrEnum):
     TRUNCATED = "truncated"  # hit the token cap before producing an answer
     REASONING_ONLY = "reasoning_only"  # spent the budget reasoning, no answer text
     EMPTY = "empty"  # returned nothing with no clear reason (soft filter / degenerate)
+    INTERRUPTED = "interrupted"  # stream reached EOF without its required terminal event
 
 
 def _is_filter(finish_reason: str | None) -> bool:
@@ -45,6 +46,7 @@ def classify_completion(
     finish_reason: str | None,
     *,
     has_tool_calls: bool = False,
+    stream_complete: bool = True,
 ) -> CompletionOutcome:
     """Classify a completion into a normalized outcome (see CompletionOutcome)."""
     has_text = bool((content or "").strip())
@@ -54,6 +56,9 @@ def classify_completion(
     # (e.g. a canned "I can't help with that"). Tool calls are never filtered.
     if _is_filter(finish_reason) and not has_tool_calls:
         return CompletionOutcome.FILTERED
+
+    if not stream_complete:
+        return CompletionOutcome.INTERRUPTED
 
     if has_text or has_tool_calls:
         return CompletionOutcome.USABLE

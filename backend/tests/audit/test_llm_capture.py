@@ -114,7 +114,7 @@ async def test_stream_records_success_audit(
     async def mock_stream_gen(messages):
         yield StreamChunk(content="Hel")
         yield StreamChunk(content="lo")
-        yield StreamChunk(finish_reason="stop", usage=TokenUsage(output_tokens=2))
+        yield StreamChunk(finish_reason="stop", usage=TokenUsage(output_tokens=2), is_terminal=True)
 
     with (
         patch.object(Provider, "has_api_key", return_value=True),

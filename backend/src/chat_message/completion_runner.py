@@ -16,7 +16,11 @@ from src.chat_message.generation import GenerationCoordinator, GenerationPlan
 from src.chat_message.models import Message
 from src.chat_message.normalize import normalize_quotes, sanitize_narrative
 from src.chat_message.schemas import StreamEvent
-from src.core.exceptions import ConflictError, ProviderException
+from src.core.exceptions import (
+    ConflictError,
+    ProviderException,
+    ProviderStreamInterruptedError,
+)
 from src.core.logging.logger_config import get_logger
 from src.core.tokenization import Tokenizer
 from src.core.utils.reasoning import parse_reasoning_tags
@@ -43,6 +47,9 @@ _OUTCOME_MESSAGES: dict[CompletionOutcome, str] = {
     CompletionOutcome.EMPTY: (
         "The model returned an empty response — some models do this as a soft content "
         "filter. Try regenerating, or switch models."
+    ),
+    CompletionOutcome.INTERRUPTED: (
+        "The provider stream ended unexpectedly before finishing. Please retry."
     ),
 }
 
@@ -127,15 +134,22 @@ async def run_blocking_completion(
             start=start,
             error=e,
         )
+        if isinstance(e, ProviderException):
+            raise
         raise ProviderException("Error communicating with AI provider.") from e
 
+    # Normalize before classifying so reasoning-only (<think>) and markup-only
+    # replies that strip to empty are rejected instead of persisted blank.
+    content, reasoning, token_count = normalize_reply(
+        response.content, response.reasoning, response.usage, plan.tokenizer
+    )
     outcome = await llm_audit.classify_and_audit(
         gateway=gateway,
         api_messages=api_messages,
         chat_id=plan.chat_id,
         start=start,
-        content=response.content,
-        reasoning=response.reasoning,
+        content=content or None,
+        reasoning=reasoning,
         finish_reason=response.finish_reason,
         usage=response.usage,
         raw=response.raw,
@@ -144,9 +158,6 @@ async def run_blocking_completion(
         raise ProviderException(outcome_message(outcome))
 
     _log_usage_drift(estimated_tokens, response.usage)
-    content, reasoning, token_count = normalize_reply(
-        response.content, response.reasoning, response.usage, plan.tokenizer
-    )
     stored = await coordinator.finalize_reply(
         plan, content=content, reasoning=reasoning, token_count=token_count
     )
@@ -168,6 +179,7 @@ async def stream_completion(
     full_reasoning = ""
     last_usage: TokenUsage | None = None
     last_finish_reason: str | None = None
+    saw_terminal = False
 
     gateway = gateway_factory.build_gateway(plan.chat)
     start = time.perf_counter()
@@ -184,29 +196,33 @@ async def stream_completion(
                 last_usage = last_usage.merge(chunk.usage) if last_usage else chunk.usage
             if chunk.finish_reason:
                 last_finish_reason = chunk.finish_reason
+            if chunk.is_terminal:
+                saw_terminal = True
 
+        # Normalize before classifying so reasoning-only (<think>) and markup-only
+        # replies that strip to empty are rejected instead of persisted blank.
+        content, reasoning, token_count = normalize_reply(
+            full_content, full_reasoning or None, last_usage, plan.tokenizer
+        )
         outcome = await llm_audit.classify_and_audit(
             gateway=gateway,
             api_messages=api_messages,
             chat_id=plan.chat_id,
             start=start,
-            content=full_content or None,
-            reasoning=full_reasoning or None,
+            content=content or None,
+            reasoning=reasoning,
             finish_reason=last_finish_reason,
             usage=last_usage,
+            stream_complete=saw_terminal,
         )
         if outcome != CompletionOutcome.USABLE:
             yield StreamEvent(type="error", message=outcome_message(outcome), code=outcome.value)
             return
 
-        if full_content:
-            content, reasoning, token_count = normalize_reply(
-                full_content, full_reasoning or None, last_usage, plan.tokenizer
-            )
-            stored = await coordinator.finalize_reply(
-                plan, content=content, reasoning=reasoning, token_count=token_count
-            )
-            await vectorize(stored)
+        stored = await coordinator.finalize_reply(
+            plan, content=content, reasoning=reasoning, token_count=token_count
+        )
+        await vectorize(stored)
 
         if last_usage:
             yield StreamEvent(
@@ -222,6 +238,23 @@ async def stream_completion(
 
     except ConflictError as e:
         yield StreamEvent(type="error", message=str(e), code=conflict_error_code(e))
+    except ProviderStreamInterruptedError as e:
+        content, reasoning, _ = normalize_reply(
+            full_content, full_reasoning or None, last_usage, plan.tokenizer
+        )
+        outcome = await llm_audit.classify_and_audit(
+            gateway=gateway,
+            api_messages=api_messages,
+            chat_id=plan.chat_id,
+            start=start,
+            content=content or None,
+            reasoning=reasoning,
+            finish_reason=last_finish_reason,
+            usage=last_usage,
+            stream_complete=False,
+        )
+        logger.warning("stream_interrupted", chat_id=plan.chat_id, error=str(e))
+        yield StreamEvent(type="error", message=outcome_message(outcome), code=outcome.value)
     except Exception as e:
         await llm_audit.audit_error(
             gateway=gateway,

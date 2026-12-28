@@ -1,8 +1,11 @@
 """Canonical types and abstract base for provider adapters."""
 
+import json
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
+
+from src.core.exceptions import ProviderException, ProviderStreamInterruptedError
 
 
 @dataclass
@@ -46,12 +49,41 @@ class CompletionResponse:
 
 @dataclass
 class StreamChunk:
-    """Single chunk from a streaming completion response."""
+    """Single chunk from a streaming completion response.
+
+    ``finish_reason`` reports the model's stop reason (e.g. ``stop``, ``length``,
+    ``content_filter``); ``is_terminal`` marks the protocol's actual end-of-stream
+    event so the gateway drains trailing usage frames before closing.
+    """
 
     content: str | None = None
     reasoning: str | None = None
     finish_reason: str | None = None
     usage: TokenUsage | None = None
+    is_terminal: bool = False
+
+
+def parse_sse_json(data_str: str, *, provider_name: str) -> dict[str, Any]:
+    """Decode an SSE JSON payload and raise typed errors on bad or error frames."""
+    try:
+        parsed = json.loads(data_str)
+    except json.JSONDecodeError as exc:
+        raise ProviderStreamInterruptedError(
+            f"Malformed stream frame from {provider_name}."
+        ) from exc
+
+    if not isinstance(parsed, dict):
+        raise ProviderStreamInterruptedError(f"Unexpected stream frame from {provider_name}.")
+
+    error = parsed.get("error")
+    if error:
+        if isinstance(error, dict):
+            msg = str(error.get("message") or error.get("type") or error)
+        else:
+            msg = str(error)
+        raise ProviderException(f"{provider_name} stream error: {msg}", detail=error)
+
+    return parsed
 
 
 class ProviderAdapter(ABC):

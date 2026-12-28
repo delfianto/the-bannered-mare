@@ -157,7 +157,8 @@ class TestOpenAIAdapter:
     def test_parse_stream_line_done(self):
         chunk = self.adapter.parse_stream_line("data: [DONE]")
         assert chunk is not None
-        assert chunk.finish_reason == "stop"
+        assert chunk.is_terminal is True
+        assert chunk.finish_reason is None
 
     def test_parse_stream_line_skip_event(self):
         assert self.adapter.parse_stream_line("event: message") is None
@@ -520,7 +521,8 @@ class TestAnthropicAdapter:
         line = 'data: {"type":"message_stop"}'
         chunk = self.adapter.parse_stream_line(line)
         assert chunk is not None
-        assert chunk.finish_reason == "stop"
+        assert chunk.is_terminal is True
+        assert chunk.finish_reason is None
 
     def test_parse_stream_skip_ping(self):
         line = 'data: {"type":"ping"}'

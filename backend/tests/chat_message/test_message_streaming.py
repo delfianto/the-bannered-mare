@@ -25,7 +25,7 @@ async def test_send_message_stream(
         yield StreamChunk(content="Hello")
         yield StreamChunk(content=" from")
         yield StreamChunk(content=" AI")
-        yield StreamChunk(finish_reason="stop")
+        yield StreamChunk(finish_reason="stop", is_terminal=True)
 
     def override_get_db():
         yield db_session

@@ -85,3 +85,9 @@ class ProviderInvalidRequestError(ProviderException):
     """Raised when request payload is invalid"""
 
     pass
+
+
+class ProviderStreamInterruptedError(ProviderException):
+    """Raised when a streaming response ends without a protocol terminal or sends bad framing."""
+
+    pass

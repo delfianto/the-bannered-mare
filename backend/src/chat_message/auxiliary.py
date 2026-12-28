@@ -158,6 +158,8 @@ class AuxiliaryGenerationService:
             await llm_audit.audit_error(
                 gateway=gateway, api_messages=api_messages, chat_id=chat_id, start=start, error=e
             )
+            if isinstance(e, ProviderException):
+                raise
             raise ProviderException("Error communicating with AI provider.") from e
 
         if audit_success:

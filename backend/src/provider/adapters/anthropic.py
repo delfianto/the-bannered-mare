@@ -1,6 +1,5 @@
 """Anthropic Messages API adapter."""
 
-import json
 from typing import Any
 
 from src.provider.adapters.base import (
@@ -8,6 +7,7 @@ from src.provider.adapters.base import (
     ProviderAdapter,
     StreamChunk,
     TokenUsage,
+    parse_sse_json,
 )
 
 _STOP_REASON_MAP: dict[str, str] = {
@@ -206,13 +206,7 @@ class AnthropicAdapter(ProviderAdapter):
         if not line.startswith("data: "):
             return None
 
-        data_str = line[6:]
-
-        try:
-            data = json.loads(data_str)
-        except json.JSONDecodeError:
-            return None
-
+        data = parse_sse_json(line[6:], provider_name="Anthropic")
         event_type = data.get("type")
 
         if event_type == "message_start":
@@ -247,7 +241,8 @@ class AnthropicAdapter(ProviderAdapter):
             return StreamChunk(finish_reason=finish_reason, usage=usage)
 
         if event_type == "message_stop":
-            return StreamChunk(finish_reason="stop")
+            # Terminal event only — keep message_delta's original stop_reason.
+            return StreamChunk(is_terminal=True)
 
         return None
 

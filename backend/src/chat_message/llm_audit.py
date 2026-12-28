@@ -15,6 +15,7 @@ from src.core.exceptions import (
     ProviderAuthError,
     ProviderException,
     ProviderRateLimitError,
+    ProviderStreamInterruptedError,
     ProviderTimeoutError,
 )
 from src.core.logging.logger_config import get_logger
@@ -33,6 +34,8 @@ def classify_error(exc: Exception) -> str:
         return "auth_error"
     if isinstance(exc, ProviderTimeoutError):
         return "timeout"
+    if isinstance(exc, ProviderStreamInterruptedError):
+        return "interrupted"
     if isinstance(exc, ProviderException):
         return "provider_error"
     return "internal_error"
@@ -133,11 +136,14 @@ async def classify_and_audit(
     finish_reason: str | None,
     usage: TokenUsage | None,
     raw: dict[str, Any] | None = None,
+    stream_complete: bool = True,
 ) -> CompletionOutcome:
     """Classify the completion, record the audit (status = the outcome), and warn
     on a non-usable result. The caller decides how to surface it (raise vs stream
     error event)."""
-    outcome = classify_completion(content, reasoning, finish_reason)
+    outcome = classify_completion(
+        content, reasoning, finish_reason, stream_complete=stream_complete
+    )
     await record_llm_audit(
         gateway=gateway,
         api_messages=api_messages,

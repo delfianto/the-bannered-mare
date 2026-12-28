@@ -242,7 +242,7 @@ class TestChatMessageService:
         async def mock_stream_gen(messages):
             yield StreamChunk(content="Better ")
             yield StreamChunk(content="response")
-            yield StreamChunk(finish_reason="stop")
+            yield StreamChunk(finish_reason="stop", is_terminal=True)
 
         with (
             patch.object(Provider, "has_api_key", return_value=True),
@@ -307,7 +307,7 @@ class TestChatMessageService:
 
         async def mock_stream_gen(messages):
             yield StreamChunk(content="A proper reply.")
-            yield StreamChunk(finish_reason="stop")
+            yield StreamChunk(finish_reason="stop", is_terminal=True)
 
         with (
             patch.object(Provider, "has_api_key", return_value=True),
@@ -416,7 +416,7 @@ class TestChatMessageService:
 
         # Stream yields no content — only a terminal finish_reason (empty completion).
         async def mock_empty_stream(messages):
-            yield StreamChunk(finish_reason=finish_reason)
+            yield StreamChunk(finish_reason=finish_reason, is_terminal=True)
 
         with (
             patch.object(Provider, "has_api_key", return_value=True),
@@ -745,6 +745,118 @@ class TestChatMessageService:
 
         # Claim was released so a retry succeeds cleanly.
         assert await service.claim_repo.find_by_chat_id(chat.id) is None
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("raw_content", "expected_code"),
+        [
+            ("<think>only internal reasoning</think>", "reasoning_only"),
+            ("<!-- comment --><div></div>", "empty"),
+        ],
+    )
+    async def test_normalize_before_classify_blocking_and_streaming(
+        self,
+        async_db_session: AsyncSession,
+        db: Session,
+        async_sample_character: Any,
+        async_sample_model: Any,
+        raw_content: str,
+        expected_code: str,
+    ) -> None:
+        """Reasoning-only and markup-only replies normalize to empty before classification."""
+        from src.core.exceptions import ProviderException
+
+        chat = Chat(
+            title="Chat",
+            character_id=async_sample_character.id,
+            model_id=async_sample_model.id,
+        )
+        async_db_session.add(chat)
+        await async_db_session.commit()
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+        )
+
+        # Blocking JSON path
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            patch("src.chat_message.gateway_factory.ProviderGateway") as mock_gw,
+        ):
+            mock_client = AsyncMock()
+            mock_client.chat_completion.return_value = CompletionResponse(
+                content=raw_content, finish_reason="stop", usage=TokenUsage()
+            )
+            mock_gw.return_value = mock_client
+            with pytest.raises(ProviderException):
+                await service.send_message(chat.id, "Blocking check")
+
+        # Streaming SSE path
+        async def stream_gen(_msgs):
+            yield StreamChunk(content=raw_content)
+            yield StreamChunk(finish_reason="stop", is_terminal=True)
+
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            patch("src.chat_message.gateway_factory.ProviderGateway") as mock_gw,
+        ):
+            mock_client = AsyncMock()
+            mock_client.chat_completion_stream = MagicMock(side_effect=stream_gen)
+            mock_gw.return_value = mock_client
+            events = [e async for e in service.send_message_stream(chat.id, "Stream check")]
+
+        errors = [e for e in events if e.type == "error"]
+        assert len(errors) == 1
+        assert errors[0].code == expected_code
+        assert not any(e.type == "done" for e in events)
+
+        from sqlalchemy import select
+
+        rows = (
+            (await async_db_session.execute(select(Message).where(Message.chat_id == chat.id)))
+            .scalars()
+            .all()
+        )
+        assert all(m.role == MessageRole.USER for m in rows)
+
+    @pytest.mark.asyncio
+    async def test_blocking_retains_typed_provider_error(
+        self,
+        async_db_session: AsyncSession,
+        db: Session,
+        async_sample_character: Any,
+        async_sample_model: Any,
+    ) -> None:
+        """Typed provider errors (e.g. 429 rate limit) survive blocking completion."""
+        from src.core.exceptions import ProviderRateLimitError
+
+        chat = Chat(
+            title="Chat",
+            character_id=async_sample_character.id,
+            model_id=async_sample_model.id,
+        )
+        async_db_session.add(chat)
+        await async_db_session.commit()
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+        )
+
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            patch("src.chat_message.gateway_factory.ProviderGateway") as mock_gw,
+        ):
+            mock_client = AsyncMock()
+            mock_client.chat_completion.side_effect = ProviderRateLimitError(
+                "slow down", status_code=429
+            )
+            mock_gw.return_value = mock_client
+            with pytest.raises(ProviderRateLimitError) as exc_info:
+                await service.send_message(chat.id, "Rate limited")
+
+        assert exc_info.value.status_code == 429
 
     @pytest.mark.asyncio
     async def test_regenerate_blocking_surfaces_filtered_reply(

@@ -86,7 +86,7 @@ async def test_concurrent_streaming_independent_chats(
         await asyncio.sleep(0.01)
         yield StreamChunk(content="Response")
         yield StreamChunk(content=" chunk")
-        yield StreamChunk(finish_reason="stop")
+        yield StreamChunk(finish_reason="stop", is_terminal=True)
 
     sync_engine, conc_async_engine, override_get_db, override_get_async_db = _make_overrides(
         db_engine, async_db_engine
@@ -161,7 +161,7 @@ async def test_overlapping_streams_on_same_chat_serialize(
         started.set()
         await release.wait()
         yield StreamChunk(content="Winner reply")
-        yield StreamChunk(finish_reason="stop")
+        yield StreamChunk(finish_reason="stop", is_terminal=True)
 
     sync_engine, conc_async_engine, override_get_db, override_get_async_db = _make_overrides(
         db_engine, async_db_engine

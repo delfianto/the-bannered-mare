@@ -1,6 +1,5 @@
 """Google Gemini generateContent API adapter."""
 
-import json
 from typing import Any
 from urllib.parse import urlencode
 
@@ -9,6 +8,7 @@ from src.provider.adapters.base import (
     ProviderAdapter,
     StreamChunk,
     TokenUsage,
+    parse_sse_json,
 )
 
 _FINISH_REASON_MAP: dict[str, str] = {
@@ -182,15 +182,12 @@ class GeminiAdapter(ProviderAdapter):
         if not line.startswith("data: "):
             return None
 
-        data_str = line[6:]
-
-        try:
-            data = json.loads(data_str)
-        except json.JSONDecodeError:
-            return None
-
+        data = parse_sse_json(line[6:], provider_name="Gemini")
         candidates = data.get("candidates", [])
         if not candidates:
+            block_reason = (data.get("promptFeedback") or {}).get("blockReason")
+            if block_reason:
+                return StreamChunk(finish_reason="content_filter", is_terminal=True)
             return None
 
         candidate = candidates[0]
@@ -203,8 +200,11 @@ class GeminiAdapter(ProviderAdapter):
 
         raw_reason = candidate.get("finishReason")
         finish_reason = None
+        is_terminal = False
         if raw_reason:
             finish_reason = _FINISH_REASON_MAP.get(raw_reason, raw_reason.lower())
+            # Gemini completes in a single frame carrying finishReason + usageMetadata.
+            is_terminal = True
 
         usage = None
         usage_data = data.get("usageMetadata")
@@ -220,7 +220,11 @@ class GeminiAdapter(ProviderAdapter):
             return None
 
         return StreamChunk(
-            content=content, reasoning=reasoning, finish_reason=finish_reason, usage=usage
+            content=content,
+            reasoning=reasoning,
+            finish_reason=finish_reason,
+            usage=usage,
+            is_terminal=is_terminal,
         )
 
     def get_timeout(self, model: str) -> float:

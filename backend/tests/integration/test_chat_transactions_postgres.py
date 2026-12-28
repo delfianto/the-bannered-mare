@@ -343,7 +343,7 @@ async def test_pg_edit_and_swipe_invalidate_inflight_generation_and_release_conn
 
                 async def recover_stream(_msgs: list[dict[str, Any]]):
                     yield StreamChunk(content="Recovered via SSE")
-                    yield StreamChunk(finish_reason="stop")
+                    yield StreamChunk(finish_reason="stop", is_terminal=True)
 
                 mock_client.chat_completion_stream = MagicMock(side_effect=recover_stream)
                 with sync_factory() as syn_retry:

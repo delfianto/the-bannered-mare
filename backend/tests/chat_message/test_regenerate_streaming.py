@@ -35,7 +35,7 @@ async def test_regenerate_message_stream(
     async def mock_stream(api_messages):
         yield StreamChunk(content="Better ")
         yield StreamChunk(content="response")
-        yield StreamChunk(finish_reason="stop")
+        yield StreamChunk(finish_reason="stop", is_terminal=True)
 
     def override_get_db():
         yield db_session

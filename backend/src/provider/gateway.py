@@ -14,7 +14,11 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from src.core.exceptions import ProviderException, ProviderTimeoutError
+from src.core.exceptions import (
+    ProviderException,
+    ProviderStreamInterruptedError,
+    ProviderTimeoutError,
+)
 from src.model.models import ModelRegistry
 from src.provider.adapters import CompletionResponse, StreamChunk, get_adapter
 from src.provider.adapters.base import ProviderAdapter
@@ -135,6 +139,7 @@ class ProviderGateway:
                     await response.aread()
                     response.raise_for_status()
 
+                seen_terminal = False
                 async for line in response.aiter_lines():
                     if not line:
                         continue
@@ -145,8 +150,14 @@ class ProviderGateway:
 
                     yield chunk
 
-                    if chunk.finish_reason is not None:
+                    if chunk.is_terminal:
+                        seen_terminal = True
                         return
+
+                if not seen_terminal:
+                    raise ProviderStreamInterruptedError(
+                        "Provider stream ended before sending a terminal completion event."
+                    )
 
         except httpx.HTTPStatusError as e:
             map_http_error(e)

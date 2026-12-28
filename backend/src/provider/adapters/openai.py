@@ -1,6 +1,5 @@
 """OpenAI Chat Completions adapter — baseline for all OpenAI-compatible providers."""
 
-import json
 from typing import Any
 
 from src.provider.adapters.base import (
@@ -8,6 +7,7 @@ from src.provider.adapters.base import (
     ProviderAdapter,
     StreamChunk,
     TokenUsage,
+    parse_sse_json,
 )
 
 # Parameters accepted at the top level by OpenAI Chat Completions and the
@@ -190,45 +190,38 @@ class OpenAIAdapter(ProviderAdapter):
             raw=data,
         )
 
+    @staticmethod
+    def _extract_stream_usage(data: dict[str, Any]) -> TokenUsage | None:
+        if data.get("usage"):
+            return _token_usage_from(data["usage"], data)
+        if data.get("normalizedUsage"):
+            # OpenCode Go sends normalizedUsage before the standard usage chunk.
+            cr, cc = _cache_tokens_from_normalized_usage(data)
+            return TokenUsage(cache_read_tokens=cr, cache_creation_tokens=cc)
+        return None
+
     def parse_stream_line(self, line: str) -> StreamChunk | None:
         if not line.startswith("data: "):
             return None
 
         data_str = line[6:]
         if data_str == "[DONE]":
-            return StreamChunk(finish_reason="stop")
+            # Terminal sentinel only — preserve the earlier choice finish_reason.
+            return StreamChunk(is_terminal=True)
 
-        try:
-            data = json.loads(data_str)
-        except json.JSONDecodeError:
-            return None
-
+        data = parse_sse_json(data_str, provider_name="OpenAI")
         choices = data.get("choices", [])
 
-        # Extract usage before the empty-choices guard — the final accounting
-        # chunk (OpenAI stream_options.include_usage, OpenRouter accounting) has
-        # choices: [] but carries the full usage block.
-        usage = None
-        if "usage" in data and data["usage"]:
-            usage = _token_usage_from(data["usage"], data)
-        elif "normalizedUsage" in data and data["normalizedUsage"]:
-            # OpenCode Go sends normalizedUsage in a separate chunk (before the
-            # standard usage chunk); parse cache tokens from it — the service
-            # merges this with the standard usage via TokenUsage.merge().
-            cr, cc = _cache_tokens_from_normalized_usage(data)
-            usage = TokenUsage(cache_read_tokens=cr, cache_creation_tokens=cc)
+        # Extract usage before the empty-choices guard — trailing accounting
+        # chunks (stream_options.include_usage / OpenRouter) arrive with choices: [].
+        usage = self._extract_stream_usage(data)
 
-        if not choices:
-            if usage is not None:
-                return StreamChunk(usage=usage)
-            return None
+        if not choices or not isinstance(choices[0], dict):
+            return StreamChunk(usage=usage) if usage is not None else None
 
         choice = choices[0]
-        if not isinstance(choice, dict):
-            return StreamChunk(usage=usage) if usage is not None else None
         delta = choice.get("delta") or {}
         finish_reason = choice.get("finish_reason")
-
         content = delta.get("content")
         reasoning = delta.get("reasoning_content") or delta.get("reasoning")
 
