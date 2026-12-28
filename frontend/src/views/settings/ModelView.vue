@@ -42,23 +42,29 @@ const form = reactive({
   parameters: {} as Record<string, unknown>,
 });
 
-onMounted(async () => {
-  const id = routeParam(route.params.id);
-  await Promise.all([
-    fetchModel(id),
-    settingsStore.fetchProviders(),
-    settingsStore.fetchParameterDocs(),
-  ]);
-});
+const modelId = computed(() => routeParam(route.params.id));
+watch(modelId, fetchModel, { immediate: true });
 
-watch(model, (m) => {
-  if (m) {
-    form.display_name = m.display_name;
-    form.model_family_id = m.model_family_id;
-    form.enabled = m.enabled;
-    form.parameters = m.parameters ? { ...m.parameters } : {};
-  }
-});
+onMounted(() => Promise.all([settingsStore.fetchProviders(), settingsStore.fetchParameterDocs()]));
+
+function resetDraft(
+  current: Pick<
+    NonNullable<typeof model.value>,
+    "display_name" | "model_family_id" | "enabled" | "parameters"
+  >,
+) {
+  form.display_name = current.display_name;
+  form.model_family_id = current.model_family_id;
+  form.enabled = current.enabled;
+  form.parameters = current.parameters ? { ...current.parameters } : {};
+}
+
+watch(
+  () => model.value?.id,
+  () => {
+    if (model.value) resetDraft(model.value);
+  },
+);
 
 const familyParameters = computed(() => {
   if (!model.value?.model_family?.parameters) return {};
@@ -202,7 +208,10 @@ async function handleSave() {
 
   try {
     const id = model.value.id;
-    await saveModel(id, updates);
+    const submittedDraft = JSON.stringify(form);
+    const saved = await saveModel(id, updates);
+    if (modelId.value !== id) return;
+    if (JSON.stringify(form) === submittedDraft) resetDraft(saved);
     // Re-fetch the full detail so the embedded model_family (and its parameter
     // schema) reflect any family change — the PUT response omits it.
     await fetchModel(id);
@@ -249,7 +258,7 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
       </button>
     </div>
 
-    <template v-if="model && !loading">
+    <template v-if="model && model.id === modelId && !loading">
       <!-- Header -->
       <header
         class="z-20 flex h-15 shrink-0 items-center justify-between border-b bg-base-100/80 px-6 backdrop-blur-sm"
@@ -416,6 +425,7 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
                     name="active-route"
                     class="radio radio-sm radio-primary shrink-0"
                     :checked="r.id === activeRouteId"
+                    :disabled="saving"
                     :aria-label="$t('connections.model.routeVia')"
                     @change="handleSetActive(r.id)"
                   />

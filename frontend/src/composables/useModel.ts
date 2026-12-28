@@ -25,7 +25,7 @@ export function useModel() {
   // but no embedded model_family); merge into the existing detail so the family
   // object and other detail-only fields survive instead of being clobbered.
   function mergeIntoDetail(data: ModelResponse) {
-    if (model.value) model.value = { ...model.value, ...data };
+    if (model.value?.id === data.id) model.value = { ...model.value, ...data };
   }
 
   function createModel(payload: ModelCreate) {

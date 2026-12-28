@@ -117,6 +117,8 @@ describe("model settings screen", () => {
 
   it("adding a provider route trims its identifier, allows activation and removal", async () => {
     const { wrapper, writes } = await setup();
+    await wrapper.get("input[type=text]:not([readonly])").setValue("Draft name");
+    await wrapper.get("input[type=number]").setValue("0.6");
     const menus = wrapper.findAllComponents(SelectMenu);
     await pickOption(menus[1].get("button"), "OpenRouter");
     await wrapper
@@ -144,6 +146,10 @@ describe("model settings screen", () => {
       .findAll('button[aria-label="' + t("connections.model.removeRoute") + '"]')[1]
       .trigger("click");
     await vi.waitFor(() => expect(wrapper.findAll("input[type=radio]")).toHaveLength(1));
+    expect(wrapper.get<HTMLInputElement>("input[type=text]:not([readonly])").element.value).toBe(
+      "Draft name",
+    );
+    expect(wrapper.get<HTMLInputElement>("input[type=number]").element.value).toBe("0.6");
     expect(
       wrapper.get<HTMLButtonElement>(
         'button[aria-label="' + t("connections.model.removeRoute") + '"]',
