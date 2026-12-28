@@ -5,7 +5,12 @@ from typing import Any
 from src.core.base_service import BaseCrudService, apply_update, set_as_default
 from src.core.pagination import DEFAULT_PAGE_SIZE
 from src.core.persistence import UnitOfWork, gen_id
-from src.core.utils.storage import delete_persona_files, save_persona_avatar
+from src.core.utils.storage import (
+    commit_avatar_change,
+    delete_entity_after_commit,
+    delete_persona_files,
+    save_persona_avatar,
+)
 from src.core.utils.upload import UploadedFile
 from src.persona.models import Persona
 from src.persona.repository import PersonaRepository
@@ -25,6 +30,12 @@ class PersonaService(BaseCrudService[Persona, PersonaRepository]):
         """List personas with pagination and filtering"""
         return self.repo.find_paginated_ordered(limit, offset, filters)
 
+    def _current_avatar_paths(self, persona_id: str) -> tuple[str | None, ...]:
+        row = self.repo.find_by_id(persona_id)
+        if row is None:
+            return ()
+        return (row.avatar, row.avatar_large, row.avatar_thumbnail)
+
     async def create(
         self,
         name: str,
@@ -32,7 +43,7 @@ class PersonaService(BaseCrudService[Persona, PersonaRepository]):
         is_default: bool = False,
         avatar: UploadedFile | None = None,
     ) -> Persona:
-        """Create new persona with optional avatar upload"""
+        """Create new persona with optional versioned avatar upload."""
         if is_default:
             self.repo.unset_all_defaults()
 
@@ -44,16 +55,18 @@ class PersonaService(BaseCrudService[Persona, PersonaRepository]):
         )
         created = self.repo.create(persona)
 
+        new_paths: tuple[str, str, str] | None = None
         if avatar:
-            original_path, large_path, thumbnail_path = await save_persona_avatar(
-                created.id, avatar
-            )
-            created.avatar = original_path
-            created.avatar_large = large_path
-            created.avatar_thumbnail = thumbnail_path
+            new_paths = await save_persona_avatar(created.id, avatar)
+            created.avatar, created.avatar_large, created.avatar_thumbnail = new_paths
             _ = self.repo.update(created)
 
-        self.uow.commit()
+        commit_avatar_change(
+            self.uow,
+            new_paths=new_paths,
+            entity_label="persona",
+            entity_id=created.id,
+        )
         return created
 
     async def update(
@@ -73,26 +86,32 @@ class PersonaService(BaseCrudService[Persona, PersonaRepository]):
         patch = {"name": name, "description": description, "is_default": is_default}
         apply_update(persona, {k: v for k, v in patch.items() if v is not None}, _EDITABLE)
 
+        old_paths = (persona.avatar, persona.avatar_large, persona.avatar_thumbnail)
+        new_paths: tuple[str, str, str] | None = None
         if avatar:
-            original_path, large_path, thumbnail_path = await save_persona_avatar(
-                persona.id, avatar
-            )
-            persona.avatar = original_path
-            persona.avatar_large = large_path
-            persona.avatar_thumbnail = thumbnail_path
+            new_paths = await save_persona_avatar(persona.id, avatar)
+            persona.avatar, persona.avatar_large, persona.avatar_thumbnail = new_paths
 
         updated = self.repo.update(persona)
-        self.uow.commit()
+        commit_avatar_change(
+            self.uow,
+            new_paths=new_paths,
+            old_paths=old_paths,
+            entity_label="persona",
+            entity_id=persona.id,
+            current_paths_loader=lambda: self._current_avatar_paths(persona.id),
+        )
         return updated
 
     def delete(self, persona_id: str) -> None:
-        """Delete persona and associated files"""
+        """Delete persona in DB first; remove associated avatar files after commit."""
         persona = self.get_by_id(persona_id)
-
-        delete_persona_files(persona_id)
-
-        self.repo.delete(persona)
-        self.uow.commit()
+        delete_entity_after_commit(
+            delete_row=lambda: self.repo.delete(persona),
+            uow=self.uow,
+            cleanup=delete_persona_files,
+            entity_id=persona_id,
+        )
 
     def set_default(self, persona_id: str) -> Persona:
         """Set persona as default"""

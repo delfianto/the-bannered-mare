@@ -47,13 +47,13 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
   - [x] Compute vectors outside the database write transaction. Publish a complete replacement only if its source revision and configuration still match. Persist enough indexing state to retry after provider failure or restart and to rebuild after a model switch. Keep background indexing off the foreground reply-completion path.
   - [x] With PostgreSQL and VectorChord, verify that a failed reindex never retrieves superseded text, retries make the current text searchable, an older job cannot overwrite a newer revision, and a same-dimension model switch excludes old vectors. Include message edits, alternative activation, and the data-bank write path.
 
-- [ ] **BE-06 — Make avatar replacement and deletion consistent with database commits**
+- [x] **BE-06 — Make avatar replacement and deletion consistent with database commits**
 
   **Issue.** Persona deletion removes files before the database commit, while character deletion removes them after committing. Avatar updates write to stable filenames before committing, so a failed update can overwrite content still referenced by the saved row. Derivative generation finds an original by scanning the directory, so keeping multiple original extensions makes the choice ambiguous. [Persona writes](backend/src/persona/service.py#L59) · [Character writes](backend/src/character/service.py#L261) · [Avatar storage](backend/src/core/utils/storage.py#L87)
 
-  - [ ] Share a storage lifecycle across character and persona create, update, import, and deletion. Stage each replacement under a distinct versioned path and render derivatives from that exact original. Publish the new paths in the database and remove staged files on failure.
-  - [ ] Delete obsolete files only after a successful commit and make cleanup safe to retry. Account for existing avatar paths and concurrent replacements so cleanup cannot delete files still referenced by the current row.
-  - [ ] Use temporary storage to verify commit failure during create, replacement, and deletion. Check replacement across file extensions, derivative consistency, preservation of the old avatar on rollback, and cleanup after a successful commit.
+  - [x] Share a storage lifecycle across character and persona create, update, import, and deletion. Stage each replacement under a distinct versioned path and render derivatives from that exact original. Publish the new paths in the database and remove staged files on failure.
+  - [x] Delete obsolete files only after a successful commit and make cleanup safe to retry. Account for existing avatar paths and concurrent replacements so cleanup cannot delete files still referenced by the current row.
+  - [x] Use temporary storage to verify commit failure during create, replacement, and deletion. Check replacement across file extensions, derivative consistency, preservation of the old avatar on rollback, and cleanup after a successful commit.
 
 ## Deployment and module boundaries
 
