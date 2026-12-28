@@ -95,21 +95,27 @@ describe("modal interactions", () => {
   });
 });
 
-it("docks a side panel without trapping focus and keeps its contents when it becomes a dialog", async () => {
-  const wrapper = setup({ placement: "end", docked: true });
-  const docked = wrapper.get('[role="complementary"]');
-  expect(docked.attributes("aria-modal")).toBeUndefined();
+it("keeps a modeless side panel outside the layout and preserves its contents when it becomes modal", async () => {
+  const launcher = document.createElement("button");
+  document.body.append(launcher);
+  launcher.focus();
+  const wrapper = setup({ placement: "end", modeless: true, top: 72 });
+  await nextTick();
+  const panel = document.querySelector<HTMLElement>('[role="complementary"]')!;
+  expect(panel.getAttribute("aria-modal")).toBeNull();
+  expect(panel.style.top).toBe("72px");
   expect(document.body.style.overflow).toBe("");
-  const input = docked.get("input");
-  await input.setValue("Keep this text");
-  input.element.focus();
+  const input = panel.querySelector("input")!;
+  input.value = "Keep this text";
+  input.focus();
+  expect(key("Tab").defaultPrevented).toBe(false);
   key("Escape");
   expect(wrapper.emitted("close")).toBeUndefined();
 
-  await wrapper.setProps({ docked: false });
+  await wrapper.setProps({ modeless: false });
   const overlay = document.querySelector('[role="dialog"]')!;
-  expect(overlay.querySelector("input")).toBe(input.element);
-  expect(input.element.value).toBe("Keep this text");
+  expect(overlay.querySelector("input")).toBe(input);
+  expect(input.value).toBe("Keep this text");
   expect(document.body.style.overflow).toBe("hidden");
   const nestedKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
   nestedKey.preventDefault();
@@ -118,7 +124,12 @@ it("docks a side panel without trapping focus and keeps its contents when it bec
   key("Escape");
   expect(wrapper.emitted("close")).toHaveLength(1);
 
-  await wrapper.setProps({ docked: true });
+  await wrapper.setProps({ modeless: true });
   expect(document.body.style.overflow).toBe("");
-  expect(wrapper.get('[role="complementary"]').get("input").element).toBe(input.element);
+  expect(document.querySelector('[role="complementary"]')).toBe(panel);
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  expect(wrapper.emitted("close")).toHaveLength(2);
+  await wrapper.setProps({ show: false });
+  expect(document.activeElement).toBe(launcher);
+  launcher.remove();
 });

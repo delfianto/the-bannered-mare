@@ -15,7 +15,8 @@ const props = withDefaults(
     maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
     closeOnBackdrop?: boolean;
     placement?: "center" | "end";
-    docked?: boolean;
+    modeless?: boolean;
+    top?: number;
   }>(),
   {
     maxWidth: "md",
@@ -55,22 +56,24 @@ function focusableEls(): HTMLElement[] {
 // never unmounts); a setTimeout always fires. `visible` gates mounting;
 // `entered` drives the enter/leave CSS so the animation still plays.
 const DURATION = 200;
-const visible = ref(props.show && !props.docked);
+const visible = ref(props.show);
 const entered = ref(visible.value);
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
 const handleKeyDown = (e: KeyboardEvent) => {
   if (!props.show) return;
-  // Only the top-most open modal handles keys; a stacked modal below stays inert.
-  if (!isTopModal()) return;
   if (e.defaultPrevented) return;
+  if (props.modeless) {
+    const target = e.target;
+    if (modalStack.length || !(target instanceof Node) || !panelRef.value?.contains(target)) return;
+  } else if (!isTopModal()) return;
   if (e.key === "Escape") {
     emit("close");
     return;
   }
   // Trap Tab within the panel so focus can't escape to the obscured page behind
   // the backdrop; wrap around at both ends.
-  if (e.key === "Tab") {
+  if (!props.modeless && e.key === "Tab") {
     const els = focusableEls();
     const active = document.activeElement as HTMLElement | null;
     if (els.length === 0) {
@@ -95,40 +98,46 @@ const handleKeyDown = (e: KeyboardEvent) => {
 };
 
 watch(
-  () => props.show && !props.docked,
+  () => props.show && !props.modeless,
+  (modal) => {
+    if (modal) modalStack.push(instanceId);
+    else removeFromStack();
+    document.body.style.overflow = modalStack.length ? "hidden" : "";
+
+    if (modal) {
+      void nextTick(() => {
+        if (props.show && !panelRef.value?.contains(document.activeElement)) focusPanel();
+      });
+    }
+  },
+  { immediate: true },
+);
+
+function focusPanel() {
+  (focusableEls()[0] ?? panelRef.value)?.focus({ preventScroll: true });
+}
+
+watch(
+  () => props.show,
   (show) => {
     if (closeTimer) clearTimeout(closeTimer);
     if (show) {
-      previouslyFocused = panelRef.value?.contains(document.activeElement)
-        ? null
-        : (document.activeElement as HTMLElement | null);
-      modalStack.push(instanceId);
+      previouslyFocused = document.activeElement as HTMLElement | null;
       visible.value = true;
-      document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
-      // Mount at the "from" state, then flip on the next frame so the CSS transition runs.
       entered.value = false;
-      requestAnimationFrame(() => requestAnimationFrame(() => (entered.value = true)));
-      // Focus the first focusable control (not the bare panel) once rendered, so
-      // the tab trap has a real anchor — otherwise the first Shift+Tab, from the
-      // untabbable panel, escapes to the page behind the backdrop. Fall back to
-      // the panel only when the dialog has no focusable children.
+      requestAnimationFrame(() => requestAnimationFrame(() => (entered.value = props.show)));
       void nextTick(() => {
-        const els = focusableEls();
-        (els[0] ?? panelRef.value)?.focus();
+        if (props.show) focusPanel();
       });
     } else if (visible.value) {
       entered.value = false;
-      removeFromStack();
-      // Keep scroll locked while any modal remains open beneath this one.
-      document.body.style.overflow = modalStack.length > 0 ? "hidden" : "";
       window.removeEventListener("keydown", handleKeyDown);
       closeTimer = setTimeout(() => (visible.value = false), DURATION);
-      // Return focus to whatever launched the dialog (only when we were open).
-      if (previouslyFocused) {
-        previouslyFocused.focus();
-        previouslyFocused = null;
+      if (!props.modeless || panelRef.value?.contains(document.activeElement)) {
+        previouslyFocused?.focus({ preventScroll: true });
       }
+      previouslyFocused = null;
     }
   },
   { immediate: true },
@@ -153,28 +162,28 @@ const maxWidthClass = {
 </script>
 
 <template>
-  <Teleport to="body" :disabled="docked">
+  <Teleport to="body">
     <div
-      v-if="docked ? show : visible"
+      v-if="visible"
+      class="fixed inset-0 z-50 flex"
       :class="[
-        !show && 'pointer-events-none',
-        docked
-          ? 'relative flex w-88 shrink-0 border-s bg-base-100'
-          : [
-              'fixed inset-0 z-50 flex',
-              placement === 'end' ? 'justify-end' : 'items-center justify-center p-4',
-            ],
+        (!show || modeless) && 'pointer-events-none',
+        placement === 'end' ? 'justify-end' : 'items-center justify-center p-4',
       ]"
-      :role="docked ? 'complementary' : 'dialog'"
-      :aria-modal="docked ? undefined : true"
+      :style="modeless ? { top: `${top ?? 0}px` } : undefined"
+      :role="modeless ? 'complementary' : 'dialog'"
+      :aria-modal="modeless ? undefined : true"
       :aria-hidden="!show || undefined"
       :inert="!show"
       :aria-labelledby="title ? titleId : undefined"
     >
       <div
-        v-if="!docked"
-        class="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200 motion-reduce:transition-none"
-        :class="entered ? 'opacity-100' : 'opacity-0'"
+        v-if="!modeless"
+        class="fixed inset-0 transition-opacity duration-200 motion-reduce:transition-none"
+        :class="[
+          placement === 'end' ? 'bg-black/25' : 'bg-black/60 backdrop-blur-xs',
+          entered ? 'opacity-100' : 'opacity-0',
+        ]"
         @click="closeOnBackdrop && emit('close')"
       />
 
@@ -182,19 +191,15 @@ const maxWidthClass = {
         ref="panelRef"
         tabindex="-1"
         :class="[
-          'relative z-10 w-full outline-none',
+          'relative z-10 outline-none',
           placement === 'end'
             ? [
-                'flex min-h-0 flex-col bg-base-100',
-                docked
-                  ? ''
-                  : [
-                      'w-88 max-w-full border-s shadow-2xl transition-transform duration-200 ease-out motion-reduce:transition-none',
-                      entered ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full',
-                    ],
+                'flex min-h-0 w-88 max-w-full flex-col border-s bg-base-100 shadow-2xl transition-transform duration-200 ease-out motion-reduce:transition-none',
+                modeless && show && 'pointer-events-auto',
+                entered ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full',
               ]
             : [
-                'max-h-[90vh] overflow-y-auto rounded-2xl border border-base-content/10 bg-base-200/95 p-6 shadow-2xl backdrop-blur-md transition-all duration-200 ease-out',
+                'max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-base-content/10 bg-base-200/95 p-6 shadow-2xl backdrop-blur-md transition-all duration-200 ease-out',
                 entered ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
                 maxWidthClass,
               ],

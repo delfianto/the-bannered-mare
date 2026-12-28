@@ -9,7 +9,8 @@ import ChatDrawerLogsTab from "./ChatDrawerLogsTab.vue";
 
 defineProps<{
   show: boolean;
-  docked: boolean;
+  modeless: boolean;
+  top: number;
   characterId: string;
   chatId: string;
   sessionTitle: string;
@@ -47,7 +48,8 @@ const inspecting = ref(false);
 <template>
   <Modal
     :show="show"
-    :docked="docked"
+    :modeless="modeless"
+    :top="top"
     :title="t('chat.sceneTools')"
     placement="end"
     @close="emit('close')"

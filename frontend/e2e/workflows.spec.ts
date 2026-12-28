@@ -246,11 +246,11 @@ test("uses the same global navigation in a tale and the library", async ({ page,
   await expect(drawer.getByRole("link", { name: /Home/ })).toBeVisible();
 });
 
-test("reflows Scene tools and restores both rails and the draft after Zen", async ({
+test("adapts Scene tools to the available gutter and restores it after Zen", async ({
   page,
   api,
 }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 2560, height: 900 });
   const tale = api.db.chats[0];
   const history = api.history(tale.id);
   for (let index = 0; index < 10; index++) {
@@ -285,11 +285,12 @@ test("reflows Scene tools and restores both rails and the draft after Zen", asyn
   await page.keyboard.press("Escape");
   await expect(launcher).toBeFocused();
 
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 2560, height: 900 });
   await expect(tales).toBeVisible();
   await launcher.click();
   await expect(tools.getByLabel("Scene artwork")).toBeVisible();
   await page.getByLabel("Reading view").selectOption("dialogue");
+  await expect(tools).toBeVisible();
   await composer.fill("A line still taking shape.");
   await passage.evaluate((element) => element.scrollIntoView({ block: "start" }));
   await page.getByRole("button", { name: "Zen", exact: true }).click();
@@ -305,6 +306,75 @@ test("reflows Scene tools and restores both rails and the draft after Zen", asyn
   await expect(page.getByLabel("Reading view")).toHaveValue("dialogue");
   await expect(composer).toHaveValue("A line still taking shape.");
   await expect(passage).toBeInViewport();
+});
+
+test("keeps line breaks, reading position and the composer stable while using Scene tools", async ({
+  page,
+  api,
+}) => {
+  const tale = api.db.chats[0];
+  const history = api.history(tale.id);
+  for (let index = 0; index < 10; index++) {
+    history.push({
+      ...history[0],
+      id: `stable-${index}`,
+      content: `Passage ${index}. ${"The snow settles over the abandoned road. ".repeat(18)}`,
+    });
+  }
+
+  for (const width of [390, 1440, 2200]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`/chats/${tale.id}`);
+    const composer = page.getByPlaceholder("Continue the tale…");
+    const send = page.getByRole("button", { name: "Send message" });
+    const prose = page.locator('[data-message-id="stable-4"] .font-chat').first();
+    const trigger = page.getByRole("button", { name: "Scene tools", exact: true });
+    const tools = page.getByRole(width === 2200 ? "complementary" : "dialog", {
+      name: "Scene tools",
+    });
+
+    if (width >= 1440) {
+      await expect(page.getByRole("complementary", { name: "Active Tales" })).toBeVisible();
+    }
+    await composer.fill("An uninterrupted draft.");
+    await page.evaluate(() => document.fonts.ready);
+    await prose.evaluate((element) => element.scrollIntoView({ block: "start" }));
+
+    const layout = async () => ({
+      composer: await composer.boundingBox(),
+      send: await send.boundingBox(),
+      lines: await prose.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return Array.from(range.getClientRects(), ({ x, y, width, height }) => ({
+          x,
+          y,
+          width,
+          height,
+        }));
+      }),
+    });
+
+    const before = await layout();
+    expect(before.lines.length).toBeGreaterThan(1);
+    await trigger.click();
+    await expect(tools.getByRole("heading", { name: "Memories" })).toBeVisible();
+    expect(await layout(), `reading layout at ${width}px`).toEqual(before);
+
+    await tools.getByRole("button", { name: "Setup", exact: true }).click();
+    await expect(tools.getByLabel("Scene artwork")).toBeVisible();
+    if (width === 2200) {
+      await composer.click();
+      await expect(composer).toBeFocused();
+    }
+    expect(await layout(), `reading layout at ${width}px`).toEqual(before);
+
+    await tools.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(tools).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(composer).toHaveValue("An uninterrupted draft.");
+    expect(await layout(), `reading layout at ${width}px`).toEqual(before);
+  }
 });
 
 test("keeps prose and gallery actions within narrow viewports", async ({ page, api }) => {

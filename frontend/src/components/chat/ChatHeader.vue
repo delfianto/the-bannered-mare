@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { useTemplateRef } from "vue";
-
 defineProps<{
   characterName: string;
   sessionTitle: string;
@@ -9,11 +7,8 @@ defineProps<{
   talesExpanded: boolean;
   talesDockable: boolean;
   toolsExpanded: boolean;
-  toolsDockable: boolean;
+  toolsModeless: boolean;
 }>();
-
-const toolsButton = useTemplateRef<HTMLButtonElement>("toolsButton");
-defineExpose({ focusTools: () => toolsButton.value?.focus({ preventScroll: true }) });
 
 const presentation = defineModel<string>("presentation", { required: true });
 
@@ -63,11 +58,10 @@ const emit = defineEmits<{
           <option value="cinematic">{{ $t("chat.cinematic") }}</option>
         </select>
         <button
-          ref="toolsButton"
           class="btn btn-ghost min-h-11 gap-1.5 px-2 text-xs"
           :aria-label="$t('chat.sceneTools')"
           :aria-expanded="toolsExpanded"
-          :aria-haspopup="toolsDockable ? undefined : 'dialog'"
+          :aria-haspopup="toolsModeless ? undefined : 'dialog'"
           @click="emit('toggleTools')"
         >
           <AppIcon name="i-lucide-book-open" class="size-4" />

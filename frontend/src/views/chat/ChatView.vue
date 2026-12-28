@@ -2,7 +2,7 @@
 import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
-import { useElementSize, useLocalStorage } from "@vueuse/core";
+import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
 import { useChatWidth } from "@/composables/useChatWidth";
 import { useSceneArtwork } from "@/composables/useSceneArtwork";
 import SceneArtwork from "@/components/shared/SceneArtwork.vue";
@@ -121,11 +121,16 @@ const canDockTales = computed(() => width.value >= 60 * fontSize.value);
 const showPinnedTales = computed(
   () => !zen.value && talesExpanded.value && canDockTales.value && !!activeSession.value,
 );
-const canDockTools = computed(
-  () => width.value >= (showPinnedTales.value ? 74 : 58) * fontSize.value,
+const readingColumn = ref<HTMLElement | null>(null);
+const proseColumn = ref<HTMLElement | null>(null);
+const { width: readingColumnWidth } = useElementSize(readingColumn);
+const { width: proseWidth } = useElementSize(proseColumn);
+const { bottom: toolsTop } = useElementBounding(() => header.value?.$el as HTMLElement | undefined);
+// The 22rem overlay needs a clear gutter beside the centered prose and composer.
+const toolsModeless = computed(
+  () => proseWidth.value > 0 && readingColumnWidth.value - proseWidth.value >= 46 * fontSize.value,
 );
 const showTools = computed(() => toolsOpen.value && !zen.value);
-const showDockedTools = computed(() => showTools.value && canDockTools.value);
 const showCharacter = ref(false);
 const showStoryTools = computed(() => showTools.value && toolsSection.value === "story");
 
@@ -289,24 +294,13 @@ watch(
     sceneSrc,
     zen,
     showPinnedTales,
-    showDockedTools,
   ],
   (
-    [first, last, , mode, art, focused, left, right],
-    [
-      previousFirst,
-      previousLast,
-      ,
-      previousMode,
-      previousArt,
-      previousZen,
-      previousLeft,
-      previousRight,
-    ],
+    [first, last, , mode, art, focused, left],
+    [previousFirst, previousLast, , previousMode, previousArt, previousZen, previousLeft],
   ) => {
     const list = messageListRef.value;
-    const layoutChanged =
-      focused !== previousZen || left !== previousLeft || right !== previousRight;
+    const layoutChanged = focused !== previousZen || left !== previousLeft;
     if (layoutChanged && nearLatest.value) scrollToBottom();
     else if (
       list &&
@@ -374,9 +368,7 @@ watch(
 );
 
 function closeTools() {
-  const docked = showDockedTools.value;
   toolsOpen.value = false;
-  if (docked) void nextTick(() => header.value?.focusTools());
 }
 
 let jumpRevision = 0;
@@ -737,6 +729,7 @@ async function handleEditMessage(messageId: string, content: string) {
 
     <div
       v-if="activeSession"
+      ref="readingColumn"
       class="flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25"
       :style="readingStyle"
     >
@@ -750,7 +743,7 @@ async function handleEditMessage(messageId: string, content: string) {
         :tales-expanded="showPinnedTales"
         :tales-dockable="canDockTales"
         :tools-expanded="showTools"
-        :tools-dockable="canDockTools"
+        :tools-modeless="toolsModeless"
         @toggle-tales="toggleTales"
         @toggle-tools="toolsOpen = !toolsOpen"
         @toggle-zen="zen = !zen"
@@ -837,7 +830,7 @@ async function handleEditMessage(messageId: string, content: string) {
         class="flex-1 overflow-y-auto px-3 py-6 [overflow-anchor:none] sm:px-5"
         @scroll.passive="updateScrollState"
       >
-        <div class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">
+        <div ref="proseColumn" class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">
           <!-- Load More -->
           <div v-if="hasMore && !focusExchange" class="flex justify-center py-2">
             <button
@@ -947,7 +940,7 @@ async function handleEditMessage(messageId: string, content: string) {
         {{ t("chat.latest") }}
       </button>
       <div
-        v-if="(ambientPlaying || ambientLoading) && !showStoryTools"
+        v-if="ambientPlaying || ambientLoading"
         class="mx-auto flex w-full max-w-(--chat-max-width,72rem) flex-wrap items-center gap-1 px-3 text-xs text-muted-foreground"
       >
         <span>{{ t(`chat.ambience.${ambientTrack}`) }}</span>
@@ -1062,7 +1055,8 @@ async function handleEditMessage(messageId: string, content: string) {
       :key="activeSession.id"
       v-model:section="toolsSection"
       :show="showTools"
-      :docked="canDockTools"
+      :modeless="toolsModeless"
+      :top="toolsTop"
       :character-id="activeSession.character.id"
       :chat-id="activeSession.id"
       :session-title="activeSession.title || $t('chat.untitled')"

@@ -118,8 +118,10 @@ const favorites = computed(() => {
       drawer
         ? 'flex'
         : [
-            'my-3 ml-3 hidden h-[calc(100vh-1.5rem)] overflow-hidden rounded-2xl border border-base-content/10 bg-base-100/65 shadow-[0_20px_60px_-24px_var(--color-base-content)/0.35] ring-1 ring-inset ring-base-content/5 backdrop-blur-2xl transition-[width,min-width] duration-300 ease-in-out lg:flex',
+            'my-3 ml-3 hidden h-[calc(100vh-1.5rem)] overflow-hidden rounded-2xl border border-base-content/10 bg-base-100/65 shadow-[0_20px_60px_-24px_var(--color-base-content)/0.35] ring-1 ring-inset ring-base-content/5 backdrop-blur-2xl lg:flex',
             collapsed ? 'w-18 min-w-18' : 'w-72 min-w-72',
+            !compact &&
+              'motion-safe:transition-[width,min-width] motion-safe:duration-300 motion-safe:ease-in-out',
           ]
     "
   >
