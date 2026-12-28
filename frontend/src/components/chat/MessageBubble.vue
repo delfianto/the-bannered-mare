@@ -222,7 +222,7 @@ function handleEditKeydown(e: KeyboardEvent) {
               alt=""
               loading="lazy"
               decoding="async"
-              class="mb-1 aspect-4/5 w-21 max-w-[30%] rounded-md object-cover object-[center_28%] ring-1 ring-base-content/15 sm:w-30"
+              class="mb-1 aspect-4/5 w-[clamp(4.5rem,calc(1.75rem+18%),11rem)] max-w-[30%] rounded-md object-cover object-[center_28%] ring-1 ring-base-content/15"
               :class="isUser ? 'float-start me-3' : 'float-end ms-3'"
               @error="hideFailedPortrait"
             />

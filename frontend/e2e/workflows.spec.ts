@@ -464,10 +464,15 @@ test("keeps the default reading measure across presentations and scales it with 
   });
   await page.reload();
   await expect.poll(proseWidth).toBe(720);
+  const portrait = prose.locator("img");
+  const portraitWidth = async () => (await portrait.boundingBox())?.width ?? 0;
+  await expect.poll(portraitWidth).toBeGreaterThan(155);
+  const widePortrait = await portraitWidth();
   await page.evaluate(() => localStorage.setItem("chat-width", "full"));
   await page.reload();
   await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
   await expect.poll(proseWidth).toBeGreaterThan(720);
+  await expect.poll(portraitWidth).toBeGreaterThan(widePortrait);
 });
 
 test("renders quiet Chronicle turns and shares Chat Style with Interface settings", async ({
@@ -791,7 +796,9 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
     [player, "left"],
     [reply, "right"],
   ] as const) {
-    await expect(turn.locator("img")).toHaveCSS("width", "135px");
+    await expect
+      .poll(async () => Math.round((await turn.locator("img").boundingBox())?.width ?? 0))
+      .toBe(135);
     const wrapped = await turn.locator(".font-chat").evaluate((content, side) => {
       const portrait = content.querySelector("img")!.getBoundingClientRect();
       const range = document.createRange();
@@ -808,8 +815,11 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(reply.locator("img")).toHaveCSS("width", "94.5px");
-  await expect(player.locator("img")).toHaveCSS("width", "94.5px");
+  for (const turn of [reply, player]) {
+    await expect
+      .poll(async () => Math.round((await turn.locator("img").boundingBox())?.width ?? 0))
+      .toBe(94);
+  }
   await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
   await expect(composer).toHaveValue("A draft in the scene.");
   await art.click();
