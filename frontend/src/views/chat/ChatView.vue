@@ -153,6 +153,7 @@ const {
   fetchSuggestions,
   hasMore,
   sendMessage,
+  unconfirmedPassages,
   regenerate,
   error: generationError,
   loadMore,
@@ -950,10 +951,10 @@ async function handleDeleteChat() {
               :editorial="chronicle"
               :opening-reply="msg.id === openingReplyId"
               :current="msg.id === latestId"
-              :can-chapter="!isGenerating"
-              :can-branch="!isGenerating"
+              :can-chapter="!isGenerating && !unconfirmedPassages.has(msg.id)"
+              :can-branch="!isGenerating && !unconfirmedPassages.has(msg.id)"
               :has-chapter="chaptersById.has(msg.id)"
-              :can-bookmark="!isGenerating"
+              :can-bookmark="!isGenerating && !unconfirmedPassages.has(msg.id)"
               :bookmark-pending="bookmarkPending.has(msg.id)"
               :can-regenerate="!isGenerating && msg.id === latestId && msg.role === 'assistant'"
               :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
@@ -961,7 +962,7 @@ async function handleDeleteChat() {
               :alternative-count="getAlternativeCount(msg.id)"
               :current-alt-index="getCurrentAltIndex(msg.id)"
               :streaming="isGenerating && msg.id === latestId && msg.role === 'assistant'"
-              :save-passage="editMessage"
+              :save-passage="unconfirmedPassages.has(msg.id) ? undefined : editMessage"
               @swipe="handleSwipe"
               @action="handlePassageAction"
             />

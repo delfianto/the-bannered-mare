@@ -61,8 +61,10 @@ export function useChatMessages(
   // don't keep reading tokens for a chat the user already left.
   let abortController: AbortController | null = null;
 
-  const stop = () => {
-    abortController?.abort();
+  const stop = () => abortController?.abort();
+
+  const cancelGeneration = () => {
+    stop();
     abortController = null;
     isGenerating.value = false;
   };
@@ -70,7 +72,7 @@ export function useChatMessages(
   let disposed = false;
   onScopeDispose(() => {
     disposed = true;
-    stop();
+    cancelGeneration();
   });
 
   // Announce every settled LLM call (success or error — both write audit rows)
@@ -257,7 +259,8 @@ export function useChatMessages(
         // Stopped mid-regen: readStream dropped the placeholder, so the reply we
         // optimistically removed would otherwise vanish. Refetch to bring it back
         // — but only if we're still on this chat (a chat switch reloads on its own).
-        if (!disposed && getChatId() === chatId && !abortController) await loadMessages();
+        if (!disposed && getChatId() === chatId && abortController === controller)
+          await loadMessages();
         return;
       }
       if (abortController !== controller) return;
@@ -273,28 +276,25 @@ export function useChatMessages(
     }
   };
 
-  // After a send, the optimistic user bubble still holds its client uuid — only the
-  // assistant placeholder adopted a real id (via the stream `start` event); the
-  // backend never streams the user message's id. Fetch the two newest persisted
-  // messages and swap the just-sent user message's id (matched by its temp id) in
-  // place, so editing/regenerating it targets the real row instead of 404ing
-  //. Surgical — it mutates `messages` directly rather than resetting the
-  // cursor list, so pagination and scroll are preserved. Best-effort: on failure
-  // the message still renders and editing it stays broken until the next reload
-  // (the pre-fix behavior), so this never breaks a successful send.
-  const reconcileSentUserMessage = async (chatId: string, tempId: string) => {
+  const unconfirmedPassages = ref(new Set<string>());
+
+  // A user turn can be committed before the reply fails or is cancelled.
+  // Only adopt a new server row, so repeating an earlier line can't target it.
+  async function reconcileSentUserMessage(temp: Message, knownIds: Set<string>) {
     try {
       const { data } = await client.GET("/api/chats/{chat_id}/messages", {
-        params: { path: { chat_id: chatId }, query: { limit: 2 } },
+        params: { path: { chat_id: temp.chat_id }, query: { limit: 2 } },
       });
-      const serverUser = data?.items?.find((m) => m.role === "user");
-      if (!serverUser) return;
-      const idx = messages.value.findIndex((m) => m.id === tempId);
-      if (idx !== -1) messages.value[idx] = { ...messages.value[idx], ...serverUser };
+      if (disposed || getChatId() !== temp.chat_id) return;
+      const serverUser = data?.items.find((m) => m.role === "user");
+      if (!serverUser || knownIds.has(serverUser.id) || serverUser.content !== temp.content) return;
+      const idx = messages.value.findIndex((m) => m.id === temp.id);
+      if (idx !== -1) messages.value[idx] = serverUser;
+      unconfirmedPassages.value.delete(temp.id);
     } catch {
-      // Non-fatal: leave the optimistic id in place.
+      // Keep the local copy readable while its server ID is unknown.
     }
-  };
+  }
 
   const sendMessage = async (content: string) => {
     const chatId = getChatId();
@@ -310,6 +310,8 @@ export function useChatMessages(
       created_at: new Date().toISOString(),
       chat_id: chatId,
     };
+    const knownIds = new Set(messages.value.map((message) => message.id));
+    unconfirmedPassages.value.add(tempUserMsg.id);
     messages.value = [...messages.value, tempUserMsg];
 
     const placeholderId = addAssistantPlaceholder();
@@ -332,15 +334,15 @@ export function useChatMessages(
       }
 
       await readStream(response, placeholderId);
-      // Swap the optimistic user-message id for its persisted one.
-      await reconcileSentUserMessage(chatId, tempUserMsg.id);
     } catch (err) {
       // Also covers cancellation before response headers (readStream never ran).
       messages.value = messages.value.filter((m) => m.id !== placeholderId || m.content);
       if ((err as Error)?.name === "AbortError" || abortController !== controller) return;
       error.value = err instanceof Error ? err : new Error("Failed to send message");
     } finally {
-      // A stopped request can settle after a new send has already begun.
+      if (!disposed && abortController === controller && getChatId() === chatId) {
+        await reconcileSentUserMessage(tempUserMsg, knownIds);
+      }
       if (abortController === controller) {
         abortController = null;
         isGenerating.value = false;
@@ -461,7 +463,8 @@ export function useChatMessages(
     (newChatId) => {
       // Cancel any in-flight generation for the chat we're leaving before we
       // reset messages, so its reader can't write into the new chat's array.
-      stop();
+      cancelGeneration();
+      unconfirmedPassages.value.clear();
       if (autoLoad && newChatId) {
         reset();
         loadMessages();
@@ -485,6 +488,7 @@ export function useChatMessages(
     loadMore,
     refresh,
     sendMessage,
+    unconfirmedPassages,
     editMessage,
     fetchAlternatives,
     activateAlternative,

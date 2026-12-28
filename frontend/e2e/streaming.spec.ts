@@ -54,6 +54,22 @@ test("Stop before the first token leaves no blank assistant reply", async ({ pag
   await expect(page.getByRole("button", { name: "Regenerate", exact: true })).toHaveCount(0);
 });
 
+test("a stopped generation leaves the saved player passage bookmarkable", async ({ page, api }) => {
+  const tale = api.db.chats[0];
+  const stream = api.holdNextStream();
+  const content = "I lower the lantern.";
+  await page.goto(`/chats/${tale.id}`);
+  await send(page, content);
+  await stream.connected;
+  const saved = api.history(tale.id).find((message) => message.content === content)!;
+  await page.getByRole("button", { name: "Stop generation", exact: true }).click();
+  await stream.closed;
+  const passage = page.locator(`[data-message-id="${saved.id}"]`);
+  await passage.getByLabel("Passage actions", { exact: true }).click();
+  await passage.getByRole("button", { name: "Bookmark", exact: true }).click();
+  await expect.poll(() => saved.is_bookmarked).toBe(true);
+});
+
 test("switching sessions cancels generation and isolates the new conversation", async ({
   page,
   api,
