@@ -574,6 +574,7 @@
       "originalIdentifierHint": "Identidade independente do provedor, derivada das rotas.",
       "provider": "Provedor",
       "enabled": "Habilitado",
+      "invalidJson": "Insira um JSON válido para salvar este parâmetro.",
       "inferenceParams": "Parâmetros de inferência",
       "metadata": "Metadados",
       "family": "Família de modelos",

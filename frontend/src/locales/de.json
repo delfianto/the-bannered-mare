@@ -574,6 +574,7 @@
       "originalIdentifierHint": "Anbieterunabhängige Identität, aus den Routen abgeleitet.",
       "provider": "Anbieter",
       "enabled": "Aktiviert",
+      "invalidJson": "Gib gültiges JSON ein, um diesen Parameter zu speichern.",
       "inferenceParams": "Inferenzparameter",
       "metadata": "Metadaten",
       "family": "Modellfamilie",

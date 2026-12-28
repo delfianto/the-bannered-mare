@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, onMounted, watch, computed } from "vue";
+import { reactive, onMounted, watch, computed, provide } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { useModel } from "@/composables/useModel";
@@ -10,6 +10,7 @@ import ModelInferenceParams from "@/components/connections/ModelInferenceParams.
 import AppTooltip from "@/components/shared/AppTooltip.vue";
 import { useModelFamilies } from "@/composables/useModelFamilies";
 import ModelIdentityFields from "@/components/connections/ModelIdentityFields.vue";
+import { jsonParameterValidationKey } from "@/components/connections/jsonParameterValidation";
 import ModelRoutes from "@/components/connections/ModelRoutes.vue";
 import { formatDate } from "@/utils/date";
 import { routeParam } from "@/utils/route";
@@ -41,6 +42,12 @@ const form = reactive({
   model_family_id: "",
   enabled: true,
   parameters: {} as Record<string, unknown>,
+});
+
+const invalidParameters = reactive(new Set<string>());
+provide(jsonParameterValidationKey, (id, invalid) => {
+  if (invalid) invalidParameters.add(id);
+  else invalidParameters.delete(id);
 });
 
 const modelId = computed(() => routeParam(route.params.id));
@@ -146,7 +153,7 @@ async function handleAddRoute(providerId: string, identifier: string) {
 }
 
 async function handleSave() {
-  if (!model.value) return;
+  if (!model.value || invalidParameters.size) return;
   const updates: Record<string, unknown> = {};
   if (form.display_name !== model.value.display_name) updates.display_name = form.display_name;
   if (form.model_family_id !== model.value.model_family_id)
@@ -264,7 +271,7 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
           <!-- Save button -->
           <button
             class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-content shadow-sm transition-all hover:shadow-[0_2px_12px_var(--color-primary)/0.3] active:scale-0.96"
-            :disabled="saving"
+            :disabled="saving || invalidParameters.size > 0"
             @click="handleSave"
           >
             <AppIcon

@@ -15,13 +15,16 @@ afterEach(() => {
   useToastState().value = [];
   vi.restoreAllMocks();
 });
-async function setup() {
+async function setup(withJson = false) {
   const family = {
     ...structuredClone(allModelFamiliesMock[0]),
     id: "family",
     name: "Test family",
     provider_types: ["openai", "openrouter"],
-    parameters: { temperature: { type: "float", default: 1, min_value: 0, max_value: 2 } },
+    parameters: {
+      temperature: { type: "float", default: 1, min_value: 0, max_value: 2 },
+      ...(withJson ? { format: { type: "json", default: { mode: "text" } } } : {}),
+    },
   };
   const otherFamily = {
     ...family,
@@ -168,6 +171,20 @@ describe("model settings screen", () => {
     await pickOption(menus[0].get("button"), "Google family");
     await nextTick();
     expect(button(wrapper, t("connections.model.addRoute")).element.disabled).toBe(true);
+  });
+
+  it("blocks saving invalid JSON until the parameter draft is corrected", async () => {
+    const { wrapper, writes } = await setup(true);
+    const field = wrapper.get('textarea[aria-label="format"]');
+    await field.setValue('{"mode":');
+    expect(button(wrapper, t("common.save")).element.disabled).toBe(true);
+    expect(writes).toEqual([]);
+    await field.setValue('{"mode":"custom"}');
+    expect(button(wrapper, t("common.save")).element.disabled).toBe(false);
+    await button(wrapper, t("common.save")).trigger("click");
+    await vi.waitFor(() =>
+      expect(writes[0]).toMatchObject({ parameters: { format: { mode: "custom" } } }),
+    );
   });
 
   it("rejected saves keep the user's draft and surface an error toast", async () => {

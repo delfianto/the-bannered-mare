@@ -574,6 +574,7 @@
       "originalIdentifierHint": "Identité indépendante du fournisseur, dérivée des routes.",
       "provider": "Fournisseur",
       "enabled": "Activé",
+      "invalidJson": "Saisis un JSON valide pour enregistrer ce paramètre.",
       "inferenceParams": "Paramètres d'inférence",
       "metadata": "Métadonnées",
       "family": "Famille de modèles",

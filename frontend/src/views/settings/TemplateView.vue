@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from "vue";
+import { reactive, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { usePromptTemplate } from "@/composables/usePromptTemplate";
 import { useConfirmAction } from "@/composables/useConfirmAction";
 import { useAppToast } from "@/composables/useToast";
 import { formatDate } from "@/utils/date";
-import TemplateFragmentPicker from "@/components/workshop/TemplateFragmentPicker.vue";
+import TemplatePromptFields from "@/components/workshop/TemplatePromptFields.vue";
+import TemplateAttachments from "@/components/workshop/TemplateAttachments.vue";
+import TemplateSavedPreview from "@/components/workshop/TemplateSavedPreview.vue";
 import { routeParam } from "@/utils/route";
 
 const { t } = useI18n();
@@ -31,7 +33,6 @@ const {
   detachFragment,
 } = usePromptTemplate();
 const toast = useAppToast();
-const fragmentPickerOpen = ref(false);
 
 const form = reactive({
   name: "",
@@ -63,37 +64,6 @@ watch(template, (t) => {
 
 function toggleDefault() {
   form.is_default = !form.is_default;
-}
-
-function toggleComponent(key: string) {
-  form.components_enabled[key] = !form.components_enabled[key];
-}
-
-function humanize(str: string): string {
-  return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-const positionColors: Record<string, string> = {
-  after_system: "bg-blue-500/15 text-blue-400",
-  pre_history: "bg-amber-500/15 text-amber-400",
-  post_history: "bg-emerald-500/15 text-emerald-400",
-};
-
-function typeBadgeClass(type: string): string {
-  switch (type) {
-    case "nsfw":
-      return "bg-red-500/15 text-red-400";
-    case "instruction":
-      return "bg-blue-500/15 text-blue-400";
-    case "system":
-      return "bg-purple-500/15 text-purple-400";
-    case "jailbreak":
-      return "bg-orange-500/15 text-orange-400";
-    case "context":
-      return "bg-teal-500/15 text-teal-400";
-    default:
-      return "bg-base-300 text-foreground";
-  }
 }
 
 async function handleSave() {
@@ -317,109 +287,16 @@ async function handleAttachFragment(fragmentId: string, position: string, ordina
               </div>
             </div>
 
-            <!-- System Template card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.template.systemTemplate") }}
-              </h2>
-              <textarea
-                v-model="form.system_template"
-                rows="8"
-                :placeholder="t('connections.template.systemTemplatePlaceholder')"
-                class="min-h-50 w-full rounded-lg border bg-base-300/40 px-4 py-3 font-mono text-sm text-foreground transition-all outline-none placeholder:text-muted-foreground focus:border-primary/40 focus:focus-ring"
-              />
-              <p class="mt-2 text-2xs text-muted-foreground/60">
-                {{ $t("connections.template.systemTemplateHint") }}
-              </p>
-            </div>
-
-            <!-- Component Ordering card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.template.components") }}
-              </h2>
-              <div v-if="form.component_order.length > 0" class="space-y-2">
-                <div
-                  v-for="component in form.component_order"
-                  :key="component"
-                  class="flex items-center justify-between rounded-lg border border-border/50 bg-base-300/20 px-4 py-3"
-                >
-                  <div class="flex items-center gap-3">
-                    <AppIcon
-                      name="i-lucide-grip-vertical"
-                      class="size-4 text-muted-foreground/40"
-                    />
-                    <span class="text-sm text-foreground">{{ humanize(component) }}</span>
-                  </div>
-                  <AppToggle
-                    :model-value="form.components_enabled[component]"
-                    :aria-label="component"
-                    @change="toggleComponent(component)"
-                  />
-                </div>
-              </div>
-              <p v-else class="text-sm text-muted-foreground">
-                {{ $t("connections.template.noComponents") }}
-              </p>
-            </div>
-
-            <!-- Attached Fragments card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.template.fragments") }}
-              </h2>
-              <div v-if="attachedFragments.length > 0" class="space-y-2">
-                <div
-                  v-for="tf in attachedFragments"
-                  :key="tf.id"
-                  class="flex items-center justify-between rounded-lg border border-border/50 bg-base-300/20 px-4 py-3"
-                >
-                  <div class="flex items-center gap-3">
-                    <div class="min-w-0">
-                      <p class="text-sm font-medium text-foreground">{{ tf.fragment.name }}</p>
-                      <div class="mt-1 flex items-center gap-2">
-                        <span
-                          class="rounded-full px-2 py-0.5 text-4xs font-medium tracking-wide uppercase"
-                          :class="typeBadgeClass(tf.fragment.fragment_type)"
-                        >
-                          {{ tf.fragment.fragment_type }}
-                        </span>
-                        <span
-                          class="rounded-full px-2 py-0.5 text-4xs font-medium tracking-wide uppercase"
-                          :class="positionColors[tf.position] || 'bg-base-300 text-foreground'"
-                        >
-                          {{ humanize(tf.position) }}
-                        </span>
-                        <span class="text-3xs text-muted-foreground/60"> #{{ tf.ordinal }} </span>
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    class="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-error/10 hover:text-error"
-                    :aria-label="$t('connections.template.detachFragment')"
-                    @click="handleDetachFragment(tf.fragment_id)"
-                  >
-                    <AppIcon name="i-lucide-x" class="size-4" />
-                  </button>
-                </div>
-              </div>
-              <p v-else class="mb-3 text-sm text-muted-foreground">
-                {{ $t("connections.template.noFragments") }}
-              </p>
-              <button
-                class="mt-3 flex items-center gap-2 rounded-lg border border-dashed px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                @click="fragmentPickerOpen = true"
-              >
-                <AppIcon name="i-lucide-plus" class="size-4" />
-                {{ $t("connections.template.attachFragment") }}
-              </button>
-            </div>
+            <TemplatePromptFields
+              v-model:system-prompt="form.system_template"
+              v-model:components-enabled="form.components_enabled"
+              :component-order="form.component_order"
+            />
+            <TemplateAttachments
+              :attachments="attachedFragments"
+              :attach="handleAttachFragment"
+              @detach="handleDetachFragment"
+            />
           </div>
 
           <!-- Right column (2 cols) -->
@@ -488,46 +365,14 @@ async function handleAttachFragment(fragmentId: string, position: string, ordina
               </div>
             </div>
 
-            <!-- Preview card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.template.preview") }}
-              </h2>
-              <p class="mb-3 text-sm text-muted-foreground">
-                {{ $t("connections.template.previewScope") }}
-              </p>
-              <button
-                class="flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-base-300"
-                :disabled="previewing"
-                @click="handlePreview"
-              >
-                <AppIcon
-                  :name="previewing ? 'i-lucide-loader-2' : 'i-lucide-eye'"
-                  class="size-4"
-                  :class="{ 'animate-spin': previewing }"
-                />
-                {{ previewing ? $t("common.loading") : $t("connections.template.previewTemplate") }}
-              </button>
-              <div
-                v-if="preview"
-                class="mt-4 rounded-lg border border-border/50 bg-base-300/20 p-4"
-              >
-                <pre
-                  class="font-mono text-xs leading-relaxed whitespace-pre-wrap text-foreground"
-                  >{{ preview.rendered }}</pre>
-              </div>
-            </div>
+            <TemplateSavedPreview
+              :preview="preview"
+              :previewing="previewing"
+              @preview="handlePreview"
+            />
           </div>
         </div>
       </div>
-      <TemplateFragmentPicker
-        :show="fragmentPickerOpen"
-        :attachments="attachedFragments"
-        :attach="handleAttachFragment"
-        @close="fragmentPickerOpen = false"
-      />
     </template>
   </div>
 </template>

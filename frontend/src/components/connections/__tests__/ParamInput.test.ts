@@ -130,9 +130,13 @@ describe("ParamInput value contracts", () => {
       props: { paramKey: "format", schema: { type: "json" }, modelValue: { type: "text" } },
     });
     await wrapper.get("textarea").setValue("{");
+    expect(wrapper.get("textarea").element.value).toBe("{");
+    expect(wrapper.get("textarea").attributes("aria-invalid")).toBe("true");
+    expect(wrapper.get('[role="alert"]').text()).toContain("valid JSON");
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
     await wrapper.get("textarea").setValue('{"type":"json_object"}');
     expect(wrapper.emitted("update:modelValue")?.at(-1)).toEqual([{ type: "json_object" }]);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
   });
 
   it("nested object edits preserve sibling values and do not mutate the input object", async () => {
