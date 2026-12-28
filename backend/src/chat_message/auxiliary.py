@@ -27,6 +27,8 @@ from src.chat_message.snapshot import (
 from src.chat_session.repository_async import AsyncChatRepository
 from src.core.exceptions import ProviderException
 from src.core.persistence import AsyncUnitOfWork
+from src.core.tokenization import get_tokenizer
+from src.prompt_template.budgeting import enforce_context_limit, resolve_reserved_output
 
 # Appended to the cheap suggestion/tone prompts so thinking-capable task models
 # emit a bare JSON array instead of reasoning tokens or markdown fences.
@@ -101,8 +103,10 @@ class AuxiliaryGenerationService:
                 'only (do not reuse): "Stand your ground", "De-escalate", "Flirt back".\n\n'
                 + _JSON_ARRAY_ONLY
             )
+            api_messages = [{"role": "user", "content": instruction}]
+            self._enforce_task_budget(chat, api_messages)
             return (
-                [{"role": "user", "content": instruction}],
+                api_messages,
                 gateway_factory.build_task_gateway(chat, minimize_reasoning=True),
             )
 
@@ -119,13 +123,15 @@ class AuxiliaryGenerationService:
                 + _JSON_ARRAY_ONLY
                 + ' Example: ["...", "...", "..."].'
             )
+            api_messages = [{"role": "user", "content": instruction}]
+            self._enforce_task_budget(chat, api_messages)
             return (
-                [{"role": "user", "content": instruction}],
+                api_messages,
                 gateway_factory.build_task_gateway(chat, minimize_reasoning=True),
             )
 
         # Impersonate drafts the user's actual next turn, so keep full context on main model.
-        api_messages = await self.context.assemble(chat, messages)
+        # Pass the trailing instruction into assemble so budgeting accounts for it directly.
         tone_clause = f" Give it a {tone} tone." if tone else ""
         instruction = (
             f"You are now writing on behalf of {user_name} (the human user), NOT "
@@ -134,14 +140,23 @@ class AuxiliaryGenerationService:
             "message text — no quotation marks, no name label, and no commentary about "
             "the task."
         )
-        if api_messages and api_messages[-1].get("role") == "user":
-            last = dict(api_messages[-1])
-            last["content"] = f"{last['content']}\n\n{instruction}"
-            api_messages = [*api_messages[:-1], last]
-        else:
-            api_messages = [*api_messages, {"role": "user", "content": instruction}]
-
+        api_messages = await self.context.assemble(chat, messages, extra_instruction=instruction)
         return api_messages, gateway_factory.build_gateway(chat)
+
+    @staticmethod
+    def _enforce_task_budget(chat: ChatSnapshot, api_messages: list[dict[str, Any]]) -> None:
+        model = chat.task_model or chat.model
+        family = model.model_family if model else None
+        tokenizer = get_tokenizer(family)
+        reserved_output = resolve_reserved_output(
+            chat if chat.task_model is None else _task_budget_chat(chat)
+        )
+        enforce_context_limit(
+            api_messages,
+            family=family,
+            reserved_output=reserved_output,
+            tokenizer=tokenizer,
+        )
 
     async def _call_gateway(
         self,
@@ -211,6 +226,7 @@ class AuxiliaryGenerationService:
             f"{transcript}"
         )
         api_messages: list[dict[str, Any]] = [{"role": "user", "content": instruction}]
+        self._enforce_task_budget(chat, api_messages)
         gateway = gateway_factory.build_task_gateway(chat, minimize_reasoning=True)
         response = await self._call_gateway(
             gateway=gateway, api_messages=api_messages, chat_id=chat_id, audit_success=False
@@ -226,3 +242,10 @@ class AuxiliaryGenerationService:
                 return live_chat.title or ""
             await self.uow.rollback()
         return chat.title or ""
+
+
+def _task_budget_chat(chat: ChatSnapshot) -> ChatSnapshot:
+    """View a chat snapshot with its task model in the main slot (no RP preset)."""
+    from dataclasses import replace
+
+    return replace(chat, model=chat.task_model, preset=None)

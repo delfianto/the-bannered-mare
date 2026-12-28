@@ -32,7 +32,7 @@ from src.core.pagination import DEFAULT_PAGE_SIZE
 from src.core.persistence import AsyncUnitOfWork
 from src.core.persistence.models import MessageAlternative
 from src.core.schemas import PaginatedResponse, PaginationMeta
-from src.core.tokenization import Tokenizer, get_tokenizer
+from src.core.tokenization import Tokenizer, get_tokenizer, narrative_digest
 from src.lore.service import LoreService
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.rag.retrieval_service import RetrievalService
@@ -193,6 +193,7 @@ class ChatMessageService:
                 messages=[],
                 activated_lore=None,
                 rag_results=None,
+                enforce_limit=False,
             )
         )
         gateway = gateway_factory.build_gateway(snap)
@@ -254,6 +255,8 @@ class ChatMessageService:
                     role=passage.role,
                     content=selected.content if selected else passage.content,
                     token_count=selected.token_count if selected else passage.token_count,
+                    token_count_tokenizer=None if selected else passage.token_count_tokenizer,
+                    token_count_hash=None if selected else passage.token_count_hash,
                     reasoning_content=(
                         selected.reasoning_content if selected else passage.reasoning_content
                     ),
@@ -302,6 +305,8 @@ class ChatMessageService:
         tokenizer = await to_thread.run_sync(self._tokenizer, chat)
         message.content = content
         message.token_count = tokenizer.count(content)
+        message.token_count_tokenizer = tokenizer.name
+        message.token_count_hash = narrative_digest(content)
         locked_chat.transcript_revision += 1
 
         latest = await self.message_repo.find_latest_by_chat_id(chat_id, limit=1)

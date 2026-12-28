@@ -29,13 +29,13 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
   - [x] Normalize narrative and extract reasoning before making the persistence decision in both response modes. Preserve the provider's filter and length signals, reject empty normalized replies, and retain typed provider errors through both the HTTP and SSE paths. Close the upstream iterator on disconnect or cancellation.
   - [x] Replay raw protocol frames through the real gateway. Cover finish reason followed by accounting, clean terminal, premature EOF, malformed or error frames, and client cancellation. Verify the SSE result, persisted reply, and audit usage. Add JSON and streaming cases for reasoning-only and markup-only replies.
 
-- [ ] **BE-04 — Budget the complete prompt and preserve the current turn**
+- [x] **BE-04 — Budget the complete prompt and preserve the current turn**
 
   **Issue.** History eviction rounds up in blocks of eight for cache reuse. With two messages and room for the latest one, a direct probe showed it dropping both. Depth reminders are inserted after counting, and a fixed prompt that alone exceeds the window can still be sent with zero history. Persisted history counts can reflect a previous model or provider output accounting instead of the tokenizer used to build the current prompt. [Prompt assembly](backend/src/prompt_template/prompt_builder.py#L117) · [Output reservation and eviction](backend/src/prompt_template/prompt_builder.py#L362) · [Stored reply counts](backend/src/chat_message/service.py#L347)
 
-  - [ ] Reserve output using the resolved parameters for the active route. Count the actual assembled input with the active tokenizer, including depth injections and any final instruction added by an auxiliary flow. Reuse stored counts only when they are valid for the current tokenizer and stored narrative.
-  - [ ] Pin the source turn needed for the request. Define which optional context is trimmed first, such as older history and retrieval context, and apply block eviction only where it preserves required input. Surface an actionable validation error when required context plus reserved output cannot fit. Apply the budget to the fallback prompt path too.
-  - [ ] Verify a short history that previously lost its current turn, oversized depth and fixed instructions, disabled or reordered components, a model or tokenizer switch, and a near-limit auxiliary prompt. Assert both retained content and the final token budget.
+  - [x] Reserve output using the resolved parameters for the active route. Count the actual assembled input with the active tokenizer, including depth injections and any final instruction added by an auxiliary flow. Reuse stored counts only when they are valid for the current tokenizer and stored narrative.
+  - [x] Pin the source turn needed for the request. Define which optional context is trimmed first, such as older history and retrieval context, and apply block eviction only where it preserves required input. Surface an actionable validation error when required context plus reserved output cannot fit. Apply the budget to the fallback prompt path too.
+  - [x] Verify a short history that previously lost its current turn, oversized depth and fixed instructions, disabled or reordered components, a model or tokenizer switch, and a near-limit auxiliary prompt. Assert both retained content and the final token budget.
 
 ## Derived data and persistence
 

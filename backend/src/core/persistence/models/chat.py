@@ -62,6 +62,16 @@ class Message(BaseModel):
     token_count: Mapped[int | None] = mapped_column(
         Integer, nullable=True, comment="Cached token count for this message"
     )
+    token_count_tokenizer: Mapped[str | None] = mapped_column(
+        String(120),
+        nullable=True,
+        comment="Tokenizer identifier that produced token_count",
+    )
+    token_count_hash: Mapped[str | None] = mapped_column(
+        String(16),
+        nullable=True,
+        comment="Digest of the content that produced token_count",
+    )
     reasoning_content: Mapped[str | None] = mapped_column(
         Text, nullable=True, comment="Reasoning/thinking content from the model"
     )

@@ -72,6 +72,8 @@ class MessageContextBuilder:
         self,
         chat: Chat | ChatSnapshot,
         messages: Sequence[Message | MessageSnapshot],
+        *,
+        extra_instruction: str | None = None,
     ) -> list[dict[str, Any]]:
         """Assemble the provider ``api_messages`` for a turn: activate lore + RAG
         over ``messages``, then render via the prompt builder (zero open txns)."""
@@ -84,5 +86,6 @@ class MessageContextBuilder:
                 list(messages),
                 activated_lore=activated_lore,
                 rag_results=rag_results,
+                extra_instruction=extra_instruction,
             )
         )

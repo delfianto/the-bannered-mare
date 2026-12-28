@@ -38,7 +38,7 @@ from src.chat_session.repository_async import AsyncChatRepository
 from src.core.config import settings
 from src.core.exceptions import ConflictError, NotFoundError, ValidationError
 from src.core.persistence import AsyncUnitOfWork, gen_id
-from src.core.tokenization import Tokenizer, get_tokenizer
+from src.core.tokenization import Tokenizer, get_tokenizer, narrative_digest
 from src.prompt_template.prompt_builder import PromptBuilder
 
 
@@ -193,6 +193,8 @@ class GenerationCoordinator:
                 role=MessageRole.USER,
                 content=content,
                 token_count=tokenizer.count(content),
+                token_count_tokenizer=tokenizer.name,
+                token_count_hash=narrative_digest(content),
             )
             chat.preview = content[:50]
             chat.transcript_revision += 1
@@ -220,6 +222,8 @@ class GenerationCoordinator:
                 content=created_user.content,
                 token_count=created_user.token_count,
                 reasoning_content=created_user.reasoning_content,
+                token_count_tokenizer=created_user.token_count_tokenizer,
+                token_count_hash=created_user.token_count_hash,
             )
             expected_revision = chat.transcript_revision
             await self.uow.commit()
@@ -368,12 +372,16 @@ class GenerationCoordinator:
                         content,
                         token_count,
                         reasoning=reasoning,
+                        tokenizer_name=plan.tokenizer.name,
+                        content_hash=narrative_digest(content),
                         commit=False,
                     )
                     stored = existing
                 else:
                     existing.content = content
                     existing.token_count = token_count
+                    existing.token_count_tokenizer = plan.tokenizer.name
+                    existing.token_count_hash = narrative_digest(content)
                     existing.reasoning_content = reasoning
                     stored = await self.message_repo.update(existing)
             else:
@@ -384,6 +392,8 @@ class GenerationCoordinator:
                         role=MessageRole.ASSISTANT,
                         content=content,
                         token_count=token_count,
+                        token_count_tokenizer=plan.tokenizer.name,
+                        token_count_hash=narrative_digest(content),
                         reasoning_content=reasoning,
                     )
                 )

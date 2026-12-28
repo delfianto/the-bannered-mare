@@ -1,12 +1,11 @@
 "Service for building LLM prompts using templates and context"
 
-import math
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from src.character.models import Character
+from src.chat_message.snapshot import ChatSnapshot
 from src.chat_session.models import Chat
 from src.core.logging import get_logger
 from src.core.persistence.enums import InsertionPosition
@@ -14,6 +13,21 @@ from src.core.persistence.models import Message, ModelFamily
 from src.core.tokenization import Tokenizer, get_tokenizer
 from src.lore.activation_engine import ActivatedEntry
 from src.persona.models import Persona
+from src.prompt_template.budgeting import (
+    CONTEXT_SAFETY_MARGIN,
+    DEFAULT_MAX_HISTORY_TOKENS,
+    DEFAULT_RESERVED_OUTPUT_TOKENS,
+    EVICTION_BLOCK,
+    PER_MESSAGE_OVERHEAD,
+    DepthInjection,
+    build_history_with_depth,
+    compute_history_budget,
+    count_message_entries,
+    enforce_context_limit,
+    merge_trailing_instruction,
+    resolve_reserved_output,
+    trim_rag_and_history_for_limit,
+)
 from src.prompt_template.models import PromptTemplate
 from src.prompt_template.repository import PromptTemplateRepository
 from src.templating import TemplateContext, TemplateService
@@ -21,7 +35,6 @@ from src.templating import TemplateContext, TemplateService
 if TYPE_CHECKING:
     from src.chat_message.snapshot import (
         CharacterSnapshot,
-        ChatSnapshot,
         MessageSnapshot,
         ModelFamilySnapshot,
         PersonaSnapshot,
@@ -42,36 +55,16 @@ _TURN_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# History eviction rounds the dropped-count up to a multiple of this block so the
-# kept prefix is byte-stable for ~EVICTION_BLOCK turns between evictions — prefix
-# caching (and llama.cpp KV reuse) only matches when the window start is fixed.
-EVICTION_BLOCK = 8
-
-# History budgeting: when the model's real context window is known, spend at most
-# this fraction of it on the prompt, keeping the rest as headroom for our estimate
-# drifting from the provider's true token count.
-CONTEXT_SAFETY_MARGIN = 0.9
-# Tokens held back for the model's own reply when no max-output param resolves.
-DEFAULT_RESERVED_OUTPUT_TOKENS = 1024
-# History cap used when the family's real context window is unknown (legacy behaviour).
-DEFAULT_MAX_HISTORY_TOKENS = 4096
-# Per-turn framing overhead (role + delimiters), matching Tokenizer.count_messages.
-_PER_MESSAGE_OVERHEAD = 3
-# Output-length caps across adapter dialects (OpenAI / Anthropic / Gemini).
-_OUTPUT_TOKEN_KEYS = ("max_completion_tokens", "max_tokens", "max_output_tokens")
-
-
-@dataclass
-class DepthInjection:
-    """A snippet spliced into the chat history at a given depth from the end.
-
-    Shared mechanism for lore AT_DEPTH entries and `at_depth` prompt fragments
-    (drift-prevention reminders) — both keep instructions near the generation point.
-    """
-
-    content: str
-    depth: int
-    role: str
+# Re-export budgeting constants for callers importing from prompt_builder.
+_PER_MESSAGE_OVERHEAD = PER_MESSAGE_OVERHEAD
+__all__ = [
+    "CONTEXT_SAFETY_MARGIN",
+    "DEFAULT_MAX_HISTORY_TOKENS",
+    "DEFAULT_RESERVED_OUTPUT_TOKENS",
+    "EVICTION_BLOCK",
+    "DepthInjection",
+    "PromptBuilder",
+]
 
 
 class PromptBuilder:
@@ -115,20 +108,28 @@ class PromptBuilder:
         persona: Persona | PersonaSnapshot | None = None,
         activated_lore: list[ActivatedEntry] | None = None,
         rag_results: list[Any] | None = None,
+        *,
+        extra_instruction: str | None = None,
+        enforce_limit: bool = True,
     ) -> list[dict[str, Any]]:
-        """Build message array for API call based on chat context and template"""
+        """Build message array for API call based on chat context and template."""
         template: PromptTemplate | PromptTemplateSnapshot | None = chat.template
         if not template and chat.model:
             template = chat.model.template
         if not template:
             template = (
-                self.template_repo.find_default()
-                if isinstance(chat, Chat)
-                else chat.fallback_template
+                chat.fallback_template
+                if isinstance(chat, ChatSnapshot)
+                else self.template_repo.find_default()
             )
 
         if not template:
-            return self._build_fallback_messages(chat, messages)
+            return self._build_fallback_messages(
+                chat,
+                messages,
+                extra_instruction=extra_instruction,
+                enforce_limit=enforce_limit,
+            )
 
         context = TemplateContext(
             character=chat.character,
@@ -136,11 +137,7 @@ class PromptBuilder:
             chat=chat,
         )
 
-        # Group lore entries by position
         lore_by_position = self._group_lore(activated_lore)
-
-        # Depth-injected content: lore AT_DEPTH entries + at_depth prompt fragments
-        # (drift reminders) ride the same in-history injection mechanism.
         depth_injections: list[DepthInjection] = [
             DepthInjection(content=e.content, depth=e.depth, role=e.role)
             for e in lore_by_position.get(InsertionPosition.AT_DEPTH, [])
@@ -148,12 +145,10 @@ class PromptBuilder:
         depth_injections.extend(self._build_depth_fragments(template, context))
 
         system_content = self._resolve_system_prompt(chat.character, template, context)
-
         family = chat.model.model_family if chat.model else None
         tokenizer = get_tokenizer(family)
+        reserved_output = resolve_reserved_output(chat)
 
-        # Every component except chat_history — built first so its token cost can be
-        # subtracted from the real context window when budgeting the history.
         components: dict[str, list[dict[str, Any]]] = {
             "system_prompt": [{"role": "system", "content": system_content}],
             "world_lore_before_character": self._lore_to_messages(
@@ -172,15 +167,12 @@ class PromptBuilder:
             "post_history_instructions": self._build_post_history_instructions(chat.character),
         }
 
-        # Fragment injection positions — inject after specific components
         _FRAGMENT_POSITIONS: dict[str, str] = {
             "system_prompt": "after_system",
             "example_dialogues": "pre_history",
             "chat_history": "post_history",
         }
 
-        # Pre-render the out-of-dict injections (fragments + RAG) once so they are
-        # both counted against the budget and reused verbatim during assembly.
         fragments = {
             position: self._build_fragments(template, context, position)
             for position in set(_FRAGMENT_POSITIONS.values())
@@ -191,31 +183,41 @@ class PromptBuilder:
             else []
         )
 
-        non_history: list[dict[str, Any]] = [
+        # Include only enabled components and actually-emitted fragment slots in budget.
+        fixed_messages: list[dict[str, Any]] = [
             m
             for name, msgs in components.items()
             if template.components_enabled.get(name, True)
             for m in msgs
         ]
-        non_history.extend(rag_messages)
-        for msgs in fragments.values():
-            non_history.extend(msgs)
+        order_set = set(template.component_order)
+        for comp_name, slot in _FRAGMENT_POSITIONS.items():
+            if comp_name in order_set:
+                fixed_messages.extend(fragments[slot])
 
-        budget = self._history_budget(
-            template,
-            family,
-            non_history_tokens=self._count_message_tokens(non_history, tokenizer),
-            reserved_output=self._reserved_output(chat),
+        extra_tokens = (
+            tokenizer.count(extra_instruction) + PER_MESSAGE_OVERHEAD if extra_instruction else 0
         )
-        components["chat_history"] = self._build_chat_history(
-            messages, budget, family, depth_injections
-        )
+        pinned_count = 1 if messages else 0
+        if template.components_enabled.get("chat_history", True):
+            history, rag_messages = trim_rag_and_history_for_limit(
+                messages=messages,
+                depth_injections=depth_injections,
+                rag_messages=rag_messages,
+                fixed_tokens=count_message_entries(fixed_messages, tokenizer),
+                extra_instruction_tokens=extra_tokens,
+                template_cap=template.max_history_tokens,
+                family=family,
+                reserved_output=reserved_output,
+                tokenizer=tokenizer,
+                pinned_count=pinned_count,
+            )
+            components["chat_history"] = history
+        else:
+            components["chat_history"] = []
 
         api_messages: list[dict[str, Any]] = []
         for component_name in template.component_order:
-            # RAG is emitted authoritatively after chat_history (below) so the
-            # cacheable prefix is not severed by per-turn retrieval — ignore it
-            # wherever the stored template order places it.
             if component_name == "rag_context":
                 continue
             if template.components_enabled.get(component_name, True):
@@ -224,6 +226,15 @@ class PromptBuilder:
                 api_messages.extend(rag_messages)
             if component_name in _FRAGMENT_POSITIONS:
                 api_messages.extend(fragments[_FRAGMENT_POSITIONS[component_name]])
+
+        api_messages = merge_trailing_instruction(api_messages, extra_instruction)
+        if enforce_limit:
+            enforce_context_limit(
+                api_messages,
+                family=family,
+                reserved_output=reserved_output,
+                tokenizer=tokenizer,
+            )
 
         return api_messages
 
@@ -404,34 +415,11 @@ class PromptBuilder:
 
     @staticmethod
     def _count_message_tokens(messages: list[dict[str, Any]], tokenizer: Tokenizer) -> int:
-        """Rough prompt-token cost of a message list (content + per-turn framing)."""
-        return sum(tokenizer.count(m["content"]) + _PER_MESSAGE_OVERHEAD for m in messages)
+        return count_message_entries(messages, tokenizer)
 
     @staticmethod
     def _reserved_output(chat: Chat | ChatSnapshot) -> int:
-        """Tokens to hold back for the model's reply.
-
-        Uses the resolved max-output param (preset > per-model override > family
-        default, mirroring the gateway's precedence), else a flat default.
-        """
-        for source in (
-            chat.preset.parameters if chat.preset else None,
-            chat.model.parameters if chat.model else None,
-        ):
-            if source:
-                for key in _OUTPUT_TOKEN_KEYS:
-                    value = source.get(key)
-                    if isinstance(value, int) and value > 0:
-                        return value
-        family = chat.model.model_family if chat.model else None
-        if family and family.parameters:
-            for key in _OUTPUT_TOKEN_KEYS:
-                schema = family.parameters.get(key)
-                if isinstance(schema, dict):
-                    default = schema.get("default")
-                    if isinstance(default, int) and default > 0:
-                        return default
-        return DEFAULT_RESERVED_OUTPUT_TOKENS
+        return resolve_reserved_output(chat)
 
     @staticmethod
     def _history_budget(
@@ -441,20 +429,12 @@ class PromptBuilder:
         non_history_tokens: int,
         reserved_output: int,
     ) -> int:
-        """History token budget: the real context window (minus the rest of the
-        prompt and the reserved reply), capped by ``max_history_tokens``.
-
-        With no known window the budget falls back to the flat template cap
-        (legacy behaviour). When the window is known, history is sized so the whole
-        prompt fits it, and ``max_history_tokens`` still acts as an upper bound.
-        """
-        template_cap = template.max_history_tokens
-        context_window = family.context_window if family else None
-        if context_window is None:
-            return template_cap or DEFAULT_MAX_HISTORY_TOKENS
-        safe_context = int(context_window * CONTEXT_SAFETY_MARGIN)
-        budget = max(0, safe_context - reserved_output - non_history_tokens)
-        return min(budget, template_cap) if template_cap else budget
+        return compute_history_budget(
+            template.max_history_tokens,
+            family,
+            non_history_tokens=non_history_tokens,
+            reserved_output=reserved_output,
+        )
 
     def _build_chat_history(
         self,
@@ -463,50 +443,13 @@ class PromptBuilder:
         family: ModelFamily | ModelFamilySnapshot | None = None,
         depth_injections: list[DepthInjection] | None = None,
     ) -> list[dict[str, Any]]:
-        """Build chat history within ``max_tokens`` + depth-injected reminders (lore + fragments).
-
-        Eviction is block-chunked: the minimum number of oldest messages that must
-        be dropped to fit the budget (``cut_min``) is rounded up to a multiple of
-        ``EVICTION_BLOCK``. Because ``cut_min`` is monotonically non-decreasing as
-        the chat grows and old message token counts never change, the rounded cut
-        only moves once per ``EVICTION_BLOCK`` turns → the history prefix is
-        byte-stable between evictions, so prefix caching / KV reuse can match it.
-        Rounding up always fits the budget (drops at least ``cut_min``).
-        """
-        # Only messages missing a persisted count need live counting (rare), so the
-        # family tokenizer is resolved lazily — avoids loading it for the common
-        # all-counted case and for the empty-history preview.
-        tokenizer = None
-        counts = []
-        for msg in messages:
-            msg_tokens = msg.token_count
-            if msg_tokens is None:
-                if tokenizer is None:
-                    tokenizer = get_tokenizer(family)
-                msg_tokens = tokenizer.count(msg.content)
-            counts.append(msg_tokens + _PER_MESSAGE_OVERHEAD)
-
-        total = sum(counts)
-        cut_min = 0
-        while cut_min < len(messages) and total > max_tokens:
-            total -= counts[cut_min]
-            cut_min += 1
-
-        if cut_min:
-            cut = min(len(messages), math.ceil(cut_min / EVICTION_BLOCK) * EVICTION_BLOCK)
-        else:
-            cut = 0
-
-        history = [{"role": m.role.value, "content": m.content} for m in messages[cut:]]
-
-        # Splice depth-anchored content (lore AT_DEPTH + at_depth fragments) into history.
-        # Deeper entries first so earlier insertions don't shift later indices.
-        if depth_injections and history:
-            for inj in sorted(depth_injections, key=lambda d: d.depth, reverse=True):
-                insert_idx = max(0, len(history) - inj.depth)
-                history.insert(insert_idx, {"role": inj.role, "content": inj.content})
-
-        return history
+        return build_history_with_depth(
+            messages,
+            max_tokens,
+            get_tokenizer(family),
+            depth_injections,
+            pinned_count=1 if messages else 0,
+        )
 
     def _build_post_history_instructions(
         self, character: Character | CharacterSnapshot
@@ -520,16 +463,41 @@ class PromptBuilder:
         self,
         chat: Chat | ChatSnapshot,
         messages: Sequence[Message | MessageSnapshot],
+        *,
+        extra_instruction: str | None = None,
+        enforce_limit: bool = True,
     ) -> list[dict[str, Any]]:
-        """Fallback basic message construction if no template exists"""
-        api_messages = []
+        """Fallback message construction budgeted identically to the template path."""
+        family = chat.model.model_family if chat.model else None
+        tokenizer = get_tokenizer(family)
+        reserved_output = resolve_reserved_output(chat)
 
         char_ctx = f"You are {chat.character.name}."
         if chat.character.description:
             char_ctx += f" {chat.character.description}"
-        api_messages.append({"role": "system", "content": char_ctx})
+        fixed_messages: list[dict[str, Any]] = [{"role": "system", "content": char_ctx}]
+        extra_tokens = (
+            tokenizer.count(extra_instruction) + PER_MESSAGE_OVERHEAD if extra_instruction else 0
+        )
 
-        for msg in messages:
-            api_messages.append({"role": msg.role.value, "content": msg.content})
-
+        history, _ = trim_rag_and_history_for_limit(
+            messages=messages,
+            depth_injections=None,
+            rag_messages=[],
+            fixed_tokens=count_message_entries(fixed_messages, tokenizer),
+            extra_instruction_tokens=extra_tokens,
+            template_cap=None,
+            family=family,
+            reserved_output=reserved_output,
+            tokenizer=tokenizer,
+            pinned_count=1 if messages else 0,
+        )
+        api_messages = merge_trailing_instruction([*fixed_messages, *history], extra_instruction)
+        if enforce_limit:
+            enforce_context_limit(
+                api_messages,
+                family=family,
+                reserved_output=reserved_output,
+                tokenizer=tokenizer,
+            )
         return api_messages

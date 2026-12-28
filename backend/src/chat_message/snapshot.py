@@ -139,6 +139,8 @@ class MessageSnapshot:
     content: str
     token_count: int | None
     reasoning_content: str | None = None
+    token_count_tokenizer: str | None = None
+    token_count_hash: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,6 +266,8 @@ def snapshot_messages(messages: list[Message]) -> list[MessageSnapshot]:
             content=msg.content,
             token_count=msg.token_count,
             reasoning_content=msg.reasoning_content,
+            token_count_tokenizer=msg.token_count_tokenizer,
+            token_count_hash=msg.token_count_hash,
         )
         for msg in messages
     ]

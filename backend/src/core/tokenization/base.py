@@ -6,6 +6,7 @@ post-hoc source. Concrete backends live in ``backends.py``; families are resolve
 to a backend by ``registry.get_tokenizer``.
 """
 
+import hashlib
 from abc import ABC, abstractmethod
 
 # Message-array framing overhead (base + per-message + assistant priming), kept
@@ -13,6 +14,11 @@ from abc import ABC, abstractmethod
 # rendering each family's real chat template.
 _ARRAY_OVERHEAD = 3
 _REPLY_PRIMING = 3
+
+
+def narrative_digest(text: str) -> str:
+    """Short deterministic digest tying a cached token count to its exact narrative."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
 class Tokenizer(ABC):

@@ -38,6 +38,8 @@ class AlternativesService:
         token_count: int,
         *,
         reasoning: str | None = None,
+        tokenizer_name: str | None = None,
+        content_hash: str | None = None,
         commit: bool = True,
     ) -> None:
         """Preserve old content + reasoning as an alternative and update the message in place."""
@@ -73,12 +75,16 @@ class AlternativesService:
 
         target.content = new_content
         target.token_count = token_count
+        target.token_count_tokenizer = tokenizer_name
+        target.token_count_hash = content_hash
         target.reasoning_content = reasoning
         target.active_index = next_ordinal
         await self.message_repo.update(target)
         if target is not message:
             message.content = target.content
             message.token_count = target.token_count
+            message.token_count_tokenizer = target.token_count_tokenizer
+            message.token_count_hash = target.token_count_hash
             message.reasoning_content = target.reasoning_content
             message.active_index = target.active_index
         if commit:
@@ -108,6 +114,9 @@ class AlternativesService:
             )
         message.content = alt.content
         message.token_count = alt.token_count
+        # Invalidate tokenizer metadata so prompt budgeting recounts for the active model.
+        message.token_count_tokenizer = None
+        message.token_count_hash = None
         # Clear reasoning when activating legacy alternatives that recorded none.
         message.reasoning_content = alt.reasoning_content
         message.active_index = alt.ordinal

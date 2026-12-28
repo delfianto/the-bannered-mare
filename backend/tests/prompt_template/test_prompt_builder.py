@@ -63,10 +63,15 @@ def _make_chat(
 
 
 def _make_message(role: str, content: str) -> Any:
+    from src.core.tokenization import get_tokenizer, narrative_digest
+
+    tokenizer = get_tokenizer(None)
     msg = MagicMock()
     msg.role = MagicMock(value=role)
     msg.content = content
-    msg.token_count = len(content.split())
+    msg.token_count = tokenizer.count(content)
+    msg.token_count_tokenizer = tokenizer.name
+    msg.token_count_hash = narrative_digest(content)
     return msg
 
 
@@ -506,9 +511,9 @@ class TestPromptBuilderHistoryEviction:
         """Once over budget, growing the history by 1..EVICTION_BLOCK-1 messages
         does not change the first included message — the window start is byte-stable
         between evictions so prefix caching can match it."""
-        # 1-word messages (cost 4), budget 40 → kept window = 10 messages.
-        # N=19 → cut_min=9 (block bottom of [9..16]) → cut=16, first included = msg16.
-        template = _make_template(max_history_tokens=40)
+        # Cost 5 each (2 tiktoken tokens + 3 framing), budget 50 -> kept window = 10 messages.
+        # N=19 -> cut_min=9 (block bottom of [9..16]) -> cut=16, first included = msg16.
+        template = _make_template(max_history_tokens=50)
         chat = _make_chat(template=template)
         repo = PromptTemplateRepository(db)
         builder = PromptBuilder(repo)
@@ -703,10 +708,11 @@ class TestRealWindowTruncation:
             if m["content"].startswith("msg")
         ]
 
-        # A tiny real window (safe ≈ 90 tokens) forces heavy eviction.
+        # A tiny real window (safe ≈ 126 tokens) forces heavy eviction while still
+        # fitting the fixed character scaffolding plus the latest turn.
         small_chat = _make_chat(template=template)
         small_chat.model.model_family = _make_family(
-            100, {"max_tokens": {"type": "int", "default": 10}}
+            140, {"max_tokens": {"type": "int", "default": 10}}
         )
         small_hist = [
             m

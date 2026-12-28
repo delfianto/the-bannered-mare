@@ -89,12 +89,13 @@ def normalize_reply(
     content: str, reasoning: str | None, usage: TokenUsage | None, tokenizer: Tokenizer
 ) -> tuple[str, str | None, int]:
     """Post-process a reply: split think-tags when the API didn't supply reasoning,
-    strip leaked HTML/graphics, and compute the token count."""
+    strip leaked HTML/graphics, and count narrative tokens with the active tokenizer
+    (not provider output billing tokens, which can include reasoning overhead)."""
     if not reasoning:
         content, reasoning = parse_reasoning_tags(content)
     content = sanitize_narrative(content)
-    token_count = usage.output_tokens if usage and usage.output_tokens else tokenizer.count(content)
-    return content, reasoning, token_count
+    del usage
+    return content, reasoning, tokenizer.count(content)
 
 
 def _log_usage_drift(estimated_tokens: int | None, usage: TokenUsage | None) -> None:
