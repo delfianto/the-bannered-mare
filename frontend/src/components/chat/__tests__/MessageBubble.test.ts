@@ -3,6 +3,7 @@ import { nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import MessageBubble from "../MessageBubble.vue";
 import i18n from "@/i18n";
+import { DEFAULT_PERSONA_PORTRAIT } from "@/utils/avatar";
 import { useTypography } from "@/composables/useTypography";
 import type { Message } from "@/types/chat";
 
@@ -131,13 +132,15 @@ describe("MessageBubble", () => {
         message: makeMessage({ role: "user", is_bookmarked: true }),
         turnPortrait: "/player.webp",
         playerName: "Iona",
-        widePortrait: true,
       },
     });
     expect(wrapper.text()).toContain(t("chat.you"));
     expect(wrapper.text()).toContain("Writing as Iona");
     const image = wrapper.get("img");
     expect(image.attributes("src")).toBe("/player.webp");
+    expect(wrapper.get(".font-chat").get("img").classes()).toContain("float-start");
+    await image.trigger("error");
+    expect(image.attributes("src")).toBe(DEFAULT_PERSONA_PORTRAIT);
     await image.trigger("error");
     expect(image.element.style.visibility).toBe("hidden");
     expect(wrapper.text()).toContain(t("chat.you"));
@@ -149,8 +152,10 @@ describe("MessageBubble", () => {
     });
     expect(wrapper.text()).toContain("Lydia");
     expect(wrapper.text()).not.toContain("Writing as Iona");
-    await wrapper.setProps({ widePortrait: false });
-    expect(wrapper.get("img").classes()).toContain("size-9");
+    const characterImage = wrapper.get(".font-chat").get("img");
+    expect(characterImage.classes()).toContain("float-end");
+    await characterImage.trigger("error");
+    expect(characterImage.element.style.visibility).toBe("hidden");
   });
 
   it("shows swipe arrows and emits `swipe` when alternatives exist", async () => {

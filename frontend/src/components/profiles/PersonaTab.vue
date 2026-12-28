@@ -3,6 +3,7 @@ import { ref } from "vue";
 import type { components } from "@/api/schema";
 import { usePersonas } from "@/composables/usePersonas";
 import { useKeyedConfirmAction } from "@/composables/useConfirmAction";
+import { DEFAULT_PERSONA_PORTRAIT, recoverPersonaPortrait } from "@/utils/avatar";
 import Modal from "@/components/shared/Modal.vue";
 
 type PersonaResponse = components["schemas"]["PersonaResponse"];
@@ -212,13 +213,12 @@ async function setDefault(personaId: string) {
                 aria-hidden="true"
               />
               <img
-                v-if="persona.avatar_thumbnail || persona.avatar"
-                :key="persona.avatar_thumbnail || persona.avatar || undefined"
-                :src="persona.avatar_thumbnail || persona.avatar || undefined"
+                :key="persona.avatar_thumbnail || persona.avatar || DEFAULT_PERSONA_PORTRAIT"
+                :src="persona.avatar_thumbnail || persona.avatar || DEFAULT_PERSONA_PORTRAIT"
                 alt=""
                 loading="lazy"
                 class="absolute inset-0 size-full object-cover"
-                @error="($event.currentTarget as HTMLImageElement).style.display = 'none'"
+                @error="recoverPersonaPortrait($event.currentTarget as HTMLImageElement)"
               />
             </span>
             <span class="min-w-0 flex-1">

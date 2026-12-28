@@ -1,3 +1,13 @@
+export const DEFAULT_PERSONA_PORTRAIT = "/portraits/default-persona.webp";
+
+export function recoverPersonaPortrait(image: HTMLImageElement) {
+  if (image.getAttribute("src") === DEFAULT_PERSONA_PORTRAIT) {
+    image.style.visibility = "hidden";
+  } else {
+    image.src = DEFAULT_PERSONA_PORTRAIT;
+  }
+}
+
 // Brand amber for the generated initials-placeholder avatar (was hand-copied,
 // with this hex, across ~10 components).
 const FALLBACK_BG = "C9922E";

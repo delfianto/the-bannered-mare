@@ -730,7 +730,9 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   const tale = api.db.chats[0];
   const persona = api.db.personas[0];
   tale.persona_id = persona.id;
-  persona.avatar_large = tale.character.avatar;
+  persona.avatar_large = null;
+  persona.avatar = null;
+  persona.avatar_thumbnail = null;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript((id) => {
     localStorage.setItem("scene-artwork", JSON.stringify({ [id]: "archive" }));
@@ -740,8 +742,18 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   const history = api.history(tale.id);
   history.push(
     { ...history[0], id: "earlier-user", role: "user", content: "I set the candle on the desk." },
-    { ...history[0], id: "latest-user", role: "user", content: "I look out of the window." },
-    { ...history[0], id: "latest-reply", content: "Snow falls over the courtyard." },
+    {
+      ...history[0],
+      id: "latest-user",
+      role: "user",
+      content: "I look out of the window. The lantern on the gate flickers in the wind. ".repeat(9),
+    },
+    {
+      ...history[0],
+      id: "latest-reply",
+      content:
+        "Snow falls over the courtyard. A thin trail of footprints leads to the door. ".repeat(9),
+    },
   );
   await page.goto(`/chats/${tale.id}`);
   const composer = page.getByPlaceholder("Continue the tale…");
@@ -770,7 +782,29 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   await expect(player.getByText("You", { exact: true })).toBeVisible();
   await expect(player.getByText(`Writing as ${persona.name}`)).toBeVisible();
   await expect.poll(width).toBe(576);
-  expect((await reply.locator("img").boundingBox())!.width).toBeGreaterThan(100);
+  await expect(player.locator("img")).toHaveAttribute("src", "/portraits/default-persona.webp");
+  await expect
+    .poll(() => player.locator("img").evaluate((img) => (img as HTMLImageElement).naturalWidth))
+    .toBeGreaterThan(0);
+
+  for (const [turn, side] of [
+    [player, "left"],
+    [reply, "right"],
+  ] as const) {
+    const wrapped = await turn.locator(".font-chat").evaluate((content, side) => {
+      const portrait = content.querySelector("img")!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(content.querySelector("span")!);
+      const lines = Array.from(range.getClientRects());
+      const spansPastPortrait = (line: DOMRect) =>
+        side === "left" ? line.left < portrait.right - 1 : line.right > portrait.left + 1;
+      return {
+        alongside: lines.some((line) => line.top < portrait.bottom && !spansPastPortrait(line)),
+        beneath: lines.some((line) => line.top >= portrait.bottom && spansPastPortrait(line)),
+      };
+    }, side);
+    expect(wrapped).toEqual({ alongside: true, beneath: true });
+  }
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect

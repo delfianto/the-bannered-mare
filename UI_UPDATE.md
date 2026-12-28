@@ -417,6 +417,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | Artwork-led Cinematic follow-up | Codex | Verified | Cinematic stage commit | Production build, 493 unit tests with coverage and 70 Chromium workflows. Verified the full-height backdrop and margin portrait at 1440px, the compact portrait and composer at 390px, history controls and missing-image fallback. |
 | 2026-12-28 | Illustrated turns follow-up | Codex | Verified | Independent Scene art commit | Production build, 495 unit tests with coverage, and 70 Chromium workflows. Verified migration, current persona and character panels, the same 576px Cozy text measure in illustrated Dialogue, compact portraits on phones, and independent history controls. |
 | 2026-12-28 | Illustrated history and width follow-up | Codex | Verified | Portrait and width presets commit | Verified portraits on earlier Dialogue turns, Narrow migration, and Full filling the conversation pane. At 1280px, Cozy, Wide and Full yielded 576px, 720px and 790px of illustrated prose. At 1440px, Full used the 995px available panel and yielded 815px of prose. |
+| 2026-12-28 | Dialogue portrait insets | Codex | Verified | Inset portraits commit | Production build, 495 unit tests with coverage and 70 Chromium workflows. Verified left/right insets, full-width lines below each image, the loaded default portrait, and responsive previews at 1440px and 390px. |
 
 ## Turn presentation follow-up
 
@@ -462,14 +463,27 @@ SillyTavern exposes Visual Novel Mode as a toggle. Ren'Py's side images can repr
 
 | Reading style | Scene art off | Scene art on |
 | --- | --- | --- |
-| Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels throughout the visible transcript. The character portrait joins its panel at the leading edge and the active player persona portrait joins theirs at the trailing edge. The portrait blends into its panel without obscuring text. Portraits are loaded as their turns approach the viewport. |
+| Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels throughout the visible transcript. A small player persona portrait sits inside the leading edge and the character portrait inside the trailing edge. The prose wraps beside each inset and returns to the full text width below it. Portraits load as their turns approach the viewport. |
 | Chronicle | The continuous prose layout and its quiet player-turn markers. | Keep portrait art in the scene margin or the opening scene header. Avoid repeating large portraits on each paragraph or turn. Leave both authors' text on the same column. |
 
 ### Delivery checklist
 
-- [x] **Keep text width stable.** At the default Cozy setting, illustrated Dialogue uses a 42rem outer panel and a 32rem text column where space allows. Wide targets a 40rem text column. Full expands the panels to the available conversation width. Cards reserve portrait space before the image loads. When a side portrait would crowd the prose or make Full narrower than Wide, the portrait sits in the speaker row. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
-- [x] **Keep portraits readable and honest.** Portraits fade into an opaque panel before the text begins. Built-in light and dark palettes measured at least 6.57:1 for the checked prose colors on that surface. A missing portrait leaves the name and actions readable. Illustrated player turns retain **You** and use the active persona image as session art. The latest player turn identifies the active persona separately with **Writing as**. [WCAG contrast technique G18](https://www.w3.org/WAI/WCAG21/Techniques/general/G18)
+- [x] **Keep text width stable.** Cozy and Wide use 32rem and 40rem text columns where space allows. Full expands the panels to the available conversation width. Reserved portrait dimensions prevent a reflow on image load. The inset is smaller on phones, and lower lines of long turns reclaim the entire measure. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+- [x] **Keep portraits readable and honest.** A compact frame gives each inset a defined edge inside the opaque panel. Built-in light and dark palettes measured at least 6.57:1 for the checked prose colors on that surface. A missing portrait leaves the name and actions readable. Illustrated player turns retain **You** and use the active persona image as session art. The latest player turn identifies the active persona separately with **Writing as**. [WCAG contrast technique G18](https://www.w3.org/WAI/WCAG21/Techniques/general/G18)
 - [x] **Preserve choices.** Existing Cinematic preferences migrate to Chronicle with Scene art and exchange focus enabled. Users with Dialogue or Chronicle selected keep their style. Browser checks cover style and artwork persistence, history independent of artwork, wide and narrow layout, and opening Scene tools around prose.
+
+### Default player portrait
+
+The [default player portrait](frontend/public/portraits/default-persona.webp) appears in illustrated player turns and Persona cards when no custom image is available. The fallback is visual. It leaves the persona and its saved artwork fields unchanged.
+
+<details>
+<summary>Default player portrait prompt</summary>
+
+Generated with the built-in ImageGen tool and exported as a 400 × 480 WebP.
+
+> Create an original, neutral fallback avatar for the player persona of a medieval fantasy roleplaying writing app. One unidentified adult traveler in a simple charcoal-brown hood and layered travel cloak, face mostly in gentle shadow with an understated nose and chin, no visible age, gender markers, facial hair, race markers, weapons, or emblems. Tight head-and-shoulders composition, centered with balanced clearance for square or circular crop, silhouette especially clear at 48 pixels. Warm, low candlelight rims the hood, a subtle chestnut and parchment-brown softly blurred background. Natural hand-painted book illustration in muted warm earth colors, understated and legible, no text, no borders, no icons, no UI, no recognizable existing character. Portrait crop slightly taller than wide, eye level.
+
+</details>
 
 ## Research and references
 

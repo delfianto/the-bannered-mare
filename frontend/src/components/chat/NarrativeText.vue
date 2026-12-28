@@ -125,7 +125,11 @@ const nodes = computed<TextNode[]>(() => {
 </script>
 
 <template>
-  <div class="font-chat text-story leading-[1.75em] wrap-anywhere whitespace-pre-wrap">
+  <div
+    class="font-chat text-story leading-[1.75em] wrap-anywhere whitespace-pre-wrap"
+    :class="{ 'flow-root': $slots.portrait }"
+  >
+    <slot name="portrait" />
     <template v-for="node in nodes" :key="node.key">
       <div v-if="node.type === 'break'" class="h-3" />
       <!-- GFX blocks: model-drawn HTML cards, sanitized (nh3 server-side +
@@ -134,7 +138,7 @@ const nodes = computed<TextNode[]>(() => {
       <!-- eslint-disable-next-line vue/no-v-html -->
       <div
         v-else-if="node.type === 'gfx'"
-        class="my-2 max-w-full overflow-x-auto whitespace-normal not-italic"
+        class="my-2 clear-both max-w-full overflow-x-auto whitespace-normal not-italic"
         v-html="node.text"
       />
       <!-- Narration and explicit *actions* stay upright for comfortable

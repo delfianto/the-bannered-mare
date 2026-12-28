@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import { DEFAULT_PERSONA_PORTRAIT, fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
 import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
@@ -256,16 +256,9 @@ watch(activeSessionId, () => (historyOverride.value = false));
 const { chatWidth } = useChatWidth();
 const fullReadingWidth = computed(() => chatWidth.value === "full");
 const dialogueWithArt = computed(() => illustrated.value && !chronicle.value);
-const wideIllustratedDialogue = computed(() => {
-  if (!dialogueWithArt.value) return false;
-  // A portrait takes 7.5rem plus bubble padding. Keep it compact if the
-  // full-size image would crowd the chosen measure or make Full smaller than Wide.
-  const prose = parseFloat(CHAT_WIDTHS[fullReadingWidth.value ? "wide" : chatWidth.value]);
-  return readingColumnWidth.value >= (prose + 12.5) * fontSize.value;
-});
 const readingStyle = computed(() => {
   const prose = CHAT_WIDTHS[chatWidth.value];
-  const bubblePadding = wideIllustratedDialogue.value ? 10 : 5.5;
+  const bubblePadding = dialogueWithArt.value ? 2.5 : 5.5;
   return {
     "--chat-max-width": prose,
     "--chat-surface-width":
@@ -315,21 +308,19 @@ watch(
     () => messages.value.at(-1)?.content,
     presentation,
     illustrated,
-    wideIllustratedDialogue,
     chatWidth,
     sceneSrc,
     zen,
     showPinnedTales,
   ],
   (
-    [first, last, , mode, artworkOn, wideArt, measure, art, focused, left],
+    [first, last, , mode, artworkOn, measure, art, focused, left],
     [
       previousFirst,
       previousLast,
       ,
       previousMode,
       previousArtworkOn,
-      previousWideArt,
       previousMeasure,
       previousArt,
       previousZen,
@@ -341,8 +332,7 @@ watch(
       focused !== previousZen ||
       left !== previousLeft ||
       measure !== previousMeasure ||
-      artworkOn !== previousArtworkOn ||
-      wideArt !== previousWideArt;
+      artworkOn !== previousArtworkOn;
     if (layoutChanged && nearLatest.value) scrollToBottom();
     else if (
       list &&
@@ -389,7 +379,7 @@ const personaPortrait = computed(
     activePersona.value?.avatar_large ||
     activePersona.value?.avatar ||
     activePersona.value?.avatar_thumbnail ||
-    undefined,
+    DEFAULT_PERSONA_PORTRAIT,
 );
 const illustratedPlayerId = computed(
   () => recentExchange.value.findLast((msg) => msg.role === "user")?.id,
@@ -951,7 +941,6 @@ async function handleEditMessage(messageId: string, content: string) {
             <MessageBubble
               :message="msg"
               :chronicle="chronicle"
-              :wide-portrait="wideIllustratedDialogue"
               :turn-portrait="
                 dialogueWithArt
                   ? msg.role === 'assistant'

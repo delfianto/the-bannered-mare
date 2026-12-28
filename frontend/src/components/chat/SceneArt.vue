@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { recoverPersonaPortrait } from "@/utils/avatar";
 
 const props = defineProps<{
   artwork?: string;
@@ -19,6 +20,11 @@ const portraits = computed(() =>
 
 function hideFailedImage(event: Event) {
   (event.currentTarget as HTMLImageElement).style.visibility = "hidden";
+}
+
+function recoverCastPortrait(event: Event, side: string) {
+  if (side === "end") recoverPersonaPortrait(event.currentTarget as HTMLImageElement);
+  else hideFailedImage(event);
 }
 </script>
 
@@ -51,7 +57,7 @@ function hideFailedImage(event: Event) {
           class="absolute bottom-5 aspect-3/4 max-h-[calc(100%-6rem)] rounded-t-full rounded-b-xl border border-base-content/15 object-cover object-top shadow-xl"
           :class="side === 'start' ? 'start-4' : 'end-4'"
           :style="{ width: `${portraitWidth}px` }"
-          @error="hideFailedImage"
+          @error="recoverCastPortrait($event, side)"
         />
       </template>
     </div>
@@ -81,7 +87,7 @@ function hideFailedImage(event: Event) {
           :src="src"
           alt=""
           class="aspect-square w-11 shrink-0 rounded-md border object-cover object-top"
-          @error="hideFailedImage"
+          @error="recoverCastPortrait($event, side)"
         />
         <span class="text-xs font-medium wrap-anywhere">{{ name }}</span>
       </div>

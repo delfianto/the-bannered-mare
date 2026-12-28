@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, nextTick } from "vue";
+import { recoverPersonaPortrait } from "@/utils/avatar";
 import type { Message } from "@/types/chat";
 import NarrativeText from "./NarrativeText.vue";
 import QuillTypingIndicator from "./QuillTypingIndicator.vue";
@@ -14,7 +15,6 @@ const props = defineProps<{
   characterName?: string;
   characterAvatar?: string;
   turnPortrait?: string;
-  widePortrait?: boolean;
   playerName?: string;
   alternativeCount?: number;
   currentAltIndex?: number;
@@ -108,7 +108,9 @@ function dismissActions(event: KeyboardEvent) {
 }
 
 function hideFailedPortrait(event: Event) {
-  (event.currentTarget as HTMLImageElement).style.visibility = "hidden";
+  const image = event.currentTarget as HTMLImageElement;
+  if (isUser.value) recoverPersonaPortrait(image);
+  else image.style.visibility = "hidden";
 }
 
 function handleEditKeydown(e: KeyboardEvent) {
@@ -125,12 +127,7 @@ function handleEditKeydown(e: KeyboardEvent) {
     :class="
       chronicle
         ? ['min-w-0', isUser && 'border-s-2 border-primary/30 ps-3']
-        : [
-            'mx-auto flex gap-3',
-            !(turnPortrait && widePortrait) &&
-              'sm:max-w-[calc(var(--chat-max-width,32rem)+5.5rem)]',
-            isUser && 'flex-row-reverse',
-          ]
+        : ['mx-auto flex gap-3', isUser && 'flex-row-reverse']
     "
   >
     <img
@@ -142,14 +139,7 @@ function handleEditKeydown(e: KeyboardEvent) {
 
     <div
       :class="
-        chronicle
-          ? 'min-w-0'
-          : [
-              'w-full min-w-0',
-              turnPortrait && widePortrait
-                ? 'max-w-(--chat-surface-width)'
-                : 'sm:max-w-[calc(var(--chat-max-width,32rem)+2.5rem)]',
-            ]
+        chronicle ? 'min-w-0' : 'w-full min-w-0 sm:max-w-[calc(var(--chat-max-width,32rem)+2.5rem)]'
       "
     >
       <AppIcon
@@ -172,49 +162,14 @@ function handleEditKeydown(e: KeyboardEvent) {
             : [
                 'rounded-xl px-1.5 py-3 sm:px-5 sm:py-4',
                 turnPortrait
-                  ? 'relative isolate overflow-hidden bg-base-100 ring-1 ring-inset ring-base-content/15'
+                  ? 'bg-base-100 ring-1 ring-inset ring-base-content/15'
                   : isUser
                     ? 'bg-primary/10'
                     : 'bg-base-300/60',
-                turnPortrait && widePortrait && ['min-h-30', isUser ? 'sm:pe-35' : 'sm:ps-35'],
               ]
         "
       >
-        <div
-          v-if="turnPortrait && widePortrait"
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-y-0 -z-10 w-30"
-          :class="isUser ? 'end-0' : 'start-0'"
-        >
-          <img
-            :key="turnPortrait"
-            :src="turnPortrait"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            class="size-full object-cover object-top"
-            @error="hideFailedPortrait"
-          />
-          <div
-            class="absolute inset-0 from-base-100 from-0% via-base-100/15 via-35% to-transparent"
-            :class="
-              isUser
-                ? 'ltr:bg-linear-to-r rtl:bg-linear-to-l'
-                : 'ltr:bg-linear-to-l rtl:bg-linear-to-r'
-            "
-          />
-        </div>
-        <div v-if="turnPortrait" class="mb-2 flex items-center gap-2">
-          <img
-            v-if="!widePortrait"
-            :key="turnPortrait"
-            :src="turnPortrait"
-            alt=""
-            loading="lazy"
-            decoding="async"
-            class="size-9 shrink-0 rounded-md border object-cover object-top"
-            @error="hideFailedPortrait"
-          />
+        <div v-if="turnPortrait" class="mb-1.5 flex items-start gap-2">
           <div class="min-w-0 flex-1 text-xs wrap-anywhere">
             <p class="font-semibold">{{ characterName || $t("chat.you") }}</p>
             <p v-if="isUser && playerName" class="text-muted-foreground">
@@ -259,7 +214,20 @@ function handleEditKeydown(e: KeyboardEvent) {
         <QuillTypingIndicator v-else-if="isPending" :character-name="characterName" />
 
         <!-- Normal display -->
-        <NarrativeText v-else :content="message.content" />
+        <NarrativeText v-else :content="message.content">
+          <template v-if="turnPortrait" #portrait>
+            <img
+              :key="turnPortrait"
+              :src="turnPortrait"
+              alt=""
+              loading="lazy"
+              decoding="async"
+              class="mb-1 aspect-4/5 w-12 rounded-md object-cover object-[center_28%] ring-1 ring-base-content/15 sm:w-18"
+              :class="isUser ? 'float-start me-3' : 'float-end ms-3'"
+              @error="hideFailedPortrait"
+            />
+          </template>
+        </NarrativeText>
       </div>
 
       <!-- Bottom row: actions + alt counter + timestamp -->
