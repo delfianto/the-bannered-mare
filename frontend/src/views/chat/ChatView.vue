@@ -3,7 +3,7 @@ import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
 import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
-import { useChatWidth } from "@/composables/useChatWidth";
+import { CHAT_WIDTHS, useChatWidth } from "@/composables/useChatWidth";
 import { useSceneArtwork } from "@/composables/useSceneArtwork";
 import SceneArtwork from "@/components/shared/SceneArtwork.vue";
 import { useFontSize } from "@/composables/useFontSize";
@@ -243,12 +243,7 @@ function toggleCinematicHistory() {
 
 watch(activeSessionId, () => (cinematicHistory.value = false));
 const { chatWidth } = useChatWidth();
-const readingWidths = { narrow: "34rem", cozy: "38rem", wide: "43rem", full: "48rem" };
-const readingStyle = computed(() =>
-  chronicle.value || cinematic.value
-    ? { "--chat-max-width": readingWidths[chatWidth.value] }
-    : undefined,
-);
+const readingStyle = computed(() => ({ "--chat-max-width": CHAT_WIDTHS[chatWidth.value] }));
 const nearLatest = ref(true);
 
 function updateScrollState() {
@@ -291,16 +286,27 @@ watch(
     () => messages.value.at(-1)?.id,
     () => messages.value.at(-1)?.content,
     presentation,
+    chatWidth,
     sceneSrc,
     zen,
     showPinnedTales,
   ],
   (
-    [first, last, , mode, art, focused, left],
-    [previousFirst, previousLast, , previousMode, previousArt, previousZen, previousLeft],
+    [first, last, , mode, measure, art, focused, left],
+    [
+      previousFirst,
+      previousLast,
+      ,
+      previousMode,
+      previousMeasure,
+      previousArt,
+      previousZen,
+      previousLeft,
+    ],
   ) => {
     const list = messageListRef.value;
-    const layoutChanged = focused !== previousZen || left !== previousLeft;
+    const layoutChanged =
+      focused !== previousZen || left !== previousLeft || measure !== previousMeasure;
     if (layoutChanged && nearLatest.value) scrollToBottom();
     else if (
       list &&
@@ -801,7 +807,7 @@ async function handleEditMessage(messageId: string, content: string) {
       </div>
 
       <section v-if="showRecap && activeSession.preview" class="border-b bg-base-200 px-4 py-2">
-        <div class="mx-auto flex max-w-(--chat-max-width,72rem) items-start gap-2">
+        <div class="mx-auto flex max-w-(--chat-max-width,32rem) items-start gap-2">
           <details class="min-w-0 flex-1">
             <summary class="min-h-11 py-2 font-story text-lg">{{ t("chat.previously") }}</summary>
             <p class="max-h-[25dvh] overflow-y-auto pb-2 font-chat text-story wrap-anywhere">
@@ -830,7 +836,11 @@ async function handleEditMessage(messageId: string, content: string) {
         class="flex-1 overflow-y-auto px-3 py-6 [overflow-anchor:none] sm:px-5"
         @scroll.passive="updateScrollState"
       >
-        <div ref="proseColumn" class="mx-auto max-w-(--chat-max-width,72rem) space-y-5">
+        <div
+          ref="proseColumn"
+          class="mx-auto max-w-(--chat-max-width,32rem) space-y-5"
+          :class="{ 'sm:max-w-[calc(var(--chat-max-width)+5.5rem)]': !chronicle && !cinematic }"
+        >
           <!-- Load More -->
           <div v-if="hasMore && !focusExchange" class="flex justify-center py-2">
             <button
@@ -941,7 +951,7 @@ async function handleEditMessage(messageId: string, content: string) {
       </button>
       <div
         v-if="ambientPlaying || ambientLoading"
-        class="mx-auto flex w-full max-w-(--chat-max-width,72rem) flex-wrap items-center gap-1 px-3 text-xs text-muted-foreground"
+        class="mx-auto flex w-full max-w-(--chat-max-width,32rem) flex-wrap items-center gap-1 px-3 text-xs text-muted-foreground"
       >
         <span>{{ t(`chat.ambience.${ambientTrack}`) }}</span>
         <button

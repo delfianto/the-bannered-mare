@@ -50,7 +50,7 @@ function handleKeyDown(e: KeyboardEvent) {
 
 <template>
   <div
-    class="mx-auto w-full max-w-(--chat-max-width,72rem) px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
+    class="mx-auto w-full max-w-(--chat-max-width,32rem) px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4"
   >
     <div class="border-t border-primary/25 pt-2">
       <label v-if="personaName" for="story-draft" class="text-xs text-muted-foreground">

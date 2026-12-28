@@ -28,7 +28,7 @@ defineEmits<{ toggleHistory: [] }>();
       class="absolute inset-0 -z-10 bg-linear-to-t from-base-100 via-base-100/70 to-base-100/10"
     />
     <div
-      class="mx-auto flex max-w-(--chat-max-width,72rem) items-end gap-3 px-3 pt-4 pb-3 sm:gap-5 sm:px-5 sm:pt-7"
+      class="mx-auto flex max-w-(--chat-max-width,32rem) items-end gap-3 px-3 pt-4 pb-3 sm:gap-5 sm:px-5 sm:pt-7"
     >
       <img
         v-if="portrait"

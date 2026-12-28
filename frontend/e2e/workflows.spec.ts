@@ -405,6 +405,34 @@ test("keeps prose and gallery actions within narrow viewports", async ({ page, a
   }
 });
 
+test("keeps the default reading measure across presentations and scales it with text size", async ({
+  page,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/chats/${api.db.chats[0].id}`);
+  const prose = page.locator("[data-message-id] .font-chat").first();
+  const view = page.getByLabel("Reading view");
+  const proseWidth = async () => Math.round((await prose.boundingBox())?.width ?? 0);
+
+  for (const mode of ["chronicle", "dialogue", "cinematic"]) {
+    await view.selectOption(mode);
+    await expect.poll(proseWidth).toBe(576);
+    await page.getByRole("button", { name: "Zen", exact: true }).click();
+    await expect.poll(proseWidth).toBe(576);
+    await page.getByRole("button", { name: "Exit Zen", exact: true }).click();
+  }
+
+  await view.selectOption("chronicle");
+  await page.evaluate(() => localStorage.setItem("font-size", "24"));
+  await page.reload();
+  await expect.poll(proseWidth).toBe(768);
+
+  await page.evaluate(() => localStorage.setItem("chat-width", "wide"));
+  await page.reload();
+  await expect.poll(proseWidth).toBe(864);
+});
+
 test("changes reading view while preserving the draft and current passage", async ({
   page,
   api,

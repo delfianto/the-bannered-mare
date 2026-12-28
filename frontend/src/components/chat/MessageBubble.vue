@@ -102,7 +102,11 @@ function handleEditKeydown(e: KeyboardEvent) {
       class="mt-1 hidden size-9 shrink-0 rounded-full object-cover sm:block"
     />
 
-    <div :class="chronicle ? 'min-w-0' : 'w-full min-w-0'">
+    <div
+      :class="
+        chronicle ? 'min-w-0' : 'w-full min-w-0 sm:max-w-[calc(var(--chat-max-width,32rem)+2.5rem)]'
+      "
+    >
       <AppIcon
         v-if="message.is_bookmarked"
         name="i-lucide-bookmark"
