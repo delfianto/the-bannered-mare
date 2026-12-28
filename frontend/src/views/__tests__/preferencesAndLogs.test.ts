@@ -32,6 +32,12 @@ it("updates reading, suggestions, typography, language and custom colors", async
   await slider.trigger("pointercancel");
   for (const key of ["Narrow", "Cozy", "Wide", "Full"])
     await button(wrapper, t(`settings.interface.chatWidth${key}`)).trigger("click");
+  const chronicle = wrapper.get('input[name="chat-style"][value="chronicle"]');
+  const dialogue = wrapper.get('input[name="chat-style"][value="dialogue"]');
+  expect((chronicle.element as HTMLInputElement).checked).toBe(true);
+  await dialogue.setValue(true);
+  expect(localStorage.getItem("chat-presentation")).toBe("dialogue");
+  await chronicle.setValue(true);
   const reply = wrapper.get('input[aria-label="Enable reply suggestions"]');
   await reply.setValue(false);
   expect(

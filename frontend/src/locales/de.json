@@ -784,6 +784,12 @@
       "textSize": "Textgröße",
       "textSizeDescription": "Skaliere den Text der Oberfläche für angenehmes Lesen – gilt überall.",
       "textSizeSample": "Das Kaminfeuer der Taverne knisterte, als sie sich vorbeugte, ihre Stimme kaum lauter als ein Flüstern.",
+      "chatStyle": "Chatstil",
+      "chatStyleDescription": {
+        "chronicle": "Fortlaufender Text mit dezenten Markierungen für deine Beiträge.",
+        "dialogue": "Sprechblasen mit sichtbaren Sprechernamen.",
+        "cinematic": "Eine Szene mit Porträt und dem letzten Austausch."
+      },
       "chatWidth": "Chat-Breite",
       "chatWidthDescription": "Wie breit die Unterhaltungsspalte ist.",
       "chatWidthNarrow": "Schmal",

@@ -433,6 +433,69 @@ test("keeps the default reading measure across presentations and scales it with 
   await expect.poll(proseWidth).toBe(864);
 });
 
+test("renders quiet Chronicle turns and shares Chat Style with Interface settings", async ({
+  page,
+  api,
+}) => {
+  const tale = api.db.chats[0];
+  const history = api.history(tale.id);
+  history.push(
+    { ...history[0], id: "player-turn", role: "user", content: '"What did you hear?"' },
+    { ...history[0], id: "character-turn", content: 'The candle bends in the draft. "Footsteps."' },
+  );
+  const url = `/chats/${tale.id}`;
+  await page.goto(url);
+  const player = page.locator('[data-message-id="player-turn"]');
+  const reply = page.locator('[data-message-id="character-turn"]');
+  const actions = player.getByLabel("Passage actions", { exact: true });
+  await expect(player.getByText("You", { exact: true })).toBeVisible();
+  await expect(reply).toHaveAttribute("aria-label", tale.character.name);
+  await expect(reply.getByText(tale.character.name, { exact: true })).toHaveCount(0);
+  await expect(reply.getByRole("button", { name: "Regenerate", exact: true })).toBeVisible();
+  const opening = page.locator(`[data-message-id="${history[0].id}"]`);
+  await expect(opening.getByText(tale.character.name, { exact: true })).toBeVisible();
+
+  await actions.focus();
+  const prose = player.locator(".font-chat");
+  await expect(prose).toBeVisible();
+  const before = await prose.boundingBox();
+  await actions.press("Enter");
+  await expect(player.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  expect(await prose.boundingBox()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(actions).toBeFocused();
+  await expect(player.getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
+
+  await actions.click();
+  await expect(player.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
+  await actions.click();
+
+  const persona = api.db.personas.find((item) => item.id !== tale.persona_id)!;
+  await page.getByRole("button", { name: "Scene tools", exact: true }).click();
+  const tools = page.getByRole("dialog", { name: "Scene tools" });
+  await tools.getByRole("button", { name: "Setup", exact: true }).click();
+  await tools.getByRole("button", { name: "Persona", exact: true }).click();
+  await tools
+    .getByRole("button")
+    .filter({ has: page.getByText(persona.name, { exact: true }) })
+    .click();
+  await tools.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator("header").getByText(`Writing as ${persona.name}`)).toBeVisible();
+  await expect(player.getByText("You", { exact: true })).toBeVisible();
+
+  await page.goto("/settings");
+  const styles = page.getByRole("group", { name: "Chat style", exact: true });
+  await expect(styles.getByRole("radio", { name: "Chronicle", exact: true })).toBeChecked();
+  await styles.getByRole("radio", { name: "Dialogue", exact: true }).check();
+  await page.goto(url);
+  const view = page.getByLabel("Reading view");
+  await expect(view).toHaveValue("dialogue");
+  await expect(reply.getByText(tale.character.name, { exact: true })).toBeVisible();
+  await view.selectOption("cinematic");
+  await page.goto("/settings");
+  await expect(styles.getByRole("radio", { name: "Cinematic", exact: true })).toBeChecked();
+});
+
 test("changes reading view while preserving the draft and current passage", async ({
   page,
   api,

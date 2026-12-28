@@ -784,6 +784,12 @@
       "textSize": "Taille du texte",
       "textSizeDescription": "Ajuste la taille du texte de l'interface pour un confort de lecture — s'applique partout.",
       "textSizeSample": "Le feu de l'auberge crépitait tandis qu'elle se penchait, sa voix à peine plus qu'un murmure.",
+      "chatStyle": "Style de discussion",
+      "chatStyleDescription": {
+        "chronicle": "Un récit continu avec des repères discrets pour vos interventions.",
+        "dialogue": "Des bulles avec le nom des intervenants.",
+        "cinematic": "Une scène avec un portrait et le dernier échange."
+      },
       "chatWidth": "Largeur du chat",
       "chatWidthDescription": "La largeur de la colonne de conversation.",
       "chatWidthNarrow": "Étroite",

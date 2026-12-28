@@ -7,6 +7,9 @@ import QuillTypingIndicator from "./QuillTypingIndicator.vue";
 const props = defineProps<{
   message: Message;
   chronicle?: boolean;
+  editorial?: boolean;
+  openingReply?: boolean;
+  current?: boolean;
   canRegenerate?: boolean;
   characterName?: string;
   characterAvatar?: string;
@@ -79,6 +82,28 @@ function cancelEdit() {
   void nextTick(() => tools.value?.querySelector("summary")?.focus());
 }
 
+const actionsAbove = ref(false);
+const actionsMaxHeight = ref(0);
+
+function positionActions() {
+  const menu = tools.value;
+  if (!menu?.open) return;
+  const viewport = menu.closest("[data-passage-list]")?.getBoundingClientRect();
+  const anchor = menu.getBoundingClientRect();
+  const above = anchor.top - (viewport?.top ?? 0);
+  const below = (viewport?.bottom ?? window.innerHeight) - anchor.bottom;
+  actionsAbove.value = above > below;
+  actionsMaxHeight.value = Math.max(above, below);
+}
+
+function dismissActions(event: KeyboardEvent) {
+  const menu = tools.value;
+  if (!menu?.open) return;
+  event.stopPropagation();
+  menu.open = false;
+  menu.querySelector("summary")?.focus({ preventScroll: true });
+}
+
 function handleEditKeydown(e: KeyboardEvent) {
   if (e.key === "Escape") {
     cancelEdit();
@@ -89,6 +114,7 @@ function handleEditKeydown(e: KeyboardEvent) {
 <template>
   <article
     :data-message-id="message.id"
+    :aria-label="editorial ? characterName || (isUser ? $t('chat.you') : undefined) : undefined"
     :class="
       chronicle
         ? ['min-w-0', isUser && 'border-s-2 border-primary/30 ps-3']
@@ -113,7 +139,11 @@ function handleEditKeydown(e: KeyboardEvent) {
         class="float-end size-4 text-primary"
         :aria-label="$t('bookmarks.pinnedFragments')"
       />
-      <p v-if="characterName || isUser" class="mb-1 text-xs font-medium text-base-content/70">
+      <p
+        v-if="isUser || (characterName && (!editorial || openingReply))"
+        class="mb-1 text-xs font-medium text-base-content/70"
+        :aria-hidden="editorial || undefined"
+      >
         {{ characterName || $t("chat.you") }}
       </p>
       <div
@@ -162,29 +192,45 @@ function handleEditKeydown(e: KeyboardEvent) {
       <!-- Bottom row: actions + alt counter + timestamp -->
       <div
         v-if="!isPending"
-        class="mt-1.5 flex flex-wrap items-center gap-1"
-        :class="isUser ? 'mr-1 flex-row-reverse' : 'ml-1'"
+        class="flex flex-wrap items-center gap-1"
+        :class="editorial ? 'justify-end' : ['mt-1.5', isUser ? 'mr-1 flex-row-reverse' : 'ml-1']"
       >
         <template v-if="!isEditing">
           <button
             v-if="canRegenerate"
-            class="btn btn-ghost btn-square min-h-11 min-w-11"
+            class="btn btn-ghost min-h-11 min-w-11"
+            :class="editorial ? 'gap-1.5 px-2.5 text-xs' : 'btn-square'"
             :title="$t('chat.actions.regenerate')"
             :aria-label="$t('chat.actions.regenerate')"
             @click="handleAction('regen')"
           >
             <AppIcon name="i-lucide-rotate-ccw" class="size-4" />
+            <span v-if="editorial">{{ $t("chat.actions.regenerate") }}</span>
           </button>
-          <details ref="tools" class="relative">
+          <details
+            ref="tools"
+            class="relative"
+            @toggle="positionActions"
+            @keydown.esc="dismissActions"
+          >
             <summary
-              class="btn btn-ghost btn-square min-h-11 min-w-11 list-none"
+              class="btn btn-ghost btn-square list-none text-muted-foreground"
+              :class="
+                editorial && !current
+                  ? 'btn-sm min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+                  : 'min-h-11 min-w-11'
+              "
               :aria-label="$t('chat.passageActions')"
             >
               <AppIcon name="i-lucide-more-horizontal" class="size-4" />
             </summary>
             <div
-              class="absolute bottom-full z-10 flex min-w-36 flex-col rounded-lg border bg-base-100 p-1 shadow-lg"
-              :class="isUser ? 'end-0' : 'start-0'"
+              class="absolute z-10 grid min-w-36 overflow-y-auto overscroll-contain rounded-lg border bg-base-100 p-1 shadow-lg"
+              :class="[
+                actionsAbove ? 'bottom-full' : 'top-full',
+                editorial || isUser ? 'end-0' : 'start-0',
+              ]"
+              :style="{ maxHeight: `min(20rem, ${actionsMaxHeight}px)` }"
             >
               <button
                 v-if="isUser"
@@ -204,6 +250,28 @@ function handleEditKeydown(e: KeyboardEvent) {
               >
                 {{ $t("chat.alternatives") }}
               </button>
+              <div
+                v-if="editorial && !current && hasAlternatives && !isUser"
+                class="flex items-center justify-between"
+              >
+                <button
+                  class="btn btn-ghost btn-square min-h-11 min-w-11"
+                  :aria-label="$t('chat.swipe.previous')"
+                  @click="emit('swipe', message.id, 'left')"
+                >
+                  <AppIcon name="i-lucide-chevron-left" class="size-4" />
+                </button>
+                <span class="text-xs text-muted-foreground">
+                  {{ (currentAltIndex ?? 0) + 1 }} / {{ alternativeCount }}
+                </span>
+                <button
+                  class="btn btn-ghost btn-square min-h-11 min-w-11"
+                  :aria-label="$t('chat.swipe.next')"
+                  @click="emit('swipe', message.id, 'right')"
+                >
+                  <AppIcon name="i-lucide-chevron-right" class="size-4" />
+                </button>
+              </div>
               <button
                 v-if="canBookmark"
                 class="btn btn-ghost justify-start"
@@ -235,7 +303,10 @@ function handleEditKeydown(e: KeyboardEvent) {
           </details>
         </template>
 
-        <div v-if="hasAlternatives && !isUser && !isEditing" class="flex items-center">
+        <div
+          v-if="hasAlternatives && !isUser && !isEditing && (!editorial || current)"
+          class="flex items-center"
+        >
           <button
             class="btn btn-ghost btn-square min-h-11 min-w-11"
             :aria-label="$t('chat.swipe.previous')"

@@ -318,6 +318,13 @@ export const test = base.extend<{ api: BrowserApi }>({
         if (method === "POST" && /^\/api\/chats\/[^/]+\/messages\/suggestions$/.test(path)) {
           return json({ suggestions: ["Where does this path lead?"] });
         }
+        const chatUpdate = path.match(/^\/api\/chats\/([^/]+)$/);
+        if (method === "PUT" && chatUpdate && "persona_id" in body) {
+          const tale = api.db.chats.find((item) => item.id === chatUpdate[1]);
+          if (!tale) return json({ detail: "Tale not found" }, 404);
+          tale.persona_id = body.persona_id as string | null;
+          return json(tale);
+        }
         const branch = path.match(/^\/api\/chats\/([^/]+)\/branches$/);
         if (method === "POST" && branch) {
           const source = api.db.chats.find((tale) => tale.id === branch[1]);

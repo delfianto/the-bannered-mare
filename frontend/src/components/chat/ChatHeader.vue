@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { CHAT_PRESENTATIONS, type ChatPresentation } from "@/composables/useChatPresentation";
+
 defineProps<{
   characterName: string;
   sessionTitle: string;
@@ -10,7 +12,7 @@ defineProps<{
   toolsModeless: boolean;
 }>();
 
-const presentation = defineModel<string>("presentation", { required: true });
+const presentation = defineModel<ChatPresentation>("presentation", { required: true });
 
 const emit = defineEmits<{
   toggleTales: [];
@@ -53,9 +55,9 @@ const emit = defineEmits<{
           :title="$t('chat.presentation')"
           class="select select-ghost min-h-11 w-auto text-xs"
         >
-          <option value="chronicle">{{ $t("chat.chronicle") }}</option>
-          <option value="dialogue">{{ $t("chat.dialogue") }}</option>
-          <option value="cinematic">{{ $t("chat.cinematic") }}</option>
+          <option v-for="style in CHAT_PRESENTATIONS" :key="style" :value="style">
+            {{ $t(`chat.${style}`) }}
+          </option>
         </select>
         <button
           class="btn btn-ghost min-h-11 gap-1.5 px-2 text-xs"

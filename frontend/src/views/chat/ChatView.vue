@@ -3,6 +3,7 @@ import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
 import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
+import { useChatPresentation } from "@/composables/useChatPresentation";
 import { CHAT_WIDTHS, useChatWidth } from "@/composables/useChatWidth";
 import { useSceneArtwork } from "@/composables/useSceneArtwork";
 import SceneArtwork from "@/components/shared/SceneArtwork.vue";
@@ -218,10 +219,8 @@ function dismissGenerationError() {
 }
 
 const messageListRef = ref<HTMLElement | null>(null);
-const presentation = useLocalStorage("chat-presentation", "chronicle");
-const chronicle = computed(
-  () => presentation.value !== "dialogue" && presentation.value !== "cinematic",
-);
+const presentation = useChatPresentation();
+const chronicle = computed(() => presentation.value === "chronicle");
 const cinematic = computed(() => presentation.value === "cinematic");
 const cinematicPortrait = computed(
   () =>
@@ -235,6 +234,9 @@ const visibleMessages = computed(() =>
   focusExchange.value ? messages.value.slice(-2) : messages.value,
 );
 const latestId = computed(() => messages.value.at(-1)?.id);
+const openingReplyId = computed(() =>
+  hasMore.value ? undefined : messages.value.find((message) => message.role === "assistant")?.id,
+);
 
 function toggleCinematicHistory() {
   cinematicHistory.value = !cinematicHistory.value;
@@ -833,6 +835,7 @@ async function handleEditMessage(messageId: string, content: string) {
       <!-- Message List -->
       <div
         ref="messageListRef"
+        data-passage-list
         class="flex-1 overflow-y-auto px-3 py-6 [overflow-anchor:none] sm:px-5"
         @scroll.passive="updateScrollState"
       >
@@ -900,6 +903,9 @@ async function handleEditMessage(messageId: string, content: string) {
             <MessageBubble
               :message="msg"
               :chronicle="chronicle || cinematic"
+              :editorial="chronicle"
+              :opening-reply="msg.id === openingReplyId"
+              :current="msg.id === latestId"
               :can-chapter="!isGenerating"
               :can-branch="!isGenerating"
               :has-chapter="chaptersById.has(msg.id)"

@@ -784,6 +784,12 @@
       "textSize": "Tamaño del texto",
       "textSizeDescription": "Escala el texto de la interfaz para una lectura cómoda: se aplica en todas partes.",
       "textSizeSample": "El fuego de la taberna crepitaba mientras se inclinaba, su voz apenas un susurro.",
+      "chatStyle": "Estilo de chat",
+      "chatStyleDescription": {
+        "chronicle": "Prosa continua con marcas discretas para tus turnos.",
+        "dialogue": "Burbujas de mensaje con los nombres visibles.",
+        "cinematic": "Una escena con retrato y el último intercambio."
+      },
       "chatWidth": "Ancho del chat",
       "chatWidthDescription": "Qué tan ancha es la columna de conversación.",
       "chatWidthNarrow": "Estrecho",

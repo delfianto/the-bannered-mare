@@ -84,6 +84,47 @@ describe("MessageBubble", () => {
     expect(wrapper.get(".italic").text()).toBe("She opens the old journal.");
   });
 
+  it("puts older Chronicle swipes in the passage menu and restores focus on Escape", async () => {
+    const wrapper = mount(MessageBubble, {
+      attachTo: document.body,
+      props: {
+        message: makeMessage({ id: "older", role: "assistant" }),
+        characterName: "Lydia",
+        alternativeCount: 2,
+        chronicle: true,
+        editorial: true,
+        current: false,
+      },
+    });
+    expect(wrapper.get("article").attributes("aria-label")).toBe("Lydia");
+    expect(wrapper.text()).not.toContain("Lydia");
+
+    const menu = wrapper.get("details");
+    const summary = menu.get("summary");
+    await summary.trigger("keydown", { key: "Escape" });
+    expect(menu.element.open).toBe(false);
+    menu.element.open = true;
+    await menu.trigger("toggle");
+    const previous = menu.get(`button[aria-label="${t("chat.swipe.previous")}"]`);
+    const next = menu.get(`button[aria-label="${t("chat.swipe.next")}"]`);
+    await previous.trigger("click");
+    await next.trigger("click");
+    expect(wrapper.emitted("swipe")).toEqual([
+      ["older", "left"],
+      ["older", "right"],
+    ]);
+    await next.trigger("keydown", { key: "Escape" });
+    expect(menu.element.open).toBe(false);
+    expect(document.activeElement).toBe(summary.element);
+
+    await wrapper.setProps({ current: true, openingReply: true, canRegenerate: true });
+    expect(wrapper.text()).toContain("Lydia");
+    expect(wrapper.get(`button[aria-label="${t("chat.actions.regenerate")}"]`).text()).toBe(
+      t("chat.actions.regenerate"),
+    );
+    expect(menu.find(`button[aria-label="${t("chat.swipe.next")}"]`).exists()).toBe(false);
+  });
+
   it("shows swipe arrows and emits `swipe` when alternatives exist", async () => {
     const wrapper = mount(MessageBubble, {
       props: {

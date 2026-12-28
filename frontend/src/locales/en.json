@@ -784,6 +784,12 @@
       "textSize": "Text Size",
       "textSizeDescription": "Scale the interface text for comfortable reading — applies everywhere.",
       "textSizeSample": "The tavern's hearth crackled as she leaned in, her voice barely above a whisper. ‘The roads north aren't safe after dusk anymore,’ she murmured, eyes flicking to the door.",
+      "chatStyle": "Chat style",
+      "chatStyleDescription": {
+        "chronicle": "Continuous prose with quiet markers for your turns.",
+        "dialogue": "Message bubbles with visible speaker labels.",
+        "cinematic": "A scene stage with a portrait and the latest exchange."
+      },
       "chatWidth": "Chat Width",
       "chatWidthDescription": "How wide the conversation column is.",
       "chatWidthNarrow": "Narrow",

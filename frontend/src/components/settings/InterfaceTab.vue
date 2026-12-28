@@ -5,6 +5,7 @@ import { useTheme } from "@/composables/useTheme";
 import { useCustomTheme } from "@/composables/useCustomTheme";
 import { useFontSize, MIN_FONT_SIZE, MAX_FONT_SIZE } from "@/composables/useFontSize";
 import { useChatWidth, CHAT_WIDTH_ORDER, type ChatWidth } from "@/composables/useChatWidth";
+import { CHAT_PRESENTATIONS, useChatPresentation } from "@/composables/useChatPresentation";
 import { useSuggestionSettings } from "@/composables/useSuggestionSettings";
 import {
   useTypography,
@@ -59,6 +60,7 @@ function onSliderUp() {
   dragRect = null;
 }
 const { chatWidth, setChatWidth } = useChatWidth();
+const chatPresentation = useChatPresentation();
 const { replySuggestionsEnabled, autoGenerateTones } = useSuggestionSettings();
 const { typographyPreset, chatFont, narrativeItalics, setNarrativeItalics } = useTypography();
 const { locale, t } = useI18n();
@@ -196,6 +198,39 @@ function previewBg(preset: (typeof COLOR_PRESETS)[number]) {
               </button>
             </div>
           </div>
+          <div class="h-px bg-border" />
+
+          <fieldset class="min-w-0">
+            <legend class="mb-3 text-sm font-medium text-foreground">
+              {{ $t("settings.interface.chatStyle") }}
+            </legend>
+            <div class="space-y-1">
+              <label
+                v-for="style in CHAT_PRESENTATIONS"
+                :key="style"
+                class="flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-base-300/50"
+                :class="{ 'bg-primary/10': chatPresentation === style }"
+              >
+                <input
+                  v-model="chatPresentation"
+                  type="radio"
+                  name="chat-style"
+                  :value="style"
+                  :aria-label="$t(`chat.${style}`)"
+                  :aria-describedby="`chat-style-${style}`"
+                  class="radio radio-sm radio-primary mt-0.5 shrink-0"
+                />
+                <span class="min-w-0">
+                  <span class="block text-sm font-medium text-foreground">{{
+                    $t(`chat.${style}`)
+                  }}</span>
+                  <span :id="`chat-style-${style}`" class="block text-xs text-muted-foreground">
+                    {{ $t(`settings.interface.chatStyleDescription.${style}`) }}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </fieldset>
         </div>
       </section>
 
