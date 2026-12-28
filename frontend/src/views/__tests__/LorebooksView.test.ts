@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { flushPromises } from "@vue/test-utils";
 import { http, HttpResponse } from "msw";
 import LorebooksView from "../LorebooksView.vue";
 import LoreEntryForm from "@/components/lorebooks/LoreEntryForm.vue";
@@ -7,6 +8,7 @@ import { lorebooks } from "@/mocks/data/lorebooks";
 import { server } from "@/mocks/server";
 import { useToastState } from "@/composables/useToast";
 import { mountView, button } from "@/test/views";
+import { deferred } from "@/test/helpers";
 import i18n from "@/i18n";
 const t = (k: string) => i18n.global.t(k);
 afterEach(() => {
@@ -113,6 +115,41 @@ describe("lorebook editing screen", () => {
     await button(card, t("lorebooks.confirmDelete")).trigger("click");
     await vi.waitFor(() => expect(wrapper.findAllComponents(LoreEntryCard)).toHaveLength(2));
   });
+
+  it.each([false, true])(
+    "keeps the newer book selected when the older detail finishes (error: %s)",
+    async (fail) => {
+      const { wrapper } = await setup();
+      const [first, second] = lorebooks;
+      const gate = deferred<void>();
+      let started = false;
+      server.use(
+        http.get("/api/lorebooks/:id", async ({ params }) => {
+          if (params.id === first.id) {
+            started = true;
+            await gate.promise;
+            if (fail)
+              return HttpResponse.json({ detail: "Previous book unavailable" }, { status: 503 });
+            return HttpResponse.json(first);
+          }
+          return HttpResponse.json(second);
+        }),
+      );
+      const choose = async (name: string) =>
+        wrapper
+          .findAll("button")
+          .find((element) => element.text().includes(name))!
+          .trigger("click");
+      await choose(first.name);
+      await vi.waitFor(() => expect(started).toBe(true));
+      await choose(second.name);
+      await vi.waitFor(() => expect(wrapper.get("h2").text()).toBe(second.name));
+      gate.resolve();
+      await flushPromises();
+      expect(wrapper.get("h2").text()).toBe(second.name);
+      expect(wrapper.text()).not.toContain("Previous book unavailable");
+    },
+  );
 
   it.each(["book", "entry"])(
     "rejected %s saves retain the draft and display an error toast",

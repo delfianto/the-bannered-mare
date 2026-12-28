@@ -75,7 +75,10 @@ export function useLorebooks() {
     }
   };
 
+  let detailRevision = 0;
+
   const fetchLorebook = async (id: string) => {
+    const revision = ++detailRevision;
     loading.value = true;
     error.value = null;
 
@@ -84,6 +87,7 @@ export function useLorebooks() {
         params: { path: { lorebook_id: id } },
       });
 
+      if (revision !== detailRevision) return null;
       if (apiError) {
         throw extractApiError(apiError, "Failed to load lorebook");
       }
@@ -93,10 +97,11 @@ export function useLorebooks() {
         return data;
       }
     } catch (err) {
+      if (revision !== detailRevision) return null;
       error.value = err instanceof Error ? err : new Error("Unknown error");
       console.error("Error loading lorebook:", err);
     } finally {
-      loading.value = false;
+      if (revision === detailRevision) loading.value = false;
     }
     return null;
   };
