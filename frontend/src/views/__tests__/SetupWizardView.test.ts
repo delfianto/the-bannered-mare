@@ -17,7 +17,7 @@ afterEach(() => {
   useToastState().value = [];
   vi.restoreAllMocks();
 });
-async function setup(unfinished = false, noPersona = false) {
+async function setup(unfinished = false, noPersona = false, openProfileStep = true) {
   const local = { ...providers.find((p) => p.provider_type === "ollama")! };
   const cloud = { ...providers[0], enabled: true, api_key_configured: true };
   const model = {
@@ -61,11 +61,41 @@ async function setup(unfinished = false, noPersona = false) {
   );
   const host = await mountView(SetupWizardView, "/setup");
   await vi.waitFor(() => expect(host.wrapper.text()).toContain("1 models found"));
-  await button(host.wrapper, t("setup.next")).trigger("click");
+  if (openProfileStep) await button(host.wrapper, t("setup.next")).trigger("click");
   return { ...host, writes, model };
 }
 
 describe("first-run setup journey", () => {
+  it.each([false, true])("can leave setup for Loadouts (profile step: %s)", async (profileStep) => {
+    const { wrapper, router } = await setup(false, false, profileStep);
+    await button(wrapper, t("setup.doManually")).trigger("click");
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/loadouts"));
+  });
+
+  it("reports local provider failure and missing cloud credentials independently", async () => {
+    const local = providers.find((provider) => provider.provider_type === "ollama")!;
+    server.use(
+      http.get("/api/providers", () =>
+        HttpResponse.json({
+          items: [
+            local,
+            {
+              ...providers[0],
+              enabled: true,
+              api_key_configured: false,
+              env_var_name: "LOCAL_TEST_KEY",
+            },
+          ],
+        }),
+      ),
+      http.get("/api/providers/:id/models/available", () => HttpResponse.json({}, { status: 503 })),
+    );
+    const { wrapper } = await mountView(SetupWizardView, "/setup");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("setup.notReachable")));
+    expect(wrapper.text()).toContain("LOCAL_TEST_KEY");
+    expect(button(wrapper, t("setup.next")).element.disabled).toBe(false);
+  });
+
   it("creates a manual profile with a model and completes navigation home", async () => {
     const { wrapper, writes, router } = await setup();
     await wrapper

@@ -118,6 +118,36 @@ describe("model settings screen", () => {
     expect(reads()).toBe(2);
   });
 
+  it("shows registry details when the family list or active provider is unavailable", async () => {
+    const model = structuredClone(allModelsMock[0]);
+    const family = { ...allModelFamiliesMock[0], name: "Embedded family" };
+    server.use(
+      http.get("/api/models/sparse", () =>
+        HttpResponse.json({
+          ...model,
+          id: "sparse",
+          model_family_id: family.id,
+          model_family: family,
+          active_route_id: "disconnected-route",
+          routes: model.routes.slice(0, 1),
+          parameters: undefined,
+        }),
+      ),
+      http.get("/api/model-families", () =>
+        HttpResponse.json({ items: [], meta: { has_more: false } }),
+      ),
+      http.get("/api/providers", () => HttpResponse.json({ items: [] })),
+      http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+    );
+    const { wrapper, router } = await mountView(ModelView, "/models/sparse", "/models/:id");
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Embedded family"));
+    expect(wrapper.text()).toContain("—");
+    await wrapper
+      .get(`button[aria-label="${t("connections.model.backToModels")}"]`)
+      .trigger("click");
+    await vi.waitFor(() => expect(router.currentRoute.value.query.tab).toBe("models"));
+  });
+
   it("adding a provider route trims its identifier, allows activation and removal", async () => {
     const { wrapper, writes } = await setup();
     await wrapper.get("input[type=text]:not([readonly])").setValue("Draft name");
@@ -158,6 +188,56 @@ describe("model settings screen", () => {
         'button[aria-label="' + t("connections.model.removeRoute") + '"]',
       ).element.disabled,
     ).toBe(true);
+  });
+
+  it("surfaces rejected route mutations and keeps the model and route drafts editable", async () => {
+    const { wrapper } = await setup();
+    const draft = wrapper.get<HTMLInputElement>("input[type=text]:not([readonly])");
+    await draft.setValue("Unsaved model");
+    await pickOption(wrapper.findAllComponents(SelectMenu)[1].get("button"), "OpenRouter");
+    const identifier = wrapper.get<HTMLInputElement>(
+      'input[placeholder="e.g. deepseek/deepseek-v4-pro"]',
+    );
+    await identifier.setValue("vendor/model");
+    server.use(
+      http.post(
+        "/api/models/model/routes",
+        () => HttpResponse.json({ detail: "Already registered" }, { status: 409 }),
+        { once: true },
+      ),
+      http.put("/api/models/model/active-route", () =>
+        HttpResponse.json({ detail: "Unavailable" }, { status: 409 }),
+      ),
+      http.delete("/api/models/model/routes/:route", () =>
+        HttpResponse.json({ detail: "In use" }, { status: 409 }),
+      ),
+    );
+    await button(wrapper, t("connections.model.addRoute")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(t("connections.model.toast.routeAddFailed")),
+    );
+    expect(identifier.element.value).toBe("vendor/model");
+
+    await button(wrapper, t("connections.model.addRoute")).trigger("click");
+    await vi.waitFor(() => expect(wrapper.findAll("input[type=radio]")).toHaveLength(2));
+    const radios = wrapper.findAll("input[type=radio]");
+    await radios[1].setValue();
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(
+        t("connections.model.toast.activeRouteFailed"),
+      ),
+    );
+
+    await wrapper
+      .findAll('button[aria-label="' + t("connections.model.removeRoute") + '"]')[1]
+      .trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(
+        t("connections.model.toast.routeRemoveFailed"),
+      ),
+    );
+    expect(wrapper.findAll("input[type=radio]")).toHaveLength(2);
+    expect(draft.element.value).toBe("Unsaved model");
   });
 
   it("family changes clear an incompatible pending route provider", async () => {

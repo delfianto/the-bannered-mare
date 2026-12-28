@@ -13,5 +13,5 @@ Work through the rows in order. Mark each row complete after its regression chec
 | FE-07 | Done | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming (496 unit and 72 browser cases, check, build) |
 | FE-08 | Done | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions (41 connection cases, check, build) |
 | FE-09 | Done | Separate template editor sections and structured parameter inputs | Verify fragment controls, preview, recursive values, and invalid JSON (42 connection and Workshop cases, check, build) |
-| FE-10 | Pending | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup |
+| FE-10 | Done | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup (502 unit and 72 browser cases, check, build) |
 | FE-11 | Pending | Reassess frontend test coverage | Record aggregate and per-area gaps, with interaction scenarios coverage alone misses |
