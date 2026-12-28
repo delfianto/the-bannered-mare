@@ -51,3 +51,16 @@ class AsyncUnitOfWork:
     async def rollback(self) -> None:
         """Discard every pending change in this unit of work."""
         await self._session.rollback()
+
+    async def release_read(self) -> None:
+        """End a read-only transaction so pooled connections return immediately.
+
+        Uses commit() when no ORM writes are pending so ``expire_on_commit=False``
+        keeps already-loaded instances usable; falls back to rollback() if dirty.
+        """
+        if not self._session.in_transaction():
+            return
+        if self._session.new or self._session.dirty or self._session.deleted:
+            await self._session.rollback()
+        else:
+            await self._session.commit()

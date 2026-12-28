@@ -4,10 +4,17 @@ Pure functions (no service state) used by title generation and reply/tone
 suggestions to build lean prompts from a chat's recent turns.
 """
 
+from __future__ import annotations
+
 import re
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
 from src.chat_message.models import Message, MessageRole
 from src.chat_session.models import Chat
+
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import ChatSnapshot, MessageSnapshot
 
 
 def clean_title(text: str) -> str:
@@ -19,7 +26,11 @@ def clean_title(text: str) -> str:
     return line[:200]
 
 
-def title_transcript(chat: Chat, messages: list[Message], max_chars: int = 1500) -> str:
+def title_transcript(
+    chat: Chat | ChatSnapshot,
+    messages: Sequence[Message | MessageSnapshot],
+    max_chars: int = 1500,
+) -> str:
     """Compact speaker-tagged transcript of the latest turns, for titling."""
     char_name = chat.character.name if chat.character else "Character"
     user_name = chat.persona.name if chat.persona else "User"
@@ -32,7 +43,7 @@ def title_transcript(chat: Chat, messages: list[Message], max_chars: int = 1500)
     return "\n".join(lines)[:max_chars]
 
 
-def persona_hint(chat: Chat, max_chars: int = 240) -> str:
+def persona_hint(chat: Chat | ChatSnapshot, max_chars: int = 240) -> str:
     """A short voice cue for the user's persona, for compact suggestion prompts.
 
     Keeps reply candidates in the user's voice without shipping the whole persona
@@ -48,7 +59,10 @@ def persona_hint(chat: Chat, max_chars: int = 240) -> str:
 
 
 def recent_transcript(
-    chat: Chat, messages: list[Message], turns: int = 4, per_msg: int = 600
+    chat: Chat | ChatSnapshot,
+    messages: Sequence[Message | MessageSnapshot],
+    turns: int = 4,
+    per_msg: int = 600,
 ) -> str:
     """Compact recent transcript for cheap auxiliary calls (tone chips, replies).
 

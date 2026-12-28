@@ -6,13 +6,20 @@ concerns independent of message business logic. Kept as module functions (they
 are stateless — everything comes from the eager-loaded ``Chat``).
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from src.chat_session.models import Chat
 from src.core.exceptions import ValidationError
 from src.model.models import ModelRegistry, ModelRoute
 from src.provider.gateway import ProviderGateway
 
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import ChatSnapshot, ModelSnapshot, RouteSnapshot
 
-def resolve_active_route(model: ModelRegistry) -> ModelRoute:
+
+def resolve_active_route(model: ModelRegistry | ModelSnapshot) -> ModelRoute | RouteSnapshot:
     """The route a canonical model currently resolves to (provider + identifier)."""
     route = model.active_route
     if route is None:
@@ -20,7 +27,7 @@ def resolve_active_route(model: ModelRegistry) -> ModelRoute:
     return route
 
 
-def validate_model_and_key(chat: Chat) -> None:
+def validate_model_and_key(chat: Chat | ChatSnapshot) -> None:
     """Validate that the chat has a model whose active route's provider is keyed."""
     if not chat.model:
         raise ValidationError("Chat does not have a valid model assigned.")
@@ -32,7 +39,7 @@ def validate_model_and_key(chat: Chat) -> None:
         )
 
 
-def build_gateway(chat: Chat) -> ProviderGateway:
+def build_gateway(chat: Chat | ChatSnapshot) -> ProviderGateway:
     """Gateway from the main model's active route + optional preset params."""
     if chat.model is None:
         raise ValidationError("Chat does not have a valid model assigned.")
@@ -43,7 +50,9 @@ def build_gateway(chat: Chat) -> ProviderGateway:
     )
 
 
-def build_task_gateway(chat: Chat, *, minimize_reasoning: bool = False) -> ProviderGateway:
+def build_task_gateway(
+    chat: Chat | ChatSnapshot, *, minimize_reasoning: bool = False
+) -> ProviderGateway:
     """Gateway for auxiliary calls (titles, suggestions). Uses the chat's task
     model, falling back to the main model, at model defaults (no RP preset).
 

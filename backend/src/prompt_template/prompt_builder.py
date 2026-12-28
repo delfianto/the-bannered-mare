@@ -2,8 +2,9 @@
 
 import math
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from src.character.models import Character
 from src.chat_session.models import Chat
@@ -16,6 +17,16 @@ from src.persona.models import Persona
 from src.prompt_template.models import PromptTemplate
 from src.prompt_template.repository import PromptTemplateRepository
 from src.templating import TemplateContext, TemplateService
+
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import (
+        CharacterSnapshot,
+        ChatSnapshot,
+        MessageSnapshot,
+        ModelFamilySnapshot,
+        PersonaSnapshot,
+        PromptTemplateSnapshot,
+    )
 
 logger = get_logger(__name__)
 
@@ -74,20 +85,47 @@ class PromptBuilder:
         self.template_repo = template_repo
         self.template_service = template_service or TemplateService()
 
+    def load_default_template_and_release(self) -> PromptTemplate | None:
+        """Load the default template and immediately release the sync read transaction."""
+        try:
+            template = self.template_repo.find_default()
+            if template is not None:
+                # Touch template_fragments + fragment before ending the transaction so
+                # snapshot conversion never triggers a lazy load after rollback.
+                for tf in template.template_fragments or []:
+                    _ = tf.position, tf.depth
+                    if tf.fragment is not None:
+                        _ = tf.fragment.content
+                _ = (
+                    template.system_template,
+                    template.components_enabled,
+                    template.component_order,
+                    template.max_history_tokens,
+                )
+                self.template_repo.db.expunge(template)
+            return template
+        finally:
+            if self.template_repo.db.in_transaction():
+                self.template_repo.db.rollback()
+
     def build_api_messages(
         self,
-        chat: Chat,
-        messages: list[Message],
-        persona: Persona | None = None,
+        chat: Chat | ChatSnapshot,
+        messages: Sequence[Message | MessageSnapshot],
+        persona: Persona | PersonaSnapshot | None = None,
         activated_lore: list[ActivatedEntry] | None = None,
         rag_results: list[Any] | None = None,
     ) -> list[dict[str, Any]]:
         """Build message array for API call based on chat context and template"""
-        template = chat.template
+        template: PromptTemplate | PromptTemplateSnapshot | None = chat.template
         if not template and chat.model:
             template = chat.model.template
         if not template:
-            template = self.template_repo.find_default()
+            template = (
+                self.template_repo.find_default()
+                if isinstance(chat, Chat)
+                else chat.fallback_template
+            )
 
         if not template:
             return self._build_fallback_messages(chat, messages)
@@ -190,7 +228,10 @@ class PromptBuilder:
         return api_messages
 
     def _resolve_system_prompt(
-        self, character: Character, template: PromptTemplate, context: TemplateContext
+        self,
+        character: Character | CharacterSnapshot,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        context: TemplateContext,
     ) -> str:
         """Resolve system prompt: character.system_prompt overrides template.system_template."""
         if character.system_prompt:
@@ -198,7 +239,10 @@ class PromptBuilder:
         return self.template_service.render(template.system_template, context)
 
     def _build_fragments(
-        self, template: PromptTemplate, context: TemplateContext, position: str
+        self,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        context: TemplateContext,
+        position: str,
     ) -> list[dict[str, Any]]:
         """Render attached prompt fragments at a given injection position."""
         if not hasattr(template, "template_fragments") or not template.template_fragments:
@@ -212,7 +256,9 @@ class PromptBuilder:
         return messages
 
     def _build_depth_fragments(
-        self, template: PromptTemplate, context: TemplateContext
+        self,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        context: TemplateContext,
     ) -> list[DepthInjection]:
         """Render `at_depth` prompt fragments (drift reminders) into depth injections."""
         if not getattr(template, "template_fragments", None):
@@ -279,7 +325,7 @@ class PromptBuilder:
             return text
 
     def _build_character_context(
-        self, character: Character, context: TemplateContext
+        self, character: Character | CharacterSnapshot, context: TemplateContext
     ) -> list[dict[str, Any]]:
         """Build character context (description, personality)"""
         content = []
@@ -298,7 +344,7 @@ class PromptBuilder:
         return [{"role": "system", "content": "\n".join(content)}]
 
     def _build_scenario(
-        self, character: Character, context: TemplateContext
+        self, character: Character | CharacterSnapshot, context: TemplateContext
     ) -> list[dict[str, Any]]:
         """Build scenario context"""
         if not character.scenario:
@@ -306,7 +352,9 @@ class PromptBuilder:
         rendered = self._render_safe(character.scenario, context, field_name="scenario")
         return [{"role": "system", "content": f"Scenario: {rendered}"}]
 
-    def _build_persona_context(self, persona: Persona | None) -> list[dict[str, Any]]:
+    def _build_persona_context(
+        self, persona: Persona | PersonaSnapshot | None
+    ) -> list[dict[str, Any]]:
         """Build user persona context"""
         if not persona or not persona.description:
             return []
@@ -338,7 +386,7 @@ class PromptBuilder:
         return turns
 
     def _build_example_dialogues(
-        self, character: Character, context: TemplateContext
+        self, character: Character | CharacterSnapshot, context: TemplateContext
     ) -> list[dict[str, Any]]:
         """Build example dialogues from character data, split into per-speaker
         turns and macro-rendered like every other character-authored field."""
@@ -360,7 +408,7 @@ class PromptBuilder:
         return sum(tokenizer.count(m["content"]) + _PER_MESSAGE_OVERHEAD for m in messages)
 
     @staticmethod
-    def _reserved_output(chat: Chat) -> int:
+    def _reserved_output(chat: Chat | ChatSnapshot) -> int:
         """Tokens to hold back for the model's reply.
 
         Uses the resolved max-output param (preset > per-model override > family
@@ -387,8 +435,8 @@ class PromptBuilder:
 
     @staticmethod
     def _history_budget(
-        template: PromptTemplate,
-        family: ModelFamily | None,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        family: ModelFamily | ModelFamilySnapshot | None,
         *,
         non_history_tokens: int,
         reserved_output: int,
@@ -410,9 +458,9 @@ class PromptBuilder:
 
     def _build_chat_history(
         self,
-        messages: list[Message],
+        messages: Sequence[Message | MessageSnapshot],
         max_tokens: int,
-        family: ModelFamily | None = None,
+        family: ModelFamily | ModelFamilySnapshot | None = None,
         depth_injections: list[DepthInjection] | None = None,
     ) -> list[dict[str, Any]]:
         """Build chat history within ``max_tokens`` + depth-injected reminders (lore + fragments).
@@ -460,13 +508,19 @@ class PromptBuilder:
 
         return history
 
-    def _build_post_history_instructions(self, character: Character) -> list[dict[str, Any]]:
+    def _build_post_history_instructions(
+        self, character: Character | CharacterSnapshot
+    ) -> list[dict[str, Any]]:
         """Build post-history instructions (jailbreaks, specific RP rules)"""
         if not character.post_history_instructions:
             return []
         return [{"role": "system", "content": character.post_history_instructions}]
 
-    def _build_fallback_messages(self, chat: Chat, messages: list[Message]) -> list[dict[str, Any]]:
+    def _build_fallback_messages(
+        self,
+        chat: Chat | ChatSnapshot,
+        messages: Sequence[Message | MessageSnapshot],
+    ) -> list[dict[str, Any]]:
         """Fallback basic message construction if no template exists"""
         api_messages = []
 

@@ -134,6 +134,16 @@ class RAGSettings(BaseModel):
     vchordrq_max_scan_tuples: int | None = None
 
 
+class ChatSettings(BaseModel):
+    """Chat generation coordination settings"""
+
+    generation_claim_ttl_seconds: int = Field(
+        default=300,
+        ge=1,
+        description="Lease duration (seconds) before an abandoned generation claim expires",
+    )
+
+
 class DiscoveryCacheSettings(BaseModel):
     """In-process cache for auto-detected provider model lists (Ollama/LM Studio).
 
@@ -187,6 +197,9 @@ class Settings(BaseSettings):
 
     # RAG
     rag: RAGSettings = RAGSettings()
+
+    # Chat generation coordination
+    chat: ChatSettings = ChatSettings()
 
     # Local provider auto-detection
     discovery_cache: DiscoveryCacheSettings = DiscoveryCacheSettings()

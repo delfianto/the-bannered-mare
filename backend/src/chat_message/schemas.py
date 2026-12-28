@@ -74,6 +74,7 @@ class AlternativeResponse(BaseModel):
     message_id: str
     content: str
     token_count: int | None = None
+    reasoning_content: str | None = None
     ordinal: int
     created_at: datetime
 

@@ -171,6 +171,13 @@ class LoreService:
 
         return activate_entries(all_entries, scan_text, token_budget, self.tokenizer)
 
+    def release_read_transaction(self) -> None:
+        """End any open read transaction on the sync session so pooled connections
+        are returned before waiting on external LLM or embedding calls."""
+        db = self.lore_repo.db
+        if db.in_transaction():
+            db.rollback()
+
     def get_entries_by_position(
         self,
         character_id: str,

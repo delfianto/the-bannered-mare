@@ -2,10 +2,10 @@
 
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.chat_message.models import Message
+from src.chat_message.models import ChatGenerationClaim, Message
 from src.core.persistence.base_repository_async import AsyncBaseRepository
 from src.core.persistence.models import MessageAlternative
 
@@ -42,6 +42,48 @@ class AsyncMessageAlternativeRepository(AsyncBaseRepository[MessageAlternative])
         )
         result = await self.db.execute(stmt)
         return result.scalar_one()
+
+    async def next_ordinal(self, message_id: str) -> int:
+        """Return the next monotonic alternative ordinal for a message (caller holds lock)."""
+        stmt = select(func.coalesce(func.max(MessageAlternative.ordinal), -1) + 1).where(
+            MessageAlternative.message_id == message_id
+        )
+        result = await self.db.execute(stmt)
+        return int(result.scalar_one())
+
+
+class AsyncGenerationClaimRepository:
+    """Async repository for per-chat generation leases."""
+
+    def __init__(self, db: AsyncSession):
+        self.db = db
+
+    async def find_by_chat_id(self, chat_id: str) -> ChatGenerationClaim | None:
+        stmt = (
+            select(ChatGenerationClaim)
+            .where(ChatGenerationClaim.chat_id == chat_id)
+            .execution_options(populate_existing=True)
+        )
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def create(self, claim: ChatGenerationClaim) -> ChatGenerationClaim:
+        self.db.add(claim)
+        await self.db.flush()
+        return claim
+
+    async def delete(self, claim: ChatGenerationClaim) -> None:
+        await self.db.delete(claim)
+        await self.db.flush()
+
+    async def delete_by_chat_id_and_claim_id(self, chat_id: str, claim_id: str) -> bool:
+        stmt = delete(ChatGenerationClaim).where(
+            ChatGenerationClaim.chat_id == chat_id,
+            ChatGenerationClaim.claim_id == claim_id,
+        )
+        result = await self.db.execute(stmt)
+        await self.db.flush()
+        return bool(getattr(result, "rowcount", 0))
 
 
 class AsyncMessageRepository(AsyncBaseRepository[Message]):
@@ -112,6 +154,18 @@ class AsyncMessageRepository(AsyncBaseRepository[Message]):
     async def find_by_id_in_chat(self, message_id: str, chat_id: str) -> Message | None:
         """Find a specific message by ID within a chat"""
         stmt = select(Message).where(Message.id == message_id, Message.chat_id == chat_id)
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def lock_by_id_in_chat(self, message_id: str, chat_id: str) -> Message | None:
+        """Load and row-lock a message on PostgreSQL (serializes alternative ordinal allocation)."""
+        stmt = (
+            select(Message)
+            .where(Message.id == message_id, Message.chat_id == chat_id)
+            .execution_options(populate_existing=True)
+        )
+        if self.db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
         result = await self.db.execute(stmt)
         return result.scalars().first()
 

@@ -22,7 +22,17 @@ class AsyncChatRepository(AsyncBaseRepository[Chat]):
         """Initialize async Chat repository"""
         super().__init__(db, Chat)
 
-    async def find_by_id_with_relations(self, chat_id: str) -> Chat | None:
+    async def lock_by_id(self, chat_id: str) -> Chat | None:
+        """Load and row-lock a chat on PostgreSQL so mutations within it serialize."""
+        stmt = select(Chat).where(Chat.id == chat_id).execution_options(populate_existing=True)
+        if self.db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def find_by_id_with_relations(
+        self, chat_id: str, *, populate_existing: bool = False
+    ) -> Chat | None:
         """
         Find chat by ID with all relations eagerly loaded.
 
@@ -60,6 +70,8 @@ class AsyncChatRepository(AsyncBaseRepository[Chat]):
                 joinedload(Chat.preset),
             )
         )
+        if populate_existing:
+            stmt = stmt.execution_options(populate_existing=True)
         result = await self.db.execute(stmt)
         return result.scalars().first()
 

@@ -1,5 +1,5 @@
 """Message model for chat conversations"""
 
-from src.core.persistence import Message, MessageRole
+from src.core.persistence import ChatGenerationClaim, Message, MessageRole
 
-__all__ = ["Message", "MessageRole"]
+__all__ = ["ChatGenerationClaim", "Message", "MessageRole"]

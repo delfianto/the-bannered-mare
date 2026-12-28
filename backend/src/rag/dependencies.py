@@ -64,6 +64,7 @@ async def get_retrieval_service(
         embedding_repo,
         data_bank_repo,
         rerank_service,
+        release_read_transactions=True,
     )
 
 

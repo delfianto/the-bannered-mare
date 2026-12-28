@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import StreamingResponse
 
+from src.chat_message.completion_runner import close_async_iter
 from src.chat_message.dependencies import ChatMessageServiceDep
 from src.chat_message.llm_audit import classify_error
 from src.chat_message.schemas import (
@@ -120,13 +121,12 @@ def _handle_streaming(
     content: str | None,
 ) -> StreamingResponse:
     async def event_generator():
+        stream_iterator = (
+            service.regenerate_stream(chat_id)
+            if content is None
+            else service.send_message_stream(chat_id, content)
+        )
         try:
-            stream_iterator = (
-                service.regenerate_stream(chat_id)
-                if content is None
-                else service.send_message_stream(chat_id, content)
-            )
-
             async for event in stream_iterator:
                 if await request.is_disconnected():
                     return
@@ -143,6 +143,8 @@ def _handle_streaming(
             )
             error_event = StreamEvent(type="error", message=message, code=code)
             yield f"data: {json.dumps(stream_event_to_dict(error_event))}\n\n"
+        finally:
+            await close_async_iter(stream_iterator)
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 

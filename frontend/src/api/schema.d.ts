@@ -1825,6 +1825,8 @@ export interface components {
       content: string;
       /** Token Count */
       token_count?: number | null;
+      /** Reasoning Content */
+      reasoning_content?: string | null;
       /** Ordinal */
       ordinal: number;
       /**

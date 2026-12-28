@@ -16,6 +16,7 @@ from jinja2.sandbox import SandboxedEnvironment
 
 if TYPE_CHECKING:
     from src.character.models import Character
+    from src.chat_message.snapshot import CharacterSnapshot, ChatSnapshot, PersonaSnapshot
     from src.chat_session.models import Chat
     from src.persona.models import Persona
 
@@ -27,9 +28,9 @@ class TemplateContext:
 
     def __init__(
         self,
-        character: Character,
-        persona: Persona | None,
-        chat: Chat,
+        character: Character | CharacterSnapshot,
+        persona: Persona | PersonaSnapshot | None,
+        chat: Chat | ChatSnapshot,
     ):
         self.character = character
         self.persona = persona

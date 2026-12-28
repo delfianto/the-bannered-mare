@@ -5,13 +5,26 @@
 # pyright: reportImportCycles=false
 from __future__ import annotations
 
+from datetime import datetime
 from typing import TYPE_CHECKING, final
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from src.core.persistence.base_model import Base, utc_now
 from src.core.persistence.enums import MessageRole
 from src.core.persistence.models._base import BaseModel
+from src.core.persistence.utils import gen_id
 
 if TYPE_CHECKING:
     from src.core.persistence.models.character import Character
@@ -80,6 +93,9 @@ class MessageAlternative(BaseModel):
     """Alternative response for a message (swipe)"""
 
     __tablename__ = "message_alternatives"
+    __table_args__ = (
+        UniqueConstraint("message_id", "ordinal", name="uq_message_alternatives_message_ordinal"),
+    )
 
     message_id: Mapped[str] = mapped_column(
         String(12),
@@ -92,11 +108,63 @@ class MessageAlternative(BaseModel):
     token_count: Mapped[int | None] = mapped_column(
         Integer, nullable=True, comment="Cached token count"
     )
+    reasoning_content: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="Reasoning/thinking content for this alternative"
+    )
     ordinal: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, comment="Position in the alternatives list (0-based)"
     )
 
     message: Mapped[Message] = relationship(back_populates="alternatives")
+
+
+@final
+class ChatGenerationClaim(Base):
+    """Database-enforced lease ensuring one active generation per chat across workers."""
+
+    __tablename__ = "chat_generation_claims"
+
+    chat_id: Mapped[str] = mapped_column(
+        String(12),
+        ForeignKey("chats.id", ondelete="CASCADE"),
+        primary_key=True,
+        comment="Chat currently leased for generation",
+    )
+    claim_id: Mapped[str] = mapped_column(
+        String(12),
+        default=gen_id,
+        unique=True,
+        nullable=False,
+        comment="Unique owner token for this generation attempt",
+    )
+    source_message_id: Mapped[str] = mapped_column(
+        String(12),
+        ForeignKey("messages.id", ondelete="CASCADE"),
+        nullable=False,
+        comment="Turn this generation responds to",
+    )
+    target_message_id: Mapped[str | None] = mapped_column(
+        String(12),
+        ForeignKey("messages.id", ondelete="CASCADE"),
+        nullable=True,
+        comment="Existing assistant message being regenerated, or NULL for a new reply",
+    )
+    expected_revision: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        comment="Chat transcript_revision required when finalizing this generation",
+    )
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=utc_now,
+        nullable=False,
+        comment="When this generation claim was acquired (UTC)",
+    )
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        comment="When an abandoned generation claim becomes eligible for recovery (UTC)",
+    )
 
 
 @final
@@ -185,6 +253,13 @@ class Chat(BaseModel):
         String(100),
         nullable=True,
         comment="Name of the most recently applied profile (provenance snapshot, not an FK)",
+    )
+    transcript_revision: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+        nullable=False,
+        comment="Monotonic counter incremented on every transcript mutation in this chat",
     )
 
     character: Mapped[Character] = relationship(back_populates="chats")

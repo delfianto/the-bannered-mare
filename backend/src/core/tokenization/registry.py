@@ -4,6 +4,10 @@
 module can depend on it without inverting the domain layering.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from src.core.logging import get_logger
 from src.core.persistence.models import ModelFamily
 from src.core.tokenization.backends import (
@@ -19,12 +23,15 @@ from src.core.tokenization.specs import (
     default_spec_for,
 )
 
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import ModelFamilySnapshot
+
 logger = get_logger(__name__)
 
 _CACHE: dict[str, Tokenizer] = {}
 
 
-def get_tokenizer(family: ModelFamily | None) -> Tokenizer:
+def get_tokenizer(family: ModelFamily | ModelFamilySnapshot | None) -> Tokenizer:
     """Cached tokenizer for a model family. Loading a HF tokenizer that turns out
     unreachable/gated degrades to a tiktoken proxy; never raises."""
     key = family.family_identifier if family else ""
@@ -36,7 +43,7 @@ def get_tokenizer(family: ModelFamily | None) -> Tokenizer:
     return tokenizer
 
 
-def _resolve_spec(family: ModelFamily | None) -> TokenizerSpec:
+def _resolve_spec(family: ModelFamily | ModelFamilySnapshot | None) -> TokenizerSpec:
     if family is None:
         return DEFAULT_SPEC
     override = (family.extra_metadata or {}).get("tokenizer")

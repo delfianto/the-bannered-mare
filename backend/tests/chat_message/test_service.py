@@ -517,14 +517,14 @@ class TestChatMessageService:
         assert exc_info.value.status_code == 404
 
     @pytest.mark.asyncio
-    async def test_regenerate_not_assistant(
+    async def test_regenerate_empty_chat_raises_422(
         self,
         async_db_session: AsyncSession,
         db: Session,
         async_sample_character: Any,
         async_sample_model: Any,
     ) -> None:
-        """Test regenerate raises 400 when last message is not from assistant."""
+        """Regenerating a chat with no messages raises 422."""
         from src.core.exceptions import BanneredMareException
 
         chat = Chat(
@@ -534,24 +534,217 @@ class TestChatMessageService:
         )
         async_db_session.add(chat)
         await async_db_session.commit()
-        await async_db_session.refresh(chat)
 
-        # Only a user message, no assistant reply yet
-        msg = Message(chat_id=chat.id, role=MessageRole.USER, content="Hello")
-        async_db_session.add(msg)
-        await async_db_session.commit()
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+        )
 
-        message_repo = AsyncMessageRepository(async_db_session)
-        chat_repo = AsyncChatRepository(async_db_session)
-        template_repo = PromptTemplateRepository(db)
-        prompt_builder = PromptBuilder(template_repo)
-        service = ChatMessageService(message_repo, chat_repo, prompt_builder)
-
-        with pytest.raises(BanneredMareException) as exc_info:
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            pytest.raises(BanneredMareException) as exc_info,
+        ):
             await service.regenerate(chat.id)
 
         assert exc_info.value.status_code == 422
-        assert "not from assistant" in exc_info.value.message
+        assert "No messages" in exc_info.value.message
+
+    @pytest.mark.asyncio
+    async def test_regenerate_blocking_on_user_turn_recovers_reply(
+        self,
+        async_db_session: AsyncSession,
+        db: Session,
+        async_sample_character: Any,
+        async_sample_model: Any,
+    ) -> None:
+        """Blocking regenerate shares streaming's dangling-user-turn recovery."""
+        chat = Chat(
+            title="Chat",
+            character_id=async_sample_character.id,
+            model_id=async_sample_model.id,
+        )
+        async_db_session.add(chat)
+        await async_db_session.commit()
+        await async_db_session.refresh(chat)
+
+        async_db_session.add(Message(chat_id=chat.id, role=MessageRole.USER, content="Hello"))
+        await async_db_session.commit()
+
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+        )
+
+        reply = CompletionResponse(
+            content="Recovered reply", finish_reason="stop", usage=TokenUsage()
+        )
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            patch("src.chat_message.gateway_factory.ProviderGateway") as mock_gateway_class,
+        ):
+            mock_client = AsyncMock()
+            mock_client.chat_completion.return_value = reply
+            mock_gateway_class.return_value = mock_client
+
+            created = await service.regenerate(chat.id)
+
+        assert created.role == MessageRole.ASSISTANT
+        assert created.content == "Recovered reply"
+
+        from sqlalchemy import select
+
+        rows = list(
+            (
+                await async_db_session.execute(
+                    select(Message).where(Message.chat_id == chat.id).order_by(Message.created_at)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        assert [(m.role, m.content) for m in rows] == [
+            (MessageRole.USER, "Hello"),
+            (MessageRole.ASSISTANT, "Recovered reply"),
+        ]
+
+    @pytest.mark.asyncio
+    async def test_alternatives_persist_and_clear_reasoning(
+        self,
+        async_db_session: AsyncSession,
+        db: Session,
+        async_sample_character: Any,
+        async_sample_model: Any,
+    ) -> None:
+        """Swiping restores matching reasoning and clears reasoning for legacy alternatives."""
+        from src.chat_message.repository_async import AsyncMessageAlternativeRepository
+        from src.core.persistence.models import MessageAlternative
+
+        chat = Chat(
+            title="Chat",
+            character_id=async_sample_character.id,
+            model_id=async_sample_model.id,
+        )
+        async_db_session.add(chat)
+        await async_db_session.commit()
+        user_msg = Message(chat_id=chat.id, role=MessageRole.USER, content="Hello")
+        assistant_msg = Message(
+            chat_id=chat.id,
+            role=MessageRole.ASSISTANT,
+            content="First reply",
+            token_count=2,
+            reasoning_content="First thought",
+        )
+        async_db_session.add_all([user_msg, assistant_msg])
+        await async_db_session.commit()
+
+        alt_repo = AsyncMessageAlternativeRepository(async_db_session)
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+            alt_repo=alt_repo,
+        )
+        second = CompletionResponse(
+            content="Second reply",
+            reasoning="Second thought",
+            finish_reason="stop",
+            usage=TokenUsage(output_tokens=3),
+        )
+        with (
+            patch.object(Provider, "has_api_key", return_value=True),
+            patch("src.chat_message.gateway_factory.ProviderGateway") as mock_gateway_class,
+        ):
+            mock_client = AsyncMock()
+            mock_client.chat_completion.return_value = second
+            mock_gateway_class.return_value = mock_client
+            await service.regenerate(chat.id)
+
+        alts = await service.list_alternatives(chat.id, assistant_msg.id)
+        assert [(a.ordinal, a.content, a.reasoning_content) for a in alts] == [
+            (0, "First reply", "First thought"),
+            (1, "Second reply", "Second thought"),
+        ]
+
+        # Insert a legacy alternative with no recorded reasoning.
+        legacy = MessageAlternative(
+            message_id=assistant_msg.id,
+            content="Legacy reply",
+            token_count=2,
+            reasoning_content=None,
+            ordinal=2,
+        )
+        async_db_session.add(legacy)
+        await async_db_session.commit()
+
+        # Activate original -> restores First thought.
+        restored = await service.activate_alternative(chat.id, assistant_msg.id, alts[0].id)
+        assert (restored.content, restored.reasoning_content) == ("First reply", "First thought")
+
+        # Activate legacy -> clears stale reasoning.
+        cleared = await service.activate_alternative(chat.id, assistant_msg.id, legacy.id)
+        assert (cleared.content, cleared.reasoning_content) == ("Legacy reply", None)
+
+    @pytest.mark.asyncio
+    async def test_stale_generation_and_expired_claim_recovery(
+        self,
+        async_db_session: AsyncSession,
+        db: Session,
+        async_sample_character: Any,
+        async_sample_model: Any,
+    ) -> None:
+        """An edit during generation rejects the stale reply; an expired claim is recovered."""
+        from datetime import UTC, datetime, timedelta
+
+        from src.chat_message.models import ChatGenerationClaim
+        from src.core.exceptions import ConflictError
+
+        chat = Chat(
+            title="Chat",
+            character_id=async_sample_character.id,
+            model_id=async_sample_model.id,
+        )
+        async_db_session.add(chat)
+        await async_db_session.commit()
+        user_msg = Message(chat_id=chat.id, role=MessageRole.USER, content="Original prompt")
+        async_db_session.add(user_msg)
+        await async_db_session.commit()
+
+        service = ChatMessageService(
+            AsyncMessageRepository(async_db_session),
+            AsyncChatRepository(async_db_session),
+            PromptBuilder(PromptTemplateRepository(db)),
+        )
+
+        # Simulate an abandoned expired claim — the next claim recovers it.
+        async_db_session.add(
+            ChatGenerationClaim(
+                chat_id=chat.id,
+                claim_id="expired00001",
+                source_message_id=user_msg.id,
+                expected_revision=0,
+                started_at=datetime.now(UTC) - timedelta(minutes=10),
+                expires_at=datetime.now(UTC) - timedelta(minutes=1),
+            )
+        )
+        await async_db_session.commit()
+
+        with patch.object(Provider, "has_api_key", return_value=True):
+            plan = await service.coordinator.claim_send(chat.id, "New prompt")
+
+        # Edit the prompt while generation is in flight.
+        await service.edit_message(chat.id, plan.source_message_id, "Edited prompt")
+
+        with pytest.raises(ConflictError) as exc_info:
+            await service.coordinator.finalize_reply(
+                plan, content="Stale answer", reasoning=None, token_count=2
+            )
+        assert exc_info.value.status_code == 409
+        assert exc_info.value.detail == {"code": "stale_generation"}
+
+        # Claim was released so a retry succeeds cleanly.
+        assert await service.claim_repo.find_by_chat_id(chat.id) is None
 
     @pytest.mark.asyncio
     async def test_regenerate_blocking_surfaces_filtered_reply(

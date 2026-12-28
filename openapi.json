@@ -6067,6 +6067,17 @@
             ],
             "title": "Token Count"
           },
+          "reasoning_content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Content"
+          },
           "ordinal": {
             "type": "integer",
             "title": "Ordinal"

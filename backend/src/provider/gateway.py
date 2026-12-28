@@ -6,9 +6,11 @@ request → send → adapter parses the response). The pure request-shaping live
 (status → domain-exception mapping), so each is testable on its own.
 """
 
+from __future__ import annotations
+
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
@@ -19,6 +21,9 @@ from src.provider.adapters.base import ProviderAdapter
 from src.provider.http_errors import map_http_error
 from src.provider.models import Provider
 from src.provider.parameters import resolve_effective_parameters, should_minimize_reasoning
+
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import ModelSnapshot, ProviderSnapshot
 
 
 class ProviderGateway:
@@ -31,8 +36,8 @@ class ProviderGateway:
 
     def __init__(
         self,
-        provider: Provider,
-        registry: ModelRegistry,
+        provider: Provider | ProviderSnapshot,
+        registry: ModelRegistry | ModelSnapshot,
         model_identifier: str,
         preset_parameters: dict[str, Any] | None = None,
         minimize_reasoning: bool = False,

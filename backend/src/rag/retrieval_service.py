@@ -39,6 +39,8 @@ class RetrievalService:
         data_bank_repo: DataBankRepository,
         rerank_service: RerankService | None = None,
         uow: AsyncUnitOfWork | None = None,
+        *,
+        release_read_transactions: bool = False,
     ):
         self.embedding_service = embedding_service
         self.embedding_repo = embedding_repo
@@ -47,6 +49,8 @@ class RetrievalService:
         # Owns the embedding-write transaction boundary; wraps the async session the
         # embedding repo uses. Fallback keeps direct construction (tests) valid.
         self.uow = uow or AsyncUnitOfWork(embedding_repo.db)
+        # True in production DI so read transactions close before embedding/reranking.
+        self._release_read_transactions = release_read_transactions
 
     async def retrieve(
         self,
@@ -67,21 +71,24 @@ class RetrievalService:
 
         # find_by_scope is a synchronous (psycopg2) query run once per scope;
         # gather them in one worker thread so the loop isn't blocked on each.
-        def _gather_scoped_entries() -> list[DataBankEntry]:
+        def _gather_scoped_entry_ids() -> list[str]:
             gathered: list[DataBankEntry] = []
-            for scope in scopes:
-                if scope == "character" and character_id:
-                    gathered.extend(
-                        self.data_bank_repo.find_by_scope(scope, character_id=character_id)
-                    )
-                elif scope == "chat":
-                    gathered.extend(self.data_bank_repo.find_by_scope(scope, chat_id=chat_id))
-                else:
-                    gathered.extend(self.data_bank_repo.find_by_scope(scope))
-            return gathered
+            try:
+                for scope in scopes:
+                    if scope == "character" and character_id:
+                        gathered.extend(
+                            self.data_bank_repo.find_by_scope(scope, character_id=character_id)
+                        )
+                    elif scope == "chat":
+                        gathered.extend(self.data_bank_repo.find_by_scope(scope, chat_id=chat_id))
+                    else:
+                        gathered.extend(self.data_bank_repo.find_by_scope(scope))
+                return [e.id for e in gathered]
+            finally:
+                if self._release_read_transactions and self.data_bank_repo.db.in_transaction():
+                    self.data_bank_repo.db.rollback()
 
-        entries = await to_thread.run_sync(_gather_scoped_entries)
-        data_bank_ids = [e.id for e in entries]
+        data_bank_ids = await to_thread.run_sync(_gather_scoped_entry_ids)
 
         # With a reranker, cast a wide net: pull up to `candidates` hits with no
         # vector similarity floor and let the cross-encoder decide relevance
@@ -94,26 +101,29 @@ class RetrievalService:
             search_limit = max_results
             search_threshold = threshold
 
-        rows = await self.embedding_repo.search_similar(
-            query_embedding=query_vec,
-            chat_id=chat_id,
-            data_bank_ids=data_bank_ids,
-            limit=search_limit,
-            threshold=search_threshold,
-            epsilon=settings.rag.vchordrq_epsilon,
-            max_scan_tuples=settings.rag.vchordrq_max_scan_tuples,
-        )
-
-        chunks = [
-            RetrievedChunk(
-                content=row["content"],
-                source_type=row["source_type"],
-                source_id=row["source_id"],
-                score=row["score"],
-                chunk_index=row["chunk_index"],
+        try:
+            rows = await self.embedding_repo.search_similar(
+                query_embedding=query_vec,
+                chat_id=chat_id,
+                data_bank_ids=data_bank_ids,
+                limit=search_limit,
+                threshold=search_threshold,
+                epsilon=settings.rag.vchordrq_epsilon,
+                max_scan_tuples=settings.rag.vchordrq_max_scan_tuples,
             )
-            for row in rows
-        ]
+            chunks = [
+                RetrievedChunk(
+                    content=row["content"],
+                    source_type=row["source_type"],
+                    source_id=row["source_id"],
+                    score=row["score"],
+                    chunk_index=row["chunk_index"],
+                )
+                for row in rows
+            ]
+        finally:
+            if self._release_read_transactions and self.embedding_repo.db.in_transaction():
+                await self.embedding_repo.db.rollback()
 
         if rerank_service is not None and chunks:
             chunks = await self._rerank(

@@ -5,17 +5,22 @@ the model registry + preset overrides — unit-testable without constructing a
 gateway or mocking a provider.
 """
 
+from __future__ import annotations
+
 import logging
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from src.core.persistence.enums import ReasoningMode
 from src.model.models import ModelRegistry
+
+if TYPE_CHECKING:
+    from src.chat_message.snapshot import ModelSnapshot
 
 logger = logging.getLogger(__name__)
 
 
 def resolve_effective_parameters(
-    registry: ModelRegistry, preset_parameters: dict[str, Any] | None
+    registry: ModelRegistry | ModelSnapshot, preset_parameters: dict[str, Any] | None
 ) -> dict[str, Any]:
     """Merge ModelFamily defaults → Model overrides → Preset overrides."""
     effective_params: dict[str, Any] = {}
@@ -59,7 +64,9 @@ def resolve_effective_parameters(
     return effective_params
 
 
-def should_minimize_reasoning(registry: ModelRegistry, minimize_reasoning: bool) -> bool:
+def should_minimize_reasoning(
+    registry: ModelRegistry | ModelSnapshot, minimize_reasoning: bool
+) -> bool:
     """Whether to signal reasoning-off to the adapter for this call.
 
     Only when the caller requested it AND the family's declared reasoning is
