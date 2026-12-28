@@ -40,25 +40,49 @@ const groups = [
     ],
   },
   {
-    links: [{ to: "/workshop", label: "nav.workshop", icon: "i-lucide-cable" }],
+    label: "nav.workshop",
+    links: [
+      { to: "/loadouts", label: "nav.profiles", icon: "i-lucide-layers" },
+      { to: "/loadouts?tab=templates", label: "nav.prompts", icon: "i-lucide-file-text" },
+      {
+        to: "/loadouts?tab=presets",
+        label: "connections.tabs.presets",
+        icon: "i-lucide-sliders-horizontal",
+      },
+      { to: "/connections", label: "nav.connections", icon: "i-lucide-cable" },
+    ],
   },
 ];
 
 function isActive(to: string) {
   if (to === "/") return route.path === "/";
-  if (to === "/loadouts?tab=personas") {
-    return route.path === "/loadouts" && route.query.tab === "personas";
-  }
-  if (to === "/workshop") {
+  const tab = route.query.tab;
+  if (to === "/loadouts?tab=personas") return route.path === "/loadouts" && tab === "personas";
+  if (to === "/loadouts?tab=templates") {
     return (
-      route.path === to ||
-      route.path === "/connections" ||
-      (route.path === "/loadouts" && route.query.tab !== "personas") ||
-      (route.query.tab === "logs" && route.path === "/settings") ||
-      route.path.startsWith("/settings/")
+      (route.path === "/loadouts" && (tab === "templates" || tab === "fragments")) ||
+      route.path.startsWith("/settings/templates/") ||
+      route.path.startsWith("/settings/fragments/")
     );
   }
-  if (to === "/settings") return route.path === to && route.query.tab !== "logs";
+  if (to === "/loadouts?tab=presets") {
+    return (
+      (route.path === "/loadouts" && tab === "presets") ||
+      route.path.startsWith("/settings/presets/")
+    );
+  }
+  if (to === "/loadouts") {
+    return (
+      route.path === to &&
+      tab !== "personas" &&
+      tab !== "presets" &&
+      tab !== "templates" &&
+      tab !== "fragments"
+    );
+  }
+  if (to === "/connections") {
+    return route.path === to || /^\/settings\/(providers|models|model-families)\//.test(route.path);
+  }
   return route.path === to || route.path.startsWith(to + "/");
 }
 
@@ -127,10 +151,11 @@ const favorites = computed(() => {
           <RouterLink
             :to="item.to"
             :aria-label="t(item.label)"
-            :aria-current="isActive(item.to) ? 'page' : undefined"
+            :aria-current="isActive(item.to) ? 'page' : 'false'"
             class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-base-300/70"
             :class="[
               collapsed ? 'justify-center' : '',
+              drawer ? '' : 'lg:min-h-9',
               isActive(item.to) ? 'bg-primary/10 text-primary' : 'text-foreground',
             ]"
             @click="emit('navigate')"
@@ -227,6 +252,8 @@ const favorites = computed(() => {
         <RouterLink
           @click="emit('navigate')"
           to="/settings"
+          :aria-label="$t('nav.settings')"
+          :aria-current="isActive('/settings') ? 'page' : 'false'"
           class="flex w-full items-center rounded-lg py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-base-300/50 hover:text-foreground"
           :class="[
             collapsed ? 'justify-center px-0' : 'gap-3 px-3',

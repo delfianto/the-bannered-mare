@@ -23,10 +23,26 @@ const activeTab = computed({
     router.replace({ query: { tab } });
   },
 });
+const titleKey = computed(() => {
+  switch (activeTab.value) {
+    case "templates":
+    case "fragments":
+      return "nav.prompts";
+    case "presets":
+      return "connections.tabs.presets";
+    case "personas":
+      return "profiles.tabs.personas";
+    default:
+      return "profiles.title";
+  }
+});
 </script>
 
 <template>
-  <TabbedPageContainer :title="$t('profiles.title')" :subtitle="$t('profiles.subtitle')">
+  <TabbedPageContainer
+    :title="$t(titleKey)"
+    :subtitle="activeTab === 'profiles' ? $t('profiles.subtitle') : undefined"
+  >
     <template #tabs>
       <ProfilesTabs :active-tab="activeTab" @change="activeTab = $event" />
     </template>

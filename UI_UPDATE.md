@@ -400,6 +400,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-11 | Codex | Verified | Cinematic view commit | Shows the latest two turns with an optional scene illustration and portrait. Full history is available on demand and opens automatically for passage links. The draft and message state are shared. 488 unit tests and 54 browser tests passed. |
 | 2026-12-28 | UI-12 | Codex | Verified | Tale branches commit | Transactionally copies the transcript and chapter labels through the chosen turn, optionally substituting a selected alternative. Preserves chapter order and model axes. Bookmarks, chat-scoped memories and subsequent turns are independent. PostgreSQL verifies parent deletion preserves the branch. Branch browser workflow, mock reload, 489 frontend and 1,172 backend unit tests passed. |
 | 2026-12-28 | UI-13 | Codex | Verified | Ambience commit | Rain and hearth are original environmental sounds generated with Sound for this project. Bundled MP3s use a crossfaded loop and load only on request. Includes volume, mute, and stop. Playback stops on tale changes, navigation, backgrounding, or interruption. 58 browser tests passed. |
+| 2026-12-28 | UI-08 follow-up | Codex | Verified | Direct navigation commit | Loadouts, Prompts, Presets and Connections open their lists from the sidebar and mobile menu. Prompts keeps Templates and Fragments together. The existing Workshop URL still opens the original index. |
 
 ## Research and references
 

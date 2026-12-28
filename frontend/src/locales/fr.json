@@ -41,6 +41,7 @@
     "notAvailable": "N/A"
   },
   "nav": {
+    "prompts": "Prompts",
     "play": "Jouer",
     "myTales": "Mes récits",
     "worldBuilding": "Création du monde",

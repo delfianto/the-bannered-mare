@@ -7,7 +7,7 @@ defineProps<{
 
 <template>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-    <header class="shrink-0 px-12 pt-8 pb-4">
+    <header class="shrink-0 px-4 pt-8 sm:px-8 lg:px-12 pb-4">
       <div class="animate-fade-in-up">
         <h1 class="mb-1 font-story text-2xl font-bold tracking-wide text-foreground">
           {{ title }}
@@ -22,7 +22,7 @@ defineProps<{
       <slot name="tabs" />
     </div>
 
-    <div class="flex-1 overflow-y-auto px-12 py-6">
+    <div class="flex-1 overflow-y-auto px-4 py-6 sm:px-8 lg:px-12">
       <slot />
     </div>
   </div>

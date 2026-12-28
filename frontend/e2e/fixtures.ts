@@ -6,6 +6,7 @@ import { profiles } from "../src/mocks/data/profiles";
 import { providers } from "../src/mocks/data/providers";
 import { allModelsMock } from "../src/mocks/data/models-data";
 import { allModelFamiliesMock } from "../src/mocks/data/model-families-data";
+import { promptFragments } from "../src/mocks/data/prompt-fragments";
 import { promptTemplates } from "../src/mocks/data/prompt-templates";
 import { presets } from "../src/mocks/data/presets";
 import { personas } from "../src/mocks/data/personas";
@@ -26,6 +27,7 @@ function createApi(streamServer: Awaited<ReturnType<typeof createStreamServer>>)
     models: allModelsMock,
     families: allModelFamiliesMock,
     templates: promptTemplates,
+    fragments: promptFragments,
     presets,
     personas,
   });
@@ -144,6 +146,7 @@ export const test = base.extend<{ api: BrowserApi }>({
             "/api/models": api.db.models,
             "/api/model-families": api.db.families,
             "/api/prompt-templates/": api.db.templates,
+            "/api/prompt-fragments/": api.db.fragments,
             "/api/presets/": api.db.presets,
             "/api/personas/": api.db.personas,
             "/api/lorebooks": [],

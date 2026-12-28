@@ -298,24 +298,48 @@ test("keeps artwork local to the selected tale and honors the text-only choice",
   await expect(page.getByRole("heading", { name: first.title!, exact: true })).toBeVisible();
 });
 
-test("opens Workshop tools through the same navigation on desktop and mobile", async ({ page }) => {
+test("opens configuration lists directly from desktop and mobile navigation", async ({ page }) => {
   await page.goto("/");
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   const revealNavigation = async () => {
     if (await menu.isVisible()) await menu.click();
   };
+
+  for (const [name, path, heading] of [
+    ["Loadouts", "/loadouts", "Loadouts"],
+    ["Prompts", "/loadouts?tab=templates", "Prompts"],
+    ["Presets", "/loadouts?tab=presets", "Presets"],
+    ["Connections", "/connections", "Connections"],
+    ["Personas", "/loadouts?tab=personas", "Personas"],
+  ]) {
+    await revealNavigation();
+    await page.getByRole("link", { name, exact: true }).click();
+    await expect(page).toHaveURL(path);
+    await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    await revealNavigation();
+    const navigation = page
+      .getByRole("navigation")
+      .filter({ has: page.getByRole("link", { name, exact: true }) });
+    await expect(navigation.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(navigation.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    if (await page.getByRole("dialog", { name: "Menu" }).isVisible())
+      await page.keyboard.press("Escape");
+  }
+
+  await page.goto("/loadouts?tab=templates");
+  await page.getByRole("button", { name: "Fragments", exact: true }).click();
+  await expect(page).toHaveURL("/loadouts?tab=fragments");
   await revealNavigation();
-  await page.getByRole("link", { name: "Workshop", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Workshop" })).toBeVisible();
-  await page.getByRole("link", { name: "Logs", exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\?tab=logs$/);
-  await revealNavigation();
-  await expect(page.getByRole("link", { name: "Workshop" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Prompts", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  await page.getByRole("link", { name: "Personas", exact: true }).click();
-  await expect(page).toHaveURL(/\/loadouts\?tab=personas$/);
+
+  await page.goto("/workshop");
+  await expect(page.getByRole("heading", { name: "Workshop" })).toBeVisible();
 });
 
 test("saves a passage, opens it from Bookmarks after reload and removes it", async ({
