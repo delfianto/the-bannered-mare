@@ -4,7 +4,7 @@ Work through the rows in order. Mark each row complete after its regression chec
 
 | ID | Status | Change | Verification |
 | --- | --- | --- | --- |
-| FE-01 | Pending | Keep a passage edit open when saving fails | Reject a save, preserve the draft, and retry |
+| FE-01 | Done | Keep a passage edit open when saving fails | Reject a save, preserve the draft, and retry (8 component tests, check, build) |
 | FE-02 | Pending | Reconcile sent passage IDs across stream outcomes | Stop after the player turn is saved, then bookmark it |
 | FE-03 | Pending | Render missing character portraits locally | Show usable fallbacks without an external request |
 | FE-04 | Pending | Preserve unsaved identity edits through model route changes | Switch routes while identity and parameters are dirty |

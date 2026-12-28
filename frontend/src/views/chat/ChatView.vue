@@ -698,12 +698,6 @@ async function handleDeleteChat() {
     router.replace({ name: "chats" });
   }
 }
-
-// --- Message Editing ---
-
-async function handleEditMessage(messageId: string, content: string) {
-  await editMessage(messageId, content);
-}
 </script>
 
 <template>
@@ -967,7 +961,7 @@ async function handleEditMessage(messageId: string, content: string) {
               :alternative-count="getAlternativeCount(msg.id)"
               :current-alt-index="getCurrentAltIndex(msg.id)"
               :streaming="isGenerating && msg.id === latestId && msg.role === 'assistant'"
-              @edit="handleEditMessage"
+              :save-passage="editMessage"
               @swipe="handleSwipe"
               @action="handlePassageAction"
             />

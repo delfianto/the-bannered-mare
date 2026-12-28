@@ -1,6 +1,6 @@
-import { afterEach, describe, it, expect } from "vite-plus/test";
+import { afterEach, describe, it, expect, vi } from "vite-plus/test";
 import { nextTick } from "vue";
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import MessageBubble from "../MessageBubble.vue";
 import i18n from "@/i18n";
 import { DEFAULT_PERSONA_PORTRAIT } from "@/utils/avatar";
@@ -30,7 +30,7 @@ function makeMessage(overrides: Partial<Message> = {}): Message {
 
 // Smoke tests on a real risk-surface component. Proves the mount harness
 // carries i18n + the global primitives (AppIcon), and pins the emit contract
-// ChatView depends on (edit / action / swipe).
+// ChatView depends on (action / swipe).
 describe("MessageBubble", () => {
   it("renders an assistant message's content, name, and action buttons", () => {
     const wrapper = mount(MessageBubble, {
@@ -49,15 +49,28 @@ describe("MessageBubble", () => {
     expect(wrapper.emitted("action")?.[0]).toEqual(["abc", "regen"]);
   });
 
-  it("enters inline edit on a user message and emits `edit` with the new content", async () => {
+  it("keeps the draft after a rejected save and closes only after a successful retry", async () => {
+    const savePassage = vi
+      .fn<(id: string, content: string) => Promise<void>>()
+      .mockRejectedValueOnce(new Error("Passage rejected"))
+      .mockResolvedValueOnce(undefined);
     const wrapper = mount(MessageBubble, {
-      props: { message: makeMessage({ id: "u1", role: "user", content: "old" }) },
+      props: { message: makeMessage({ id: "u1", role: "user", content: "old" }), savePassage },
     });
     await wrapper.get(`button[title="${t("chat.actions.edit")}"]`).trigger("click");
     await wrapper.get("textarea").setValue("new tale");
-    const save = wrapper.findAll("button").find((b) => b.text() === t("common.save"));
-    await save!.trigger("click");
-    expect(wrapper.emitted("edit")?.[0]).toEqual(["u1", "new tale"]);
+    const save = () => wrapper.findAll("button").find((b) => b.text() === t("common.save"))!;
+    await save().trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toBe("Passage rejected");
+    expect(wrapper.get("textarea").element.value).toBe("new tale");
+    await save().trigger("click");
+    await flushPromises();
+    expect(savePassage.mock.calls).toEqual([
+      ["u1", "new tale"],
+      ["u1", "new tale"],
+    ]);
+    expect(wrapper.find("textarea").exists()).toBe(false);
   });
 
   it("keeps action markup upright in long-form chat", () => {

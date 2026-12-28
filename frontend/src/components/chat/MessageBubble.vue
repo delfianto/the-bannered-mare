@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, nextTick } from "vue";
+import { ref, computed, nextTick, useId } from "vue";
 import { recoverPersonaPortrait } from "@/utils/avatar";
 import type { Message } from "@/types/chat";
 import NarrativeText from "./NarrativeText.vue";
@@ -24,10 +24,10 @@ const props = defineProps<{
   canChapter?: boolean;
   canBranch?: boolean;
   hasChapter?: boolean;
+  savePassage?: (id: string, content: string) => Promise<void>;
 }>();
 
 const emit = defineEmits<{
-  edit: [messageId: string, content: string];
   swipe: [messageId: string, direction: "left" | "right"];
   action: [messageId: string, action: string];
 }>();
@@ -43,6 +43,9 @@ const isPending = computed(() => props.streaming === true && !props.message.cont
 // Inline edit state
 const isEditing = ref(false);
 const editContent = ref("");
+const saving = ref(false);
+const editError = ref("");
+const editErrorId = useId();
 
 // Alternative counter display
 const hasAlternatives = computed(
@@ -64,6 +67,7 @@ function handleAction(action: string) {
   if (action === "edit") {
     isEditing.value = true;
     editContent.value = props.message.content;
+    editError.value = "";
     if (tools.value) tools.value.open = false;
     void nextTick(() => editor.value?.focus());
   } else {
@@ -71,16 +75,29 @@ function handleAction(action: string) {
   }
 }
 
-function saveEdit() {
+async function saveEdit() {
+  if (saving.value || !props.savePassage) return;
   const trimmed = editContent.value.trim();
-  if (trimmed && trimmed !== props.message.content) {
-    emit("edit", props.message.id, trimmed);
+  if (!trimmed || trimmed === props.message.content) {
+    cancelEdit();
+    return;
   }
-  isEditing.value = false;
-  void nextTick(() => tools.value?.querySelector("summary")?.focus());
+  saving.value = true;
+  editError.value = "";
+  try {
+    await props.savePassage(props.message.id, trimmed);
+  } catch (error) {
+    editError.value = error instanceof Error ? error.message : String(error);
+    void nextTick(() => editor.value?.focus({ preventScroll: true }));
+    return;
+  } finally {
+    saving.value = false;
+  }
+  cancelEdit();
 }
 
 function cancelEdit() {
+  if (saving.value) return;
   isEditing.value = false;
   void nextTick(() => tools.value?.querySelector("summary")?.focus());
 }
@@ -190,19 +207,26 @@ function handleEditKeydown(e: KeyboardEvent) {
             ref="editor"
             v-model="editContent"
             :aria-label="$t('chat.actions.edit')"
+            :aria-describedby="editError ? editErrorId : undefined"
+            :readonly="saving"
             class="w-full resize-none rounded-lg border bg-base-300/40 px-3 py-2 text-sm leading-relaxed text-foreground outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/30"
             rows="4"
             @keydown="handleEditKeydown"
           />
+          <p v-if="editError" :id="editErrorId" role="alert" class="mt-2 text-sm text-error">
+            {{ editError }}
+          </p>
           <div class="mt-2 flex items-center justify-end gap-2">
             <button
               class="rounded-md px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
+              :disabled="saving"
               @click="cancelEdit"
             >
               {{ $t("common.cancel") }}
             </button>
             <button
               class="rounded-md bg-primary px-3 py-1.5 text-xs text-primary-content transition-colors hover:bg-primary/90"
+              :disabled="saving"
               @click="saveEdit"
             >
               {{ $t("common.save") }}
@@ -279,7 +303,7 @@ function handleEditKeydown(e: KeyboardEvent) {
               :style="{ maxHeight: `min(20rem, ${actionsMaxHeight}px)` }"
             >
               <button
-                v-if="isUser"
+                v-if="isUser && savePassage"
                 :title="$t('chat.actions.edit')"
                 class="btn btn-ghost justify-start"
                 @click="handleAction('edit')"
