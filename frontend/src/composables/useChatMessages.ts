@@ -3,7 +3,7 @@ import type { components } from "@/api/schema";
 import { client, extractApiError, streamFetch } from "@/api/client";
 import { useCompletionSignal } from "@/composables/useCompletionSignal";
 import { useCursorList } from "@/composables/useCursorList";
-import type { StreamEvent } from "@/types/chat";
+import { decodeChatStream } from "@/utils/chatStream";
 
 type Message = components["schemas"]["MessageResponse"];
 
@@ -126,105 +126,77 @@ export function useChatMessages(
     return placeholder.id;
   };
 
-  // Helper to process the SSE stream (Shared logic). The empty assistant
-  // placeholder is created by the caller so the bubble shows immediately.
-  const readStream = async (
+  async function readStream(
     response: Response,
     placeholderId: string,
     onStart?: (id: string) => void,
-  ) => {
-    if (!response.body) return;
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-
-    let buffer = "";
-    let streamError: string | null = null;
-    // The backend's `start` event carries the persisted message id; adopt it so
-    // post-stream edits/alternatives target the real row, not the client uuid.
+  ) {
+    if (!response.body) throw new Error("Missing response stream");
     let currentId = placeholderId;
 
     try {
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
+      for await (const event of decodeChatStream(response.body)) {
+        // Find the row again for each event because switching tales resets the list.
+        const index = messages.value.findIndex((message) => message.id === currentId);
+        if (index === -1) return;
+        const message = messages.value[index];
 
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split("\n\n");
-        buffer = lines.pop() || "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          const dataStr = line.slice(6);
-          if (dataStr === "[DONE]") continue;
-
-          // Discriminated StreamEvent (mirrors the backend); JSON.parse is
-          // untyped, so assert to the union and narrow on `type` below.
-          let event: StreamEvent | null = null;
-          try {
-            event = JSON.parse(dataStr) as StreamEvent;
-          } catch (e) {
-            console.warn("Stream parse error", e);
-          }
-          if (!event) continue;
-
-          if (event.type === "start") {
-            // Swap the placeholder's client uuid for the backend id up front so
-            // the freshly-streamed reply can be edited/re-rolled without a reload.
-            if (event.message_id) {
-              const startIdx = messages.value.findIndex((m) => m.id === currentId);
-              if (startIdx === -1) return;
-              messages.value[startIdx] = { ...messages.value[startIdx], id: event.message_id };
-              currentId = event.message_id;
-              onStart?.(currentId);
-            }
-            continue;
-          }
-
-          // Re-find by id every write: a chat switch resets `messages`, so a
-          // cached index would write tokens into the wrong (or gone) message.
-          const idx = messages.value.findIndex((m) => m.id === currentId);
-          if (idx === -1) return;
-          const currentMsg = messages.value[idx];
-
-          if (event.type === "text" && event.content) {
-            // New object reference so standard watchers trigger.
-            messages.value[idx] = {
-              ...currentMsg,
-              content: currentMsg.content + event.content,
-            };
-          } else if (event.type === "reasoning" && event.content) {
-            messages.value[idx] = {
-              ...currentMsg,
-              reasoning_content: (currentMsg.reasoning_content ?? "") + event.content,
-            };
-          } else if (event.type === "error") {
-            streamError = event.message ?? "Generation failed";
-            break;
-          }
+        if (event.type === "start" && event.message_id) {
+          currentId = event.message_id;
+          messages.value[index] = { ...message, id: currentId };
+          onStart?.(currentId);
+        } else if (event.type === "text" && event.content) {
+          messages.value[index] = { ...message, content: message.content + event.content };
+        } else if (event.type === "reasoning" && event.content) {
+          messages.value[index] = {
+            ...message,
+            reasoning_content: (message.reasoning_content ?? "") + event.content,
+          };
+        } else if (event.type === "error") {
+          throw new Error(event.message ?? "Generation failed");
         }
-
-        if (streamError) break;
       }
-    } catch (err) {
-      // Drop the placeholder if nothing streamed yet (kept once it accumulated
-      // content) so an early stop or mid-stream failure never leaves a blank
-      // assistant bubble. The id may already be the backend id (start event).
+    } catch (error) {
       messages.value = messages.value.filter((m) => m.id !== currentId || m.content);
-      // Re-throw everything, incl. AbortError, so the caller can react: sendMessage
-      // returns quietly, regenerate restores the reply it optimistically removed.
-      throw err;
-    } finally {
-      await reader.cancel().catch(() => {});
-      reader.releaseLock();
+      throw error;
     }
+  }
 
-    if (streamError) {
-      // Drop the empty placeholder so an error never lingers as a blank reply.
-      messages.value = messages.value.filter((m) => m.id !== currentId || m.content);
-      throw new Error(streamError);
+  function startGeneration() {
+    const controller = new AbortController();
+    abortController = controller;
+    isGenerating.value = true;
+    error.value = null;
+    return controller;
+  }
+
+  function finishGeneration(chatId: string, controller: AbortController) {
+    if (abortController === controller) {
+      abortController = null;
+      isGenerating.value = false;
     }
-  };
+    notifyCompletion(chatId);
+  }
+
+  async function requestStream(chatId: string, signal: AbortSignal, content?: string) {
+    const regenerate = content === undefined;
+    const response = await streamFetch(
+      `/api/chats/${chatId}/messages?stream=true${regenerate ? "&regenerate=true" : ""}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(regenerate ? null : { content }),
+        signal,
+      },
+    );
+    if (!response.ok) {
+      const body = await response.json();
+      throw new Error(
+        body.detail || (regenerate ? "Regeneration failed" : "Failed to send message"),
+      );
+    }
+    return response;
+  }
 
   const regenerate = async () => {
     const chatId = getChatId();
@@ -236,27 +208,10 @@ export function useChatMessages(
 
     const placeholderId = addAssistantPlaceholder();
     let generatedId = placeholderId;
-    isGenerating.value = true;
-    error.value = null;
-    const controller = new AbortController();
-    abortController = controller;
+    const controller = startGeneration();
 
     try {
-      const response = await streamFetch(
-        `/api/chats/${chatId}/messages?stream=true&regenerate=true`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(null),
-          signal: controller.signal,
-        },
-      );
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Regeneration failed");
-      }
-
+      const response = await requestStream(chatId, controller.signal);
       await readStream(response, placeholderId, (id) => (generatedId = id));
     } catch (err) {
       if (disposed || abortController !== controller || getChatId() !== chatId) return;
@@ -283,11 +238,7 @@ export function useChatMessages(
         error.value = err instanceof Error ? err : new Error("Regeneration failed");
       }
     } finally {
-      if (abortController === controller) {
-        abortController = null;
-        isGenerating.value = false;
-      }
-      notifyCompletion(chatId);
+      finishGeneration(chatId, controller);
     }
   };
 
@@ -330,24 +281,10 @@ export function useChatMessages(
     messages.value = [...messages.value, tempUserMsg];
 
     const placeholderId = addAssistantPlaceholder();
-    isGenerating.value = true;
-    error.value = null;
-    const controller = new AbortController();
-    abortController = controller;
+    const controller = startGeneration();
 
     try {
-      const response = await streamFetch(`/api/chats/${chatId}/messages?stream=true`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content }),
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Failed to send message");
-      }
-
+      const response = await requestStream(chatId, controller.signal, content);
       await readStream(response, placeholderId);
     } catch (err) {
       // Also covers cancellation before response headers (readStream never ran).
@@ -358,11 +295,7 @@ export function useChatMessages(
       if (!disposed && abortController === controller && getChatId() === chatId) {
         await reconcileSentUserMessage(tempUserMsg, knownIds);
       }
-      if (abortController === controller) {
-        abortController = null;
-        isGenerating.value = false;
-      }
-      notifyCompletion(chatId);
+      finishGeneration(chatId, controller);
     }
   };
 

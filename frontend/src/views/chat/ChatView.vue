@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { DEFAULT_PERSONA_PORTRAIT } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
-import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
+import { ref, computed, inject, onBeforeUnmount, watch } from "vue";
 import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
 import { useChatPresentation } from "@/composables/useChatPresentation";
 import { CHAT_WIDTHS, useChatWidth } from "@/composables/useChatWidth";
 import { useSceneArtwork } from "@/composables/useSceneArtwork";
-import SceneArtwork from "@/components/shared/SceneArtwork.vue";
 import { useFontSize } from "@/composables/useFontSize";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
@@ -14,17 +13,15 @@ import { useChatSessions } from "@/composables/useChatSessions";
 import { useChatMessages } from "@/composables/useChatMessages";
 import { useAppToast } from "@/composables/useToast";
 import { usePersonas } from "@/composables/usePersonas";
-import { useSuggestionSettings } from "@/composables/useSuggestionSettings";
 import ChatSessionList from "@/components/chat/ChatSessionList.vue";
+import { useReadingViewport } from "@/composables/useReadingViewport";
+import { useChatComposer } from "@/composables/useChatComposer";
+import ChatTranscript from "@/components/chat/ChatTranscript.vue";
+import ChatComposer from "@/components/chat/ChatComposer.vue";
 import ChatHeader from "@/components/chat/ChatHeader.vue";
 import SceneTools from "@/components/chat/SceneTools.vue";
 import ChatDrawerCharacterTab from "@/components/chat/ChatDrawerCharacterTab.vue";
 import { readingZenKey } from "@/composables/readingZen";
-import MessageBubble from "@/components/chat/MessageBubble.vue";
-import MoodChips from "@/components/chat/MoodChips.vue";
-import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
-import ParchmentInput from "@/components/chat/ParchmentInput.vue";
-import type { MoodChip } from "@/types/chat";
 import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
 import AmbienceControls from "@/components/chat/AmbienceControls.vue";
 import { useAmbientSound } from "@/composables/useAmbientSound";
@@ -193,14 +190,6 @@ const characterAvatar = computed(() => {
   return char.avatar_thumbnail || char.avatar || undefined;
 });
 
-const { replySuggestionsEnabled, autoGenerateTones } = useSuggestionSettings();
-
-const showMoodChips = computed(() => {
-  if (!replySuggestionsEnabled.value) return false;
-  const last = messages.value[messages.value.length - 1];
-  return last?.role === "assistant" && !isGenerating.value;
-});
-
 // A rejected/empty/filtered generation surfaces inline (with a retry) instead of
 // a silent blank reply — shown only when idle and the tail is a dangling user
 // turn (i.e. no reply landed).
@@ -218,7 +207,6 @@ function dismissGenerationError() {
   generationError.value = null;
 }
 
-const messageListRef = ref<HTMLElement | null>(null);
 const { presentation, illustrated, focusLatest } = useChatPresentation();
 const chronicle = computed(() => presentation.value === "chronicle");
 const characterPortrait = computed(
@@ -235,24 +223,6 @@ const marginPortraitWidth = computed(() => {
   return available >= 8.5 * fontSize.value ? Math.min(available, 18 * fontSize.value) : 0;
 });
 
-const historyOverride = ref(false);
-const recentExchange = computed(() => messages.value.slice(-2));
-const focusExchange = computed(() => focusLatest.value && !historyOverride.value);
-const visibleMessages = computed(() =>
-  focusExchange.value ? recentExchange.value : messages.value,
-);
-const latestId = computed(() => messages.value.at(-1)?.id);
-const openingReplyId = computed(() =>
-  hasMore.value ? undefined : messages.value.find((message) => message.role === "assistant")?.id,
-);
-
-function toggleHistory() {
-  focusLatest.value = !focusExchange.value;
-  historyOverride.value = false;
-  if (focusLatest.value) scrollToBottom();
-}
-
-watch(activeSessionId, () => (historyOverride.value = false));
 const { chatWidth } = useChatWidth();
 const fullReadingWidth = computed(() => chatWidth.value === "full");
 const dialogueWithArt = computed(() => illustrated.value && !chronicle.value);
@@ -265,86 +235,31 @@ const readingStyle = computed(() => {
       chronicle.value || fullReadingWidth.value ? prose : `calc(${prose} + ${bubblePadding}rem)`,
   };
 });
-const nearLatest = ref(true);
-
-function updateScrollState() {
-  const list = messageListRef.value;
-  if (list) nearLatest.value = list.scrollHeight - list.scrollTop - list.clientHeight < 96;
-}
-
-function visiblePassage(list: HTMLElement) {
-  const top = list.getBoundingClientRect().top;
-  return Array.from(list.querySelectorAll<HTMLElement>("[data-message-id]")).find(
-    (passage) => passage.getBoundingClientRect().bottom > top,
-  );
-}
-
-function preserveReadingPosition(list: HTMLElement) {
-  const passage = visiblePassage(list);
-  const top = passage?.getBoundingClientRect().top ?? 0;
-  void nextTick(() => {
-    if (passage?.isConnected && list === messageListRef.value) {
-      list.scrollTop += passage.getBoundingClientRect().top - top;
-    }
-    updateScrollState();
-  });
-}
-
-function scrollToBottom() {
-  nextTick(() => {
-    if (messageListRef.value) {
-      messageListRef.value.scrollTop = messageListRef.value.scrollHeight;
-      nearLatest.value = true;
-    }
-  });
-}
-
-watch(activeSessionId, () => (nearLatest.value = true));
-
-watch(
-  [
-    () => messages.value[0]?.id,
-    () => messages.value.at(-1)?.id,
-    () => messages.value.at(-1)?.content,
-    presentation,
-    illustrated,
-    chatWidth,
-    sceneSrc,
-    zen,
-    showPinnedTales,
-  ],
-  (
-    [first, last, , mode, artworkOn, measure, art, focused, left],
-    [
-      previousFirst,
-      previousLast,
-      ,
-      previousMode,
-      previousArtworkOn,
-      previousMeasure,
-      previousArt,
-      previousZen,
-      previousLeft,
-    ],
-  ) => {
-    const list = messageListRef.value;
-    const layoutChanged =
-      focused !== previousZen ||
-      left !== previousLeft ||
-      measure !== previousMeasure ||
-      artworkOn !== previousArtworkOn;
-    if (layoutChanged && nearLatest.value) scrollToBottom();
-    else if (
-      list &&
-      (layoutChanged ||
-        (first !== previousFirst && last === previousLast) ||
-        mode !== previousMode ||
-        art !== previousArt)
-    ) {
-      preserveReadingPosition(list);
-    } else if (nearLatest.value) scrollToBottom();
-  },
-);
+const viewport = useReadingViewport({
+  activeSessionId,
+  messages,
+  focusLatest,
+  hasMore,
+  loadMore,
+  presentation,
+  illustrated,
+  chatWidth,
+  sceneSrc,
+  zen,
+  showPinnedTales,
+});
+const {
+  recentExchange,
+  focusExchange,
+  visibleMessages,
+  openingReplyId,
+  nearLatest,
+  toggleHistory,
+  updateScrollState,
+  scrollToBottom,
+  jumpToPassage: scrollToPassage,
+} = viewport;
+const latestId = computed(() => messages.value.at(-1)?.id);
 
 // Auto-title (once) after the first exchange, when the chat has no title yet.
 async function maybeGenerateTitle() {
@@ -358,17 +273,6 @@ watch(isGenerating, (now, was) => {
   if (was && !now) void maybeGenerateTitle();
 });
 
-// Tone options for #2 (impersonation): clicking drafts the user's next line in
-// their voice, steered by this tone, into the composer for editing.
-const MOOD_CHIPS: MoodChip[] = [
-  { id: "mood-1", label: t("chat.moods.boldly") },
-  { id: "mood-2", label: t("chat.moods.caution") },
-  { id: "mood-3", label: t("chat.moods.whisper") },
-  { id: "mood-4", label: t("chat.moods.defiantly") },
-  { id: "mood-5", label: t("chat.moods.tenderly") },
-];
-
-const inputRef = ref<InstanceType<typeof ParchmentInput> | null>(null);
 const { personas } = usePersonas();
 const activePersona = computed(() =>
   personas.value.find((item) => item.id === activeSession.value?.persona_id),
@@ -384,12 +288,6 @@ const personaPortrait = computed(
 const illustratedPlayerId = computed(
   () => recentExchange.value.findLast((msg) => msg.role === "user")?.id,
 );
-const drafts = new Map<string, string>();
-const draftText = ref("");
-const suggestionsOpen = ref(false);
-const pendingSuggestion = ref("");
-let suggestionRevision = 0;
-
 const toast = useAppToast();
 
 watch(
@@ -414,38 +312,12 @@ function closeTools() {
   toolsOpen.value = false;
 }
 
-let jumpRevision = 0;
 async function jumpToPassage(id: string) {
   closeTools();
-  if (focusExchange.value) historyOverride.value = true;
-  const revision = ++jumpRevision;
-  nearLatest.value = false;
-  while (
-    revision === jumpRevision &&
-    hasMore.value &&
-    !messages.value.some((message) => message.id === id)
-  ) {
-    const first = messages.value[0]?.id;
-    await loadMore();
-    if (first === messages.value[0]?.id) break;
-  }
-  await nextTick();
-  if (revision !== jumpRevision) return;
-  const passage = Array.from(
-    messageListRef.value?.querySelectorAll<HTMLElement>("[data-message-id]") ?? [],
-  ).find((element) => element.dataset.messageId === id);
-  if (!passage) {
-    toast.info(t("chat.passageMissing"));
-    return;
-  }
-  passage.scrollIntoView({ block: "start" });
-  passage.tabIndex = -1;
-  passage.focus({ preventScroll: true });
-  updateScrollState();
+  if ((await scrollToPassage(id)) === false) toast.info(t("chat.passageMissing"));
 }
 
 watch(activeSessionId, () => {
-  jumpRevision++;
   toolsOpen.value = false;
   toolsSection.value = "story";
   chaptersEditor.value?.close();
@@ -537,107 +409,17 @@ async function handlePassageAction(id: string, action: string) {
   }
 }
 
-// Keep suggestions local to the current exchange.
-const replySuggestions = ref<string[]>([]);
-
-// Tone chips: evergreen defaults by default, replaced by scene-specific tones
-// when the user asks for them (kept empty until then to stay instant + free).
-const sceneTones = ref<string[]>([]);
-const toneChips = computed<MoodChip[]>(() =>
-  sceneTones.value.length
-    ? sceneTones.value.map((tone, i) => ({ id: `tone-${i}`, label: tone }))
-    : MOOD_CHIPS,
-);
-
-function clearSuggestions() {
-  suggestionRevision++;
-  suggestionsOpen.value = false;
-  pendingSuggestion.value = "";
-  replySuggestions.value = [];
-  sceneTones.value = [];
-}
-
-watch(
+const composer = useChatComposer({
   activeSessionId,
-  (id, previous) => {
-    if (draftText.value) drafts.set(previous, draftText.value);
-    else drafts.delete(previous);
-    draftText.value = drafts.get(id) ?? "";
-    clearSuggestions();
-  },
-  { flush: "sync" },
-);
-
-watch(isGenerating, (generating) => {
-  if (generating) clearSuggestions();
+  messages,
+  isGenerating,
+  suggesting,
+  fetchSuggestions,
 });
-
-watch(replySuggestionsEnabled, (enabled) => {
-  if (!enabled) clearSuggestions();
-});
-
 function handleSend(text: string) {
-  clearSuggestions();
-  sendMessage(text);
+  composer.clearSuggestions();
+  void sendMessage(text);
   scrollToBottom();
-}
-
-// #1 — fetch reply candidates (drafted on the main model for quality) as cards.
-async function loadSuggestions() {
-  const revision = suggestionRevision;
-  const items = await fetchSuggestions({ mode: "reply", count: 3 });
-  if (revision !== suggestionRevision || isGenerating.value) return;
-  if (items.length) replySuggestions.value = items;
-  else toast.error(t("chat.suggest.error"));
-}
-
-// Scene-aware tone labels (cheap task model) — replaces the default chips.
-async function loadTones() {
-  const revision = suggestionRevision;
-  const items = await fetchSuggestions({ mode: "tones", count: 5 });
-  if (revision !== suggestionRevision || isGenerating.value) return;
-  if (items.length) sceneTones.value = items;
-  else toast.error(t("chat.suggest.error"));
-}
-
-// Auto-generate scene tones (when enabled) as each assistant reply settles, so
-// the chips reflect the moment instead of showing static defaults until clicked.
-watch(showMoodChips, (show) => {
-  if (
-    show &&
-    replySuggestionsEnabled.value &&
-    autoGenerateTones.value &&
-    !sceneTones.value.length &&
-    !suggesting.value
-  ) {
-    void loadTones();
-  }
-});
-
-// #2 — draft the user's next line in the chosen tone into the composer.
-async function handleToneSelect(chip: MoodChip) {
-  const revision = suggestionRevision;
-  const [draft] = await fetchSuggestions({ mode: "impersonate", tone: chip.label });
-  if (revision !== suggestionRevision || isGenerating.value) return;
-  if (draft) offerSuggestion(draft);
-  else toast.error(t("chat.suggest.error"));
-}
-
-function acceptSuggestion(text: string) {
-  draftText.value = text;
-  pendingSuggestion.value = "";
-  suggestionsOpen.value = false;
-  inputRef.value?.focus();
-}
-
-function offerSuggestion(text: string) {
-  if (draftText.value.trim()) pendingSuggestion.value = text;
-  else acceptSuggestion(text);
-}
-
-function toggleSuggestions() {
-  suggestionsOpen.value = !suggestionsOpen.value;
-  if (!suggestionsOpen.value) pendingSuggestion.value = "";
 }
 
 function selectSession(id: string) {
@@ -866,7 +648,7 @@ async function handleDeleteChat() {
 
       <!-- Message List -->
       <div
-        ref="messageListRef"
+        ref="messageList"
         data-passage-list
         class="flex-1 overflow-y-auto px-3 py-6 [overflow-anchor:none] sm:px-5"
         @scroll.passive="updateScrollState"
@@ -876,123 +658,37 @@ async function handleDeleteChat() {
           class="mx-auto max-w-(--chat-max-width,32rem) space-y-5"
           :class="{ 'sm:max-w-(--chat-surface-width)': !chronicle }"
         >
-          <!-- Load More -->
-          <div v-if="hasMore && !focusExchange" class="flex justify-center py-2">
-            <button
-              class="text-xs text-muted-foreground transition-colors hover:text-primary"
-              @click="loadMore"
-            >
-              {{ $t("chat.loadEarlier") }}
-            </button>
-          </div>
-
-          <header
-            v-if="!focusExchange && !hasMore && !messagesLoading"
-            class="overflow-hidden rounded-lg border-b"
-          >
-            <SceneArtwork v-if="sceneSrc && !illustrated" :src="sceneSrc" />
-            <p class="px-4 py-3 text-center text-xs text-muted-foreground">
-              {{ $t("chat.sessionBegan") }} ·
-              {{ new Date(activeSession.created_at).toLocaleDateString() }}
-            </p>
-          </header>
-
-          <!-- Loading messages -->
-          <div v-if="messagesLoading && messages.length === 0" class="flex justify-center py-8">
-            <AppIcon
-              name="i-lucide-loader-circle"
-              class="size-6 animate-spin text-muted-foreground"
-            />
-          </div>
-
-          <!-- Messages -->
-          <template v-for="msg in visibleMessages" :key="msg.id">
-            <div
-              v-if="chaptersById.has(msg.id)"
-              class="border-y border-primary/20 py-7 text-center"
-            >
-              <span aria-hidden="true" class="text-primary">✦</span>
-              <h2 class="font-story text-3xl wrap-anywhere">
-                {{ chaptersById.get(msg.id)?.chapter_title }}
-              </h2>
-              <p
-                v-if="
-                  chaptersById.get(msg.id)?.chapter_location ||
-                  chaptersById.get(msg.id)?.chapter_time
-                "
-                class="mt-1 text-sm text-muted-foreground"
-              >
-                {{
-                  [
-                    chaptersById.get(msg.id)?.chapter_location,
-                    chaptersById.get(msg.id)?.chapter_time,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                }}
-              </p>
-            </div>
-            <MessageBubble
-              :message="msg"
-              :chronicle="chronicle"
-              :turn-portrait="
-                dialogueWithArt
-                  ? msg.role === 'assistant'
-                    ? characterPortrait
-                    : msg.role === 'user'
-                      ? personaPortrait
-                      : undefined
-                  : undefined
-              "
-              :player-name="
-                dialogueWithArt && msg.id === illustratedPlayerId ? personaName : undefined
-              "
-              :editorial="chronicle"
-              :opening-reply="msg.id === openingReplyId"
-              :current="msg.id === latestId"
-              :can-chapter="!isGenerating && !unconfirmedPassages.has(msg.id)"
-              :can-branch="!isGenerating && !unconfirmedPassages.has(msg.id)"
-              :has-chapter="chaptersById.has(msg.id)"
-              :can-bookmark="!isGenerating && !unconfirmedPassages.has(msg.id)"
-              :bookmark-pending="bookmarkPending.has(msg.id)"
-              :can-regenerate="!isGenerating && msg.id === latestId && msg.role === 'assistant'"
-              :character-name="msg.role === 'assistant' ? activeSession.character.name : undefined"
-              :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
-              :alternative-count="getAlternativeCount(msg.id)"
-              :current-alt-index="msg.active_index ?? 0"
-              :streaming="isGenerating && msg.id === latestId && msg.role === 'assistant'"
-              :save-passage="unconfirmedPassages.has(msg.id) ? undefined : editMessage"
-              @swipe="handleSwipe"
-              @action="handlePassageAction"
-            />
-          </template>
-
-          <!-- Generation failure (rejection / empty / content-filtered): surface
-               inline with a retry instead of a silent blank reply. -->
-          <div
-            v-if="generationErrorMessage"
-            class="mx-auto flex w-full max-w-2xl items-start gap-3 rounded-xl border border-error/40 bg-error/10 px-4 py-3"
-          >
-            <AppIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-error" />
-            <div class="min-w-0 flex-1">
-              <p class="text-sm text-foreground">{{ generationErrorMessage }}</p>
-              <div class="mt-2 flex items-center gap-3">
-                <button
-                  class="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-content transition-colors hover:bg-primary/90"
-                  @click="handleRetry"
-                >
-                  <AppIcon name="i-lucide-rotate-ccw" class="size-3.5" />
-                  {{ $t("chat.error.retry") }}
-                </button>
-                <button
-                  class="text-xs text-muted-foreground transition-colors hover:text-foreground"
-                  @click="dismissGenerationError"
-                >
-                  {{ $t("chat.error.dismiss") }}
-                </button>
-              </div>
-            </div>
-          </div>
+          <ChatTranscript
+            :messages="visibleMessages"
+            :chapters-by-id="chaptersById"
+            :focused="focusExchange"
+            :has-more="hasMore"
+            :loading="messagesLoading"
+            :generating="isGenerating"
+            :chronicle="chronicle"
+            :illustrated="illustrated"
+            :dialogue-with-art="dialogueWithArt"
+            :scene-src="sceneSrc"
+            :character-name="activeSession.character.name"
+            :session-created-at="activeSession.created_at"
+            :character-portrait="characterPortrait"
+            :character-avatar="characterAvatar"
+            :persona-portrait="personaPortrait"
+            :persona-name="personaName"
+            :illustrated-player-id="illustratedPlayerId"
+            :latest-id="latestId"
+            :opening-reply-id="openingReplyId"
+            :bookmark-pending="bookmarkPending"
+            :unconfirmed-passages="unconfirmedPassages"
+            :generation-error="generationErrorMessage"
+            :save-passage="editMessage"
+            :get-alternative-count="getAlternativeCount"
+            @load-more="loadMore"
+            @action="handlePassageAction"
+            @swipe="handleSwipe"
+            @retry="handleRetry"
+            @dismiss-error="dismissGenerationError"
+          />
         </div>
       </div>
 
@@ -1015,94 +711,14 @@ async function handleDeleteChat() {
           {{ t("chat.ambience.stop") }}
         </button>
       </div>
-      <!-- Input -->
-      <ParchmentInput
-        ref="inputRef"
-        v-model="draftText"
+      <ChatComposer
+        :composer="composer"
         :persona-name="personaName"
         :generating="isGenerating"
+        :suggesting="suggesting"
         @send="handleSend"
         @stop="stop"
-      >
-        <template #tools>
-          <button
-            v-if="showMoodChips"
-            class="btn btn-ghost min-h-11"
-            :aria-expanded="suggestionsOpen"
-            aria-controls="reply-suggestions"
-            @click="toggleSuggestions"
-          >
-            {{ t("chat.suggest.button") }}
-          </button>
-        </template>
-        <template #suggestions>
-          <div
-            v-if="showMoodChips"
-            v-show="suggestionsOpen"
-            id="reply-suggestions"
-            class="max-h-[min(12rem,25dvh)] overflow-y-auto border-t py-2"
-          >
-            <div v-if="pendingSuggestion" class="flex flex-col gap-2">
-              <p class="font-chat text-story wrap-anywhere">{{ pendingSuggestion }}</p>
-              <div class="flex flex-wrap gap-2">
-                <button
-                  class="btn btn-ghost"
-                  @click="acceptSuggestion(draftText.trimEnd() + '\n\n' + pendingSuggestion)"
-                >
-                  {{ t("chat.insertSuggestion") }}
-                </button>
-                <button class="btn btn-ghost" @click="acceptSuggestion(pendingSuggestion)">
-                  {{ t("chat.replaceDraft") }}
-                </button>
-                <button class="btn btn-ghost" @click="pendingSuggestion = ''">
-                  {{ t("common.cancel") }}
-                </button>
-              </div>
-            </div>
-
-            <template v-else-if="replySuggestions.length">
-              <ReplySuggestions
-                :items="replySuggestions"
-                :disabled="isGenerating"
-                @select="offerSuggestion"
-              />
-              <button
-                class="text-3xs text-muted-foreground transition-colors hover:text-primary"
-                @click="replySuggestions = []"
-              >
-                {{ $t("chat.suggest.back") }}
-              </button>
-            </template>
-
-            <template v-else>
-              <MoodChips :chips="toneChips" :disabled="suggesting" @select="handleToneSelect" />
-              <div class="flex items-center gap-4">
-                <button
-                  :disabled="suggesting"
-                  class="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
-                  @click="loadSuggestions"
-                >
-                  <AppIcon
-                    :name="suggesting ? 'i-lucide-loader-circle' : 'i-lucide-sparkles'"
-                    class="size-3.5"
-                    :class="{ 'animate-spin': suggesting }"
-                  />
-                  {{ suggesting ? $t("chat.suggest.loading") : $t("chat.getSuggestions") }}
-                </button>
-                <button
-                  v-if="!autoGenerateTones || !sceneTones.length"
-                  :disabled="suggesting"
-                  class="flex items-center gap-1.5 text-2xs font-medium text-muted-foreground transition-colors hover:text-primary disabled:opacity-50"
-                  @click="loadTones"
-                >
-                  <AppIcon name="i-lucide-drama" class="size-3.5" />
-                  {{ $t("chat.suggest.tones") }}
-                </button>
-              </div>
-            </template>
-          </div>
-        </template>
-      </ParchmentInput>
+      />
     </div>
 
     <!-- No session selected -->

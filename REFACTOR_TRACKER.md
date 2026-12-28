@@ -10,7 +10,7 @@ Work through the rows in order. Mark each row complete after its regression chec
 | FE-04 | Done | Preserve unsaved identity edits through model route changes | Switch routes while identity and parameters are dirty (11 model cases, check, build) |
 | FE-05 | Done | Complete template fragment attachment and clarify preview scope | Attach a fragment and identify the saved-template preview (5 template cases, check, build) |
 | FE-06 | Done | Keep loaded history during regeneration recovery and remove per-row scans | Stop regeneration with older history loaded (41 unit and 18 browser cases, check, build) |
-| FE-07 | Pending | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming |
+| FE-07 | Done | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming (496 unit and 72 browser cases, check, build) |
 | FE-08 | Pending | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions |
 | FE-09 | Pending | Separate template editor sections and structured parameter inputs | Verify fragment controls, preview, recursive values, and invalid JSON |
 | FE-10 | Pending | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup |
