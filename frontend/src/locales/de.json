@@ -297,6 +297,18 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "ambience": {
+      "title": "Umgebungsgeräusche",
+      "sound": "Geräusch",
+      "rain": "Regen am Fenster",
+      "hearth": "Leises Kaminfeuer",
+      "volume": "Lautstärke",
+      "play": "Umgebungsgeräusche abspielen",
+      "stop": "Umgebungsgeräusche stoppen",
+      "mute": "Stummschalten",
+      "unmute": "Ton einschalten",
+      "failed": "Umgebungsgeräusche konnten nicht abgespielt werden"
+    },
     "branchFromHere": "Hier verzweigen",
     "branchTitle": "Neuen Handlungsstrang benennen",
     "createBranch": "Handlungsstrang erstellen",

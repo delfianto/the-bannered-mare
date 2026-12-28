@@ -512,3 +512,49 @@ it("keeps the branch form after failure and submits a selected alternate without
   expect(requests.at(-1)).toMatchObject({ message_id: "assistant", alternative_id: "two" });
   expect(wrapper.text()).toContain(t("chat.branchTimeline"));
 });
+
+it("plays ambience from scene notes and exposes mute and stop while reading", async () => {
+  const { db } = chatApi();
+  const play = vi.fn().mockResolvedValue(undefined);
+  const stop = vi.fn();
+  vi.stubGlobal(
+    "Audio",
+    class extends EventTarget {
+      play = play;
+      pause = stop;
+      removeAttribute() {}
+      load() {}
+    },
+  );
+  const { wrapper } = await mountView(
+    ChatView,
+    `/chats/${db.chats[0].id}`,
+    "/chats/:chatId",
+    "chat",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  const notes = new DOMWrapper(
+    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
+  );
+  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+  try {
+    expect(play).not.toHaveBeenCalled();
+    await notes.get("select").setValue("hearth");
+    await notes.get('input[type="range"]').setValue("22");
+    await button(notes, t("chat.ambience.play")).trigger("click");
+    await vi.waitFor(() => expect(play).toHaveBeenCalledOnce());
+    await button(notes, t("chat.ambience.mute")).trigger("click");
+    await button(notes, t("common.close")).trigger("click");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("chat.ambience.unmute")));
+    await button(wrapper, t("chat.ambience.unmute")).trigger("click");
+    await button(wrapper, t("chat.ambience.stop")).trigger("click");
+    expect(stop).toHaveBeenCalledOnce();
+    expect(wrapper.text()).not.toContain(t("chat.ambience.stop"));
+    await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+    play.mockRejectedValueOnce(new Error("Audio blocked"));
+    await button(notes, t("chat.ambience.play")).trigger("click");
+    await vi.waitFor(() => expect(notes.text()).toContain(t("chat.ambience.failed")));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

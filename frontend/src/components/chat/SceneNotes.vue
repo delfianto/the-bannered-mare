@@ -49,6 +49,8 @@ onMounted(() => {
       </button>
     </section>
 
+    <slot name="ambience" />
+
     <section class="space-y-2">
       <h3 class="font-story text-xl">{{ $t("nav.memories") }}</h3>
       <p v-if="memoriesLoading" class="text-sm">{{ $t("home.loadingLibrary") }}</p>

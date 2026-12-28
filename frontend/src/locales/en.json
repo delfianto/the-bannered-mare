@@ -297,6 +297,18 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "ambience": {
+      "title": "Ambience",
+      "sound": "Sound",
+      "rain": "Rain at the window",
+      "hearth": "Quiet hearth",
+      "volume": "Volume",
+      "play": "Play ambience",
+      "stop": "Stop ambience",
+      "mute": "Mute",
+      "unmute": "Unmute",
+      "failed": "Ambience could not play"
+    },
     "branchFromHere": "Branch from here",
     "branchTitle": "Name the new timeline",
     "createBranch": "Create timeline",

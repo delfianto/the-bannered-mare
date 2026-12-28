@@ -297,6 +297,18 @@
     "cancelSelection": "Annuler la sélection"
   },
   "chat": {
+    "ambience": {
+      "title": "Ambiance",
+      "sound": "Son",
+      "rain": "Pluie à la fenêtre",
+      "hearth": "Feu de cheminée discret",
+      "volume": "Volume",
+      "play": "Lancer l’ambiance",
+      "stop": "Arrêter l’ambiance",
+      "mute": "Couper le son",
+      "unmute": "Rétablir le son",
+      "failed": "Impossible de lire l’ambiance"
+    },
     "branchFromHere": "Créer une branche ici",
     "branchTitle": "Nommer la nouvelle chronologie",
     "createBranch": "Créer la chronologie",

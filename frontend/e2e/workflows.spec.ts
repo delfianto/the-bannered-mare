@@ -417,3 +417,35 @@ test("branches from an alternative while preserving the source timeline", async 
   await expect(page.getByText("Only the original goes there.")).toBeVisible();
   await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
 });
+
+test("plays local ambience only on demand and stops it when switching tales", async ({
+  page,
+  api,
+}) => {
+  const requestedSounds: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/ambience/")) requestedSounds.push(request.url());
+  });
+  await page.goto(`/chats/${api.db.chats[0].id}`);
+  await page.getByRole("button", { name: "Scene notes" }).click();
+  const notes = page.getByRole("dialog", { name: "Scene notes" });
+  const play = notes.getByRole("button", { name: "Play ambience", exact: true });
+  await expect(play).toBeVisible();
+  expect(requestedSounds).toHaveLength(0);
+  const playback = page.waitForResponse((response) =>
+    response.url().endsWith("/ambience/rain.mp3"),
+  );
+  await play.click();
+  expect((await playback).ok()).toBe(true);
+  await expect(notes.getByRole("button", { name: "Stop ambience" })).toBeVisible();
+  await notes.getByRole("button", { name: "Mute", exact: true }).click();
+  await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  const tales = page.getByRole("dialog", { name: "Active Tales" });
+  await tales.getByRole("button").filter({ hasText: api.db.chats[1].title! }).click();
+  await expect(page.getByRole("button", { name: "Stop ambience" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Scene notes" }).click();
+  await expect(play).toBeVisible();
+  await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
+});

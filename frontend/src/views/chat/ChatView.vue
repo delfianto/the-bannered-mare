@@ -23,6 +23,8 @@ import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
 import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
 import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
+import AmbienceControls from "@/components/chat/AmbienceControls.vue";
+import { useAmbientSound } from "@/composables/useAmbientSound";
 import CinematicStage from "@/components/chat/CinematicStage.vue";
 import { useTaleBranches } from "@/composables/useTaleBranches";
 import type { components } from "@/api/schema";
@@ -40,6 +42,17 @@ const router = useRouter();
 const route = useRoute();
 
 const activeSessionId = ref(routeParam(route.params.chatId));
+const {
+  track: ambientTrack,
+  volume: ambientVolume,
+  muted: ambientMuted,
+  playing: ambientPlaying,
+  loading: ambientLoading,
+  failed: ambientFailed,
+  play: playAmbience,
+  stop: stopAmbience,
+} = useAmbientSound(() => activeSessionId.value);
+
 const { choice: sceneArtwork, sceneSrc } = useSceneArtwork(activeSessionId);
 
 // Wire to API via composables
@@ -699,6 +712,18 @@ async function handleEditMessage(messageId: string, content: string) {
           @jump="jumpToPassage"
           @navigate="closeNotes"
         >
+          <template #ambience>
+            <AmbienceControls
+              v-model:track="ambientTrack"
+              v-model:volume="ambientVolume"
+              v-model:muted="ambientMuted"
+              :playing="ambientPlaying"
+              :loading="ambientLoading"
+              :failed="ambientFailed"
+              @play="playAmbience"
+              @stop="stopAmbience"
+            />
+          </template>
           <template #chapters>
             <section v-if="chapters.length || chaptersError">
               <h3 class="font-story text-xl">{{ t("chat.chapters") }}</h3>
@@ -954,6 +979,22 @@ async function handleEditMessage(messageId: string, content: string) {
       <button v-if="!nearLatest" class="btn btn-ghost self-center" @click="scrollToBottom">
         {{ t("chat.latest") }}
       </button>
+      <div
+        v-if="(ambientPlaying || ambientLoading) && !notesOpen"
+        class="mx-auto flex w-full max-w-(--chat-max-width,72rem) flex-wrap items-center gap-1 px-3 text-xs text-muted-foreground"
+      >
+        <span>{{ t(`chat.ambience.${ambientTrack}`) }}</span>
+        <button
+          class="btn btn-ghost min-h-11"
+          :aria-pressed="ambientMuted"
+          @click="ambientMuted = !ambientMuted"
+        >
+          {{ t(ambientMuted ? "chat.ambience.unmute" : "chat.ambience.mute") }}
+        </button>
+        <button class="btn btn-ghost min-h-11" @click="stopAmbience">
+          {{ t("chat.ambience.stop") }}
+        </button>
+      </div>
       <!-- Input -->
       <ParchmentInput
         ref="inputRef"

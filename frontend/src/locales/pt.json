@@ -297,6 +297,18 @@
     "cancelSelection": "Cancelar seleção"
   },
   "chat": {
+    "ambience": {
+      "title": "Ambiente",
+      "sound": "Som",
+      "rain": "Chuva na janela",
+      "hearth": "Lareira tranquila",
+      "volume": "Volume",
+      "play": "Reproduzir ambiente",
+      "stop": "Parar ambiente",
+      "mute": "Silenciar",
+      "unmute": "Ativar som",
+      "failed": "Não foi possível reproduzir o ambiente"
+    },
     "branchFromHere": "Criar ramo a partir daqui",
     "branchTitle": "Nomear a nova linha do tempo",
     "createBranch": "Criar linha do tempo",
