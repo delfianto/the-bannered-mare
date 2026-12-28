@@ -89,7 +89,10 @@ export function useProvider() {
     }
   }
 
+  let searchRevision = 0;
+
   async function searchModels(id: string, query: string) {
+    const revision = ++searchRevision;
     searchingModels.value = true;
     try {
       const { data, error: apiError } = await client.GET(
@@ -97,14 +100,16 @@ export function useProvider() {
         { params: { path: { provider_id: id }, query: { q: query } } },
       );
       if (apiError || !data) throw new Error("Failed to search models");
-      searchResults.value = data.models;
+      if (revision === searchRevision) searchResults.value = data.models;
       return data.models;
     } finally {
-      searchingModels.value = false;
+      if (revision === searchRevision) searchingModels.value = false;
     }
   }
 
   function clearSearch() {
+    searchRevision++;
+    searchingModels.value = false;
     searchResults.value = [];
   }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onScopeDispose, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import type { useProvider } from "@/composables/useProvider";
 import { useModels } from "@/composables/useModels";
@@ -33,7 +33,27 @@ const isLocalProvider = computed(
   () => provider.value?.provider_type === "ollama" || provider.value?.provider_type === "lmstudio",
 );
 
-const { models: persistedModels, loadPage: loadPersistedModels } = useModels({ pageSize: 100 });
+const {
+  models: persistedModels,
+  hasMore: hasMorePersisted,
+  error: registryError,
+  loadPage: loadPersistedModels,
+} = useModels({ pageSize: 100, autoLoad: false, append: true });
+const checkingRegistry = ref(false);
+let registryRevision = 0;
+onScopeDispose(() => registryRevision++);
+
+async function reloadPersistedModels() {
+  const id = provider.value?.id;
+  if (!id) return;
+  const revision = ++registryRevision;
+  checkingRegistry.value = true;
+  let page = 1;
+  do {
+    await loadPersistedModels(page++, { provider_id: id });
+  } while (revision === registryRevision && hasMorePersisted.value && !registryError.value);
+  if (revision === registryRevision) checkingRegistry.value = false;
+}
 
 // A discovered identifier counts as persisted when some registry has a route
 // binding it to *this* provider — models are registries now, so the match is
@@ -65,18 +85,10 @@ const { handleSyncNow, handleLoadModel, handleUnloadModel, handleDeleteModel } =
     loadModel,
     unloadModel,
     deleteModel,
-    reloadPersisted: () => {
-      if (provider.value) loadPersistedModels(1, { provider_id: provider.value.id });
-    },
+    reloadPersisted: reloadPersistedModels,
   });
 
-watch(
-  () => provider.value?.id,
-  (id) => {
-    if (id) void loadPersistedModels(1, { provider_id: id });
-  },
-  { immediate: true },
-);
+watch(() => provider.value?.id, reloadPersistedModels, { immediate: true });
 
 function timeAgo(iso: string): string {
   return timeAgoUtil(iso, t);
@@ -104,11 +116,6 @@ function handleAddModel(m: { identifier: string; display_name?: string }) {
     name: m.display_name || m.identifier,
   };
   showAddModel.value = true;
-}
-
-// Refresh the persisted list so the just-added model flips to "Added".
-function onModelCreated() {
-  if (provider.value) loadPersistedModels(1, { provider_id: provider.value.id });
 }
 
 const openMenuModel = ref<string | null>(null);
@@ -353,7 +360,15 @@ function toggleMenu(identifier: string) {
 
                 <!-- Add as model (opens the create form prefilled) -->
                 <button
-                  v-if="!isPersisted(model.identifier)"
+                  v-if="!isPersisted(model.identifier) && registryError"
+                  class="btn btn-ghost btn-xs w-full"
+                  @click="reloadPersistedModels"
+                >
+                  {{ $t("common.retry") }}
+                </button>
+                <button
+                  v-else-if="!isPersisted(model.identifier)"
+                  :disabled="checkingRegistry"
                   class="flex w-full items-center gap-2 px-3 py-1.5 text-xs text-base-content transition-colors hover:bg-base-300/60"
                   @click="
                     openMenuModel = null;
@@ -361,7 +376,7 @@ function toggleMenu(identifier: string) {
                   "
                 >
                   <AppIcon name="i-lucide-plus" class="size-3.5" />
-                  {{ $t("connections.provider.addAsModel") }}
+                  {{ $t(checkingRegistry ? "common.loading" : "connections.provider.addAsModel") }}
                 </button>
                 <div
                   v-else
@@ -396,6 +411,6 @@ function toggleMenu(identifier: string) {
     :show="showAddModel"
     :prefill="addModelPrefill"
     @close="showAddModel = false"
-    @created="onModelCreated"
+    @created="reloadPersistedModels"
   />
 </template>

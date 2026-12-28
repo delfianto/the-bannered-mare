@@ -49,12 +49,12 @@ export function useProviderModelFilter(
   }, 250);
 
   function onSearchInput() {
+    api.clearSearch();
     if (modelSearchQuery.value.trim()) {
       showSearchResults.value = true;
       void debouncedSearch(modelSearchQuery.value);
     } else {
       showSearchResults.value = false;
-      api.clearSearch();
     }
   }
 

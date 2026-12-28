@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { flushPromises } from "@vue/test-utils";
 import { http, HttpResponse } from "msw";
 import ProviderView from "../ProviderView.vue";
 import ModelForm from "@/components/connections/ModelForm.vue";
@@ -8,12 +9,25 @@ import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { server } from "@/mocks/server";
 import { useToastState } from "@/composables/useToast";
 import { mountView, button } from "@/test/views";
+import { useConfirmState } from "@/composables/useConfirm";
+import { deferred } from "@/test/helpers";
 import i18n from "@/i18n";
 const t = (k: string) => i18n.global.t(k);
-afterEach(() => (useToastState().value = []));
-async function setup() {
+afterEach(() => {
+  useConfirmState().onCancel();
+  useToastState().value = [];
+});
+async function setup(
+  options: {
+    local?: boolean;
+    waitForModels?: boolean;
+    override?: (models: { identifier: string; display_name: string; state: string }[]) => void;
+  } = {},
+) {
   let row = {
-    ...structuredClone(providers.find((p) => p.provider_type === "openrouter")!),
+    ...structuredClone(
+      providers.find((p) => p.provider_type === (options.local ? "ollama" : "openrouter"))!,
+    ),
     id: "provider",
     name: "My router",
     enabled: true,
@@ -81,8 +95,10 @@ async function setup() {
       }),
     ),
   );
+  options.override?.(models);
   const host = await mountView(ProviderView, "/providers/provider", "/providers/:id");
-  await vi.waitFor(() => expect(host.wrapper.text()).toContain("New discovered"));
+  if (options.waitForModels !== false)
+    await vi.waitFor(() => expect(host.wrapper.text()).toContain("New discovered"));
   return { ...host, writes };
 }
 describe("provider settings screen", () => {
@@ -132,6 +148,135 @@ describe("provider settings screen", () => {
       "New discovered",
       "new",
     ]);
+  });
+
+  it("keeps an older search response from replacing a newer filter result", async () => {
+    const old = deferred<void>();
+    const queries: string[] = [];
+    const { wrapper } = await setup({
+      override: () =>
+        server.use(
+          http.get("/api/providers/provider/models/search", async ({ request }) => {
+            const query = new URL(request.url).searchParams.get("q")!;
+            queries.push(query);
+            if (query === "old") await old.promise;
+            return HttpResponse.json({ models: [{ identifier: query, display_name: query }] });
+          }),
+        ),
+    });
+    const filter = wrapper.get(
+      'input[placeholder="' + t("connections.provider.searchToFilter") + '"]',
+    );
+    await filter.setValue("old");
+    await vi.waitFor(() => expect(queries).toEqual(["old"]));
+    await filter.setValue("current");
+    await vi.waitFor(() => expect(button(wrapper, "current").exists()).toBe(true));
+    old.resolve();
+    await flushPromises();
+    expect(button(wrapper, "current").exists()).toBe(true);
+    expect(wrapper.findAll("button").some((element) => element.text() === "old")).toBe(false);
+    await button(wrapper, "current").trigger("click");
+    await vi.waitFor(() => expect((filter.element as HTMLInputElement).value).toBe(""));
+    expect(wrapper.text()).toContain("current");
+    await button(wrapper, t("connections.provider.clearAll")).trigger("click");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(t("connections.provider.noFilterSet")));
+  });
+
+  it("recognizes registered routes on a later registry page", async () => {
+    const pages: string[] = [];
+    const { wrapper } = await setup({
+      override: () =>
+        server.use(
+          http.get("/api/models", ({ request }) => {
+            const url = new URL(request.url);
+            const page = url.searchParams.get("page")!;
+            pages.push(page);
+            expect(url.searchParams.get("provider_id")).toBe("provider");
+            const row = {
+              ...allModelsMock[0],
+              routes: [
+                { ...allModelsMock[0].routes[0], provider_id: "provider", model_identifier: "new" },
+              ],
+            };
+            return HttpResponse.json({
+              items: page === "1" ? [] : [row],
+              meta: { page: Number(page), has_more: page === "1" },
+            });
+          }),
+        ),
+    });
+    const row = wrapper.findAll("li").find((li) => li.text().includes("New discovered"))!;
+    await row.get("button").trigger("click");
+    await vi.waitFor(() => expect(row.text()).toContain(t("connections.provider.added")));
+    expect(pages).toEqual(["1", "2"]);
+    expect(row.text()).not.toContain(t("connections.provider.addAsModel"));
+  });
+
+  it("loads and unloads a local model through the inventory, preserving status after failure", async () => {
+    const gate = deferred<void>();
+    const writes: unknown[] = [];
+    let failUnload = true;
+    const { wrapper } = await setup({
+      local: true,
+      override: (models) =>
+        server.use(
+          http.post("/api/providers/provider/models/load", async ({ request }) => {
+            writes.push(await request.json());
+            await gate.promise;
+            models[1].state = "loaded";
+            return HttpResponse.json({});
+          }),
+          http.post("/api/providers/provider/models/unload", async ({ request }) => {
+            writes.push(await request.json());
+            if (failUnload) return HttpResponse.json({}, { status: 503 });
+            models[1].state = "not-loaded";
+            return HttpResponse.json({});
+          }),
+        ),
+    });
+    const row = () => wrapper.findAll("li").find((li) => li.text().includes("New discovered"))!;
+    const click = async (key: string, accept = true) => {
+      await row().get("button").trigger("click");
+      await button(row(), t(key)).trigger("click");
+      if (accept) useConfirmState().onConfirm();
+      else useConfirmState().onCancel();
+    };
+
+    await click("connections.provider.loadModel", false);
+    expect(writes).toEqual([]);
+    await click("connections.provider.loadModel");
+    await vi.waitFor(() => expect(row().get("button").attributes("disabled")).toBeDefined());
+    gate.resolve();
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("success"));
+    expect(row().text()).toContain(t("connections.provider.loaded"));
+    await click("connections.provider.unloadModel");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("error"));
+    expect(row().text()).toContain(t("connections.provider.loaded"));
+    failUnload = false;
+    await click("connections.provider.unloadModel");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("success"));
+    expect(row().text()).toContain(t("connections.provider.notLoaded"));
+    expect(writes).toEqual(Array(3).fill({ model_identifier: "new" }));
+  });
+
+  it("shows discovery failure, then explains the empty catalog after syncing", async () => {
+    const { wrapper } = await setup({
+      waitForModels: false,
+      override: () =>
+        server.use(
+          http.get("/api/providers/provider/models/available", () =>
+            HttpResponse.json({}, { status: 503 }),
+          ),
+          http.post("/api/providers/provider/models/sync", () =>
+            HttpResponse.json({ models: [], last_synced_at: null }),
+          ),
+        ),
+    });
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Failed to load available models"));
+    await button(wrapper, t("connections.provider.syncNow")).trigger("click");
+    await vi.waitFor(() =>
+      expect(wrapper.text()).toContain(t("connections.provider.noModelsMatchFilter")),
+    );
   });
 
   it("save failures show feedback and preserve the unsaved name", async () => {

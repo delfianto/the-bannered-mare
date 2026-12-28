@@ -18,10 +18,17 @@ interface UseModelsOptions {
   initialFilters?: ModelFilters;
   initialPage?: number;
   autoLoad?: boolean;
+  append?: boolean;
 }
 
 export function useModels(options: UseModelsOptions = {}) {
-  const { pageSize = 12, initialFilters = {}, initialPage = 1, autoLoad = true } = options;
+  const {
+    pageSize = 12,
+    initialFilters = {},
+    initialPage = 1,
+    autoLoad = true,
+    append = false,
+  } = options;
 
   const list = usePaginatedList<ModelListItem, ModelFilters>(
     (page, limit, f) =>
@@ -37,7 +44,14 @@ export function useModels(options: UseModelsOptions = {}) {
           },
         },
       }),
-    { pageSize, initialFilters, initialPage, autoLoad, errorContext: "Failed to load models" },
+    {
+      pageSize,
+      initialFilters,
+      initialPage,
+      autoLoad,
+      append,
+      errorContext: "Failed to load models",
+    },
   );
 
   const filter = (patch: Partial<ModelFilters>) =>
