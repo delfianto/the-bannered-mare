@@ -92,15 +92,19 @@ it("creates, edits and deletes personas with multipart avatars", async () => {
     name: "A wanderer",
     description: "A keen eye",
   });
-  await wrapper.findAll('button[aria-label="Edit persona"]')[0]!.trigger("click");
+  await wrapper
+    .findAll(`button[aria-label="${t("settings.persona.editPersona")}"]`)[0]!
+    .trigger("click");
   await dialog().get("input[type=text]").setValue("A ranger");
   await button(dialog(), t("settings.persona.saveChanges")).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).toContain("A ranger"));
-  await wrapper.findAll('button[title="Set as default"]')[0]!.trigger("click");
-  await wrapper.findAll('button[aria-label="Delete persona"]')[0]!.trigger("click");
-  await wrapper.get('button[aria-label="Click again to confirm"]').trigger("mouseleave");
-  await wrapper.findAll('button[aria-label="Delete persona"]')[0]!.trigger("click");
-  await wrapper.get('button[aria-label="Click again to confirm"]').trigger("click");
+  await wrapper
+    .findAll(`button[title="${t("settings.persona.setAsDefault")}"]`)[0]!
+    .trigger("click");
+  await wrapper.findAll(`button[aria-label="${t("common.delete")}"]`)[0]!.trigger("click");
+  await wrapper.get(`button[aria-label="${t("common.confirm")}"]`).trigger("mouseleave");
+  await wrapper.findAll(`button[aria-label="${t("common.delete")}"]`)[0]!.trigger("click");
+  await wrapper.get(`button[aria-label="${t("common.confirm")}"]`).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).not.toContain("A ranger"));
   await button(wrapper, t("settings.persona.createPersona")).trigger("click");
   await button(dialog(), t("common.cancel")).trigger("click");
@@ -114,9 +118,13 @@ it("preserves persona edits on an API rejection", async () => {
   );
   const { wrapper } = await mountView(ProfilesView, "/loadouts?tab=personas", "/loadouts");
   await vi.waitFor(() =>
-    expect(wrapper.find('button[aria-label="Edit persona"]').exists()).toBe(true),
+    expect(wrapper.find(`button[aria-label="${t("settings.persona.editPersona")}"]`).exists()).toBe(
+      true,
+    ),
   );
-  await wrapper.findAll('button[aria-label="Edit persona"]')[0]!.trigger("click");
+  await wrapper
+    .findAll(`button[aria-label="${t("settings.persona.editPersona")}"]`)[0]!
+    .trigger("click");
   await dialog().get("textarea").setValue("Keep my draft");
   await button(dialog(), t("settings.persona.saveChanges")).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).toContain("Avatar rejected"));

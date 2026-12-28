@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
 import { ref } from "vue";
 import type { components } from "@/api/schema";
 import { usePersonas } from "@/composables/usePersonas";
@@ -20,10 +19,6 @@ const formAvatarFile = ref<File | null>(null);
 const formSaving = ref(false);
 
 // ── Delete state ────────────────────────────────────────
-
-function getAvatarSrc(persona: PersonaResponse): string {
-  return persona.avatar_thumbnail || persona.avatar || fallbackAvatarUrl(persona.name, 80);
-}
 
 // ── Create / Edit form ──────────────────────────────────
 function openCreateForm() {
@@ -94,12 +89,9 @@ async function setDefault(personaId: string) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-2xl animate-fade-in-up">
+  <div class="mx-auto w-full max-w-7xl animate-fade-in-up">
     <Teleport defer to="#loadout-tab-action">
-      <button
-        class="inline-flex items-center gap-1.5 rounded-lg border bg-base-200 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-base-300"
-        @click="openCreateForm"
-      >
+      <button class="btn btn-primary min-h-11 gap-2" @click="openCreateForm">
         <AppIcon name="i-lucide-plus" class="size-4" />
         {{ $t("settings.persona.createPersona") }}
       </button>
@@ -201,80 +193,97 @@ async function setDefault(personaId: string) {
       <p class="text-sm text-muted-foreground">{{ $t("settings.persona.noPersonas") }}</p>
     </div>
 
-    <!-- Persona List -->
-    <div v-else class="space-y-3">
-      <div
+    <ul v-else class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17.5rem),1fr))] gap-2">
+      <li
         v-for="persona in personas"
         :key="persona.id"
-        class="group flex items-center gap-4 app-card transition-colors hover:bg-base-200/80"
+        class="@container rounded-lg border bg-base-200/50"
       >
-        <!-- Avatar -->
-        <img
-          :src="getAvatarSrc(persona)"
-          :alt="persona.name"
-          class="size-12 shrink-0 rounded-full object-cover ring-1 ring-border"
-        />
-
-        <!-- Info -->
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-2">
-            <p class="font-story text-sm font-semibold tracking-wide text-foreground">
-              {{ persona.name }}
-            </p>
-            <button v-if="persona.is_default" class="cursor-default">
-              <span
-                class="inline-flex items-center rounded-md bg-primary/10 px-2 py-0.5 text-2xs font-medium text-primary"
-              >
-                {{ $t("settings.persona.default") }}
-              </span>
-            </button>
-            <button
-              v-else
-              class="opacity-0 transition-opacity group-hover:opacity-100"
-              title="Set as default"
-              @click="setDefault(persona.id)"
-            >
-              <span
-                class="inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-medium text-muted-foreground transition-colors hover:bg-base-300"
-              >
-                {{ $t("settings.persona.setDefault") }}
-              </span>
-            </button>
-          </div>
-          <p v-if="persona.description" class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-            {{ persona.description }}
-          </p>
-        </div>
-
-        <!-- Actions -->
-        <div class="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <div
+          role="group"
+          :aria-label="persona.name"
+          class="flex h-full min-w-0 flex-wrap items-center gap-x-2 px-2 py-1 sm:px-3 @3xs:flex-nowrap"
+        >
           <button
-            class="inline-flex size-8 items-center justify-center rounded-md text-sm text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
-            title="Edit persona"
-            aria-label="Edit persona"
+            type="button"
+            class="group flex min-h-11 min-w-0 flex-1 basis-full items-start gap-2 rounded-md p-1 text-start wrap-anywhere hover:bg-base-300/60 @3xs:basis-auto"
+            :aria-label="$t('settings.persona.editPersona')"
+            :title="$t('settings.persona.editPersona')"
             @click="openEditForm(persona)"
           >
-            <AppIcon name="i-lucide-pencil" class="size-4" />
+            <span
+              class="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-base-300/60 ring-1 ring-border"
+            >
+              <AppIcon
+                name="i-lucide-user-circle"
+                class="size-5 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <img
+                v-if="persona.avatar_thumbnail || persona.avatar"
+                :key="persona.avatar_thumbnail || persona.avatar || undefined"
+                :src="persona.avatar_thumbnail || persona.avatar || undefined"
+                alt=""
+                loading="lazy"
+                class="absolute inset-0 size-full object-cover"
+                @error="($event.currentTarget as HTMLImageElement).style.display = 'none'"
+              />
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="flex flex-wrap items-baseline gap-x-2">
+                <span
+                  class="line-clamp-2 font-story text-base leading-tight font-semibold group-hover:underline"
+                >
+                  {{ persona.name }}
+                </span>
+                <span v-if="persona.is_default" class="text-2xs font-medium text-muted-foreground">
+                  {{ $t("settings.persona.default") }}
+                </span>
+              </span>
+              <span
+                v-if="persona.description"
+                class="line-clamp-2 text-xs leading-snug text-muted-foreground"
+              >
+                {{ persona.description }}
+              </span>
+            </span>
           </button>
-          <button
-            class="inline-flex size-8 items-center justify-center rounded-md text-sm transition-colors"
-            :class="
-              isDeleteArmed(persona.id)
-                ? 'bg-error/10 text-error'
-                : 'text-muted-foreground hover:bg-base-300 hover:text-foreground'
-            "
-            :title="isDeleteArmed(persona.id) ? 'Click again to confirm' : 'Delete persona'"
-            :aria-label="isDeleteArmed(persona.id) ? 'Click again to confirm' : 'Delete persona'"
-            @click.stop="onDeleteClick(persona.id, () => deletePersona(persona.id))"
-            @mouseleave="cancelDelete"
-          >
-            <AppIcon
-              :name="isDeleteArmed(persona.id) ? 'i-lucide-alert-triangle' : 'i-lucide-trash-2'"
-              class="size-4"
-            />
-          </button>
+
+          <div class="ms-auto flex shrink-0 items-center gap-0.5">
+            <button
+              v-if="!persona.is_default"
+              type="button"
+              class="btn btn-ghost btn-square min-h-11 min-w-11 sm:min-h-9 sm:min-w-9"
+              :aria-label="$t('settings.persona.setAsDefault')"
+              :title="$t('settings.persona.setAsDefault')"
+              @click="setDefault(persona.id)"
+            >
+              <AppIcon name="i-lucide-star" class="size-4" />
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost min-h-11 min-w-11 gap-1 px-2 sm:min-h-9 sm:min-w-9"
+              :class="
+                isDeleteArmed(persona.id) ? 'bg-error/10 text-error' : 'text-muted-foreground'
+              "
+              :aria-label="$t(isDeleteArmed(persona.id) ? 'common.confirm' : 'common.delete')"
+              :title="$t(isDeleteArmed(persona.id) ? 'common.confirm' : 'common.delete')"
+              @click.stop="onDeleteClick(persona.id, () => deletePersona(persona.id))"
+              @mouseleave="cancelDelete"
+              @blur="cancelDelete"
+              @keydown.esc="cancelDelete"
+            >
+              <AppIcon
+                :name="isDeleteArmed(persona.id) ? 'i-lucide-alert-triangle' : 'i-lucide-trash-2'"
+                class="size-4"
+              />
+              <span v-if="isDeleteArmed(persona.id)" class="text-xs">{{
+                $t("common.confirm")
+              }}</span>
+            </button>
+          </div>
         </div>
-      </div>
-    </div>
+      </li>
+    </ul>
   </div>
 </template>

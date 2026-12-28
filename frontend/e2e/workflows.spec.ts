@@ -489,3 +489,51 @@ test("plays local ambience only on demand and stops it when switching tales", as
   await expect(play).toBeVisible();
   await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
 });
+
+test("packs personas into a responsive grid with visible actions", async ({ page, api }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const sample = api.db.personas[0];
+  api.db.personas.push({
+    ...sample,
+    id: "long-persona",
+    name: "A Very Long Name for a Persona with a Longer Backstory",
+    description: "A long backstory about a traveler and their companions. ".repeat(12),
+    is_default: false,
+  });
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/loadouts?tab=personas");
+    await expect(page.getByRole("heading", { name: "Personas", exact: true })).toBeVisible();
+    const first = page.getByRole("group", { name: sample.name, exact: true });
+    const second = page.getByRole("group", { name: api.db.personas[1].name, exact: true });
+    await expect(first.getByRole("button", { name: "Edit Persona", exact: true })).toBeVisible();
+    await expect(second.getByRole("button", { name: "Set as default" })).toBeVisible();
+    await expect(second.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
+    const cards = page.locator("main ul").filter({ has: first }).getByRole("group");
+    await expect
+      .poll(() =>
+        cards.evaluateAll((elements) => {
+          const [left, middle, right] = elements
+            .slice(0, 3)
+            .map((element) => element.getBoundingClientRect());
+          if (!left || !middle || !right) return "loading";
+          if (middle.top > left.bottom) return "stacked";
+          if (
+            Math.abs(left.top - middle.top) < 2 &&
+            Math.abs(left.top - right.top) < 2 &&
+            middle.left > left.right &&
+            right.left > middle.right
+          )
+            return "three columns";
+          return "partial grid";
+        }),
+      )
+      .toBe(width === 1440 ? "three columns" : "stacked");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  const edit = page
+    .getByRole("group", { name: sample.name, exact: true })
+    .getByRole("button", { name: "Edit Persona", exact: true });
+  await edit.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Edit Persona" })).toBeVisible();
+});
