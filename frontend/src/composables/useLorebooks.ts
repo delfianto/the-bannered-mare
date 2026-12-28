@@ -90,6 +90,7 @@ export function useLorebooks() {
 
       if (data) {
         currentLorebook.value = data;
+        return data;
       }
     } catch (err) {
       error.value = err instanceof Error ? err : new Error("Unknown error");
@@ -97,6 +98,7 @@ export function useLorebooks() {
     } finally {
       loading.value = false;
     }
+    return null;
   };
 
   const createLorebook = async (payload: LorebookCreate): Promise<LorebookResponse | null> => {

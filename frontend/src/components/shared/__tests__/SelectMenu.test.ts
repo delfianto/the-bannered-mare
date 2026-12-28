@@ -73,6 +73,7 @@ describe("searchable dropdown", () => {
     const wrapper = setup();
     await wrapper.get("button").trigger("click");
     await key(search(), "Escape");
+    expect(document.activeElement).toBe(wrapper.get("button").element);
     expect(options()).toHaveLength(0);
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   });

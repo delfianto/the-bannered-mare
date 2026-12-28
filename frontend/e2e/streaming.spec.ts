@@ -65,9 +65,12 @@ test("switching sessions cancels generation and isolates the new conversation", 
   await stream.connected;
   stream.send({ type: "text", content: "Only the first tale sees this." });
   await expect(page.getByText("Only the first tale sees this.", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  if (!(await page.getByRole("complementary", { name: "Active Tales" }).isVisible())) {
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  }
   await page
     .getByRole("dialog", { name: "Active Tales" })
+    .or(page.getByRole("complementary", { name: "Active Tales" }))
     .getByRole("button")
     .filter({ hasText: second.title! })
     .click();

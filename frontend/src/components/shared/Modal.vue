@@ -14,10 +14,13 @@ const props = withDefaults(
     title?: string;
     maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
     closeOnBackdrop?: boolean;
+    placement?: "center" | "end";
+    docked?: boolean;
   }>(),
   {
     maxWidth: "md",
     closeOnBackdrop: true,
+    placement: "center",
   },
 );
 
@@ -38,7 +41,7 @@ function removeFromStack() {
 const isTopModal = () => modalStack[modalStack.length - 1] === instanceId;
 
 const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 function focusableEls(): HTMLElement[] {
   if (!panelRef.value) return [];
@@ -52,14 +55,15 @@ function focusableEls(): HTMLElement[] {
 // never unmounts); a setTimeout always fires. `visible` gates mounting;
 // `entered` drives the enter/leave CSS so the animation still plays.
 const DURATION = 200;
-const visible = ref(props.show);
-const entered = ref(props.show);
+const visible = ref(props.show && !props.docked);
+const entered = ref(visible.value);
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
 
 const handleKeyDown = (e: KeyboardEvent) => {
   if (!props.show) return;
   // Only the top-most open modal handles keys; a stacked modal below stays inert.
   if (!isTopModal()) return;
+  if (e.defaultPrevented) return;
   if (e.key === "Escape") {
     emit("close");
     return;
@@ -91,11 +95,13 @@ const handleKeyDown = (e: KeyboardEvent) => {
 };
 
 watch(
-  () => props.show,
+  () => props.show && !props.docked,
   (show) => {
     if (closeTimer) clearTimeout(closeTimer);
     if (show) {
-      previouslyFocused = document.activeElement as HTMLElement | null;
+      previouslyFocused = panelRef.value?.contains(document.activeElement)
+        ? null
+        : (document.activeElement as HTMLElement | null);
       modalStack.push(instanceId);
       visible.value = true;
       document.body.style.overflow = "hidden";
@@ -111,7 +117,7 @@ watch(
         const els = focusableEls();
         (els[0] ?? panelRef.value)?.focus();
       });
-    } else {
+    } else if (visible.value) {
       entered.value = false;
       removeFromStack();
       // Keep scroll locked while any modal remains open beneath this one.
@@ -147,33 +153,60 @@ const maxWidthClass = {
 </script>
 
 <template>
-  <Teleport to="body">
+  <Teleport to="body" :disabled="docked">
     <div
-      v-if="visible"
-      class="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
+      v-if="docked ? show : visible"
+      :class="[
+        !show && 'pointer-events-none',
+        docked
+          ? 'relative flex w-88 shrink-0 border-s bg-base-100'
+          : [
+              'fixed inset-0 z-50 flex',
+              placement === 'end' ? 'justify-end' : 'items-center justify-center p-4',
+            ],
+      ]"
+      :role="docked ? 'complementary' : 'dialog'"
+      :aria-modal="docked ? undefined : true"
+      :aria-hidden="!show || undefined"
+      :inert="!show"
       :aria-labelledby="title ? titleId : undefined"
     >
-      <!-- Backdrop -->
       <div
-        class="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200"
+        v-if="!docked"
+        class="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity duration-200 motion-reduce:transition-none"
         :class="entered ? 'opacity-100' : 'opacity-0'"
         @click="closeOnBackdrop && emit('close')"
       />
 
-      <!-- Panel -->
       <div
         ref="panelRef"
         tabindex="-1"
         :class="[
-          'relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-base-content/10 bg-base-200/95 p-6 shadow-2xl backdrop-blur-md transition-all duration-200 ease-out outline-none',
-          entered ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
-          maxWidthClass,
+          'relative z-10 w-full outline-none',
+          placement === 'end'
+            ? [
+                'flex min-h-0 flex-col bg-base-100',
+                docked
+                  ? ''
+                  : [
+                      'w-88 max-w-full border-s shadow-2xl transition-transform duration-200 ease-out motion-reduce:transition-none',
+                      entered ? 'translate-x-0' : 'ltr:translate-x-full rtl:-translate-x-full',
+                    ],
+              ]
+            : [
+                'max-h-[90vh] overflow-y-auto rounded-2xl border border-base-content/10 bg-base-200/95 p-6 shadow-2xl backdrop-blur-md transition-all duration-200 ease-out',
+                entered ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
+                maxWidthClass,
+              ],
         ]"
       >
-        <!-- Header -->
-        <div class="mb-4 flex items-start justify-between gap-4">
+        <div
+          :class="
+            placement === 'end'
+              ? 'flex shrink-0 items-center justify-between gap-4 border-b px-4 py-1.5'
+              : 'mb-4 flex items-start justify-between gap-4'
+          "
+        >
           <slot name="header">
             <h2
               v-if="title"
@@ -184,7 +217,8 @@ const maxWidthClass = {
             </h2>
           </slot>
           <button
-            class="flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-all hover:bg-base-content/10 hover:text-foreground active:scale-95"
+            class="flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-all hover:bg-base-content/10 hover:text-foreground active:scale-95"
+            :class="placement === 'end' ? 'size-11' : 'size-8'"
             :aria-label="$t('common.close')"
             @click="emit('close')"
           >
@@ -192,12 +226,17 @@ const maxWidthClass = {
           </button>
         </div>
 
-        <!-- Content -->
-        <div class="text-sm text-muted-foreground">
+        <slot name="toolbar" />
+        <div
+          :class="
+            placement === 'end'
+              ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain'
+              : 'text-sm text-muted-foreground'
+          "
+        >
           <slot />
         </div>
 
-        <!-- Footer -->
         <div v-if="$slots.footer" class="mt-6 flex items-center justify-end gap-3">
           <slot name="footer" />
         </div>

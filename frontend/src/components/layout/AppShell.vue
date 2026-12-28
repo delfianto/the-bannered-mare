@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, onErrorCaptured, ref, watch } from "vue";
+import { computed, onErrorCaptured, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import AppSidebar from "./AppSidebar.vue";
 import ServerStatusBanner from "./ServerStatusBanner.vue";
 import WorkspacePanel from "./WorkspacePanel.vue";
+import { readingZenKey } from "@/composables/readingZen";
 import AppIcon from "@/components/shared/AppIcon.vue";
 
 const { t } = useI18n();
 const route = useRoute();
 const reading = computed(() => route.name === "chat" || route.name === "chats");
+const zen = ref(false);
+provide(readingZenKey, zen);
 const navigation = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 
 // Route-level error boundary: a view that throws while rendering (or a lazy
@@ -52,7 +55,11 @@ function reload() {
     <AppSidebar v-if="!reading" />
     <main class="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
       <ServerStatusBanner />
-      <div class="flex shrink-0 items-center px-3" :class="reading ? '' : 'lg:hidden'">
+      <div
+        v-if="!reading || !zen"
+        class="flex shrink-0 items-center px-3"
+        :class="reading ? '' : 'lg:hidden'"
+      >
         <button class="btn btn-ghost min-h-11" aria-haspopup="dialog" @click="navigation?.open()">
           {{ t("nav.menu") }}
         </button>

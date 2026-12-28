@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from "vue";
+import { onMounted, reactive } from "vue";
 import { useDataBank } from "@/composables/useDataBank";
-import { useLorebooks } from "@/composables/useLorebooks";
+import { useLorebooks, type LoreEntryResponse } from "@/composables/useLorebooks";
 import type { Message } from "@/types/chat";
 import NarrativeText from "./NarrativeText.vue";
 
@@ -21,6 +21,21 @@ const {
   fetchEntries,
 } = useDataBank({ autoLoad: false });
 const { lorebooks, loading: loreLoading, error: loreError, fetchForChat } = useLorebooks();
+const { fetchLorebook } = useLorebooks();
+const loreEntries = reactive(new Map<string, LoreEntryResponse[]>());
+const loadingEntries = reactive(new Set<string>());
+const failedEntries = reactive(new Set<string>());
+
+async function loadLoreEntries(id: string, event: Event) {
+  if (!(event.target as HTMLDetailsElement).open || loreEntries.has(id) || loadingEntries.has(id))
+    return;
+  loadingEntries.add(id);
+  failedEntries.delete(id);
+  const book = await fetchLorebook(id);
+  if (book) loreEntries.set(id, book.entries);
+  else failedEntries.add(id);
+  loadingEntries.delete(id);
+}
 
 onMounted(() => {
   void fetchEntries("chat", props.chatId);
@@ -30,10 +45,12 @@ onMounted(() => {
 
 <template>
   <div class="space-y-5 p-4">
-    <p class="font-story text-2xl">{{ characterName }}</p>
-    <p v-if="personaName" class="text-sm text-muted-foreground">
-      {{ $t("chat.writingAs", { name: personaName }) }}
-    </p>
+    <div>
+      <h3 class="font-story text-2xl">{{ characterName }}</h3>
+      <p v-if="personaName" class="text-sm text-muted-foreground">
+        {{ $t("chat.writingAs", { name: personaName }) }}
+      </p>
+    </div>
 
     <slot name="chapters" />
 
@@ -50,6 +67,7 @@ onMounted(() => {
     </section>
 
     <slot name="ambience" />
+    <slot name="character" />
 
     <section class="space-y-2">
       <h3 class="font-story text-xl">{{ $t("nav.memories") }}</h3>
@@ -72,9 +90,27 @@ onMounted(() => {
       <h3 class="font-story text-xl">{{ $t("nav.lorebooks") }}</h3>
       <p v-if="loreLoading" class="text-sm">{{ $t("home.loadingLibrary") }}</p>
       <p v-else-if="loreError" role="alert">{{ $t("common.error") }}</p>
-      <details v-for="book in lorebooks" :key="book.id" class="border-b pb-2">
+      <details
+        v-for="book in lorebooks"
+        :key="book.id"
+        class="border-b pb-2"
+        @toggle="loadLoreEntries(book.id, $event)"
+      >
         <summary class="min-h-11">{{ book.name }}</summary>
         <p v-if="book.description" class="text-sm wrap-anywhere">{{ book.description }}</p>
+        <p v-if="loadingEntries.has(book.id)" class="text-sm">{{ $t("home.loadingLibrary") }}</p>
+        <p v-else-if="failedEntries.has(book.id)" role="alert">{{ $t("common.error") }}</p>
+        <ul v-else-if="loreEntries.get(book.id)?.length" class="mt-2 space-y-2 text-sm">
+          <li v-for="entry in loreEntries.get(book.id)" :key="entry.id">
+            <p class="wrap-anywhere">{{ entry.name }}</p>
+            <p v-if="entry.keys?.length" class="text-xs text-muted-foreground wrap-anywhere">
+              {{ $t("chat.drawer.lorebookTriggers") }} · {{ entry.keys.join(", ") }}
+            </p>
+          </li>
+        </ul>
+        <p v-else-if="loreEntries.has(book.id)" class="text-sm text-muted-foreground">
+          {{ $t("chat.drawer.lorebookEntriesEmpty") }}
+        </p>
       </details>
       <RouterLink to="/lorebooks" class="btn btn-ghost" @click="emit('navigate')">{{
         $t("nav.lorebooks")

@@ -150,9 +150,12 @@ test("switches conversations without carrying messages into another tale", async
   await expect(
     page.getByText("The archive opens. Your journey begins.", { exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  if (!(await page.getByRole("complementary", { name: "Active Tales" }).isVisible())) {
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  }
   await page
     .getByRole("dialog", { name: "Active Tales" })
+    .or(page.getByRole("complementary", { name: "Active Tales" }))
     .getByRole("button")
     .filter({ hasText: second.title! })
     .click();
@@ -180,22 +183,91 @@ test("keeps the reading layout and restores focus after closing Tales", async ({
   const drawer = page.getByRole("dialog", { name: "Active Tales" });
   await tales.click();
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("checkbox")).toHaveCount(0);
+  await drawer.getByRole("textbox", { name: "Search tales…" }).fill(api.db.chats[0].title!);
   await page.keyboard.press("Escape");
   await expect(drawer).not.toBeVisible();
   await expect(tales).toBeFocused();
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await tales.click();
-  await drawer.getByRole("checkbox", { name: "Pin tales" }).check();
-  await drawer.getByRole("button", { name: "Close", exact: true }).click();
   const pinned = page.getByRole("complementary", { name: "Active Tales" });
+  await expect(pinned).toBeVisible();
+  await expect(pinned.getByRole("textbox", { name: "Search tales…" })).toHaveValue(
+    api.db.chats[0].title!,
+  );
+  await expect(pinned.locator('[aria-current="true"]')).toContainText(api.db.chats[0].title!);
+  await tales.click();
+  await expect(pinned).toHaveCount(0);
+  await page.reload();
+  await expect(pinned).toHaveCount(0);
+  await expect(tales).toHaveAttribute("aria-expanded", "false");
+  await tales.click();
   await expect(pinned).toBeVisible();
   await page.setViewportSize({ width: 1024, height: 844 });
   await expect(pinned).toHaveCount(0);
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("dialog", { name: "Menu" }).getByRole("link", { name: /Home/ }).click();
   await expect(page).toHaveURL("/");
+});
+
+test("reflows Scene tools and restores both rails and the draft after Zen", async ({
+  page,
+  api,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tale = api.db.chats[0];
+  const history = api.history(tale.id);
+  for (let index = 0; index < 10; index++) {
+    history.push({
+      ...history[0],
+      id: `zen-${index}`,
+      content: `Passage ${index}. ${"The snow settles over the abandoned road. ".repeat(18)}`,
+    });
+  }
+  await page.goto(`/chats/${tale.id}`);
+  const tales = page.getByRole("complementary", { name: "Active Tales" });
+  const launcher = page.getByRole("button", { name: "Scene tools", exact: true });
+  const tools = page.getByRole("complementary", { name: "Scene tools" });
+  const drawer = page.getByRole("dialog", { name: "Scene tools" });
+  const composer = page.getByPlaceholder("Continue the tale…");
+  const passage = page.locator('[data-message-id="zen-4"]');
+  await expect(tales).toBeVisible();
+  await expect(tools).toHaveCount(0);
+  await launcher.click();
+  await expect(tools.getByRole("heading", { name: "Memories" })).toBeVisible();
+  await tools.getByRole("button", { name: "Setup", exact: true }).click();
+  await expect(tools.getByLabel("Scene artwork")).toBeVisible();
+
+  await page.setViewportSize({ width: 850, height: 850 });
+  await expect(drawer.getByLabel("Scene artwork")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(drawer).not.toBeVisible();
+  await launcher.click();
+  await expect(drawer.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(drawer.locator(":focus")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(launcher).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(tales).toBeVisible();
+  await launcher.click();
+  await expect(tools.getByLabel("Scene artwork")).toBeVisible();
+  await page.getByLabel("Reading view").selectOption("dialogue");
+  await composer.fill("A line still taking shape.");
+  await passage.evaluate((element) => element.scrollIntoView({ block: "start" }));
+  await page.getByRole("button", { name: "Zen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Menu", exact: true })).toHaveCount(0);
+  await expect(tales).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
+  await expect(composer).toHaveValue("A line still taking shape.");
+  await expect(passage).toBeInViewport();
+
+  await page.getByRole("button", { name: "Exit Zen", exact: true }).click();
+  await expect(tales).toBeVisible();
+  await expect(tools.getByLabel("Scene artwork")).toBeVisible();
+  await expect(page.getByLabel("Reading view")).toHaveValue("dialogue");
+  await expect(composer).toHaveValue("A line still taking shape.");
+  await expect(passage).toBeInViewport();
 });
 
 test("keeps prose and gallery actions within narrow viewports", async ({ page, api }) => {
@@ -243,9 +315,7 @@ test("changes reading view while preserving the draft and current passage", asyn
   const passage = page.locator('[data-message-id="passage-3"]');
   await composer.fill("A draft worth keeping.");
   await passage.evaluate((element) => element.scrollIntoView({ block: "start" }));
-  await page.getByRole("button", { name: "Session menu" }).click();
   await page.getByLabel("Reading view").selectOption("dialogue");
-  await page.keyboard.press("Escape");
   await expect(composer).toHaveValue("A draft worth keeping.");
   await expect(passage).toBeInViewport();
   expect(await page.evaluate(() => localStorage.getItem("chat-presentation"))).toBe("dialogue");
@@ -280,7 +350,8 @@ test("keeps artwork local to the selected tale and honors the text-only choice",
 }) => {
   const [first, second] = api.db.chats;
   await page.goto(`/chats/${first.id}`);
-  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByRole("button", { name: "Scene tools" }).click();
+  await page.getByRole("button", { name: "Setup", exact: true }).click();
   await page.getByLabel("Scene artwork").selectOption("archive");
   await page.keyboard.press("Escape");
   const artwork = page.locator('img[src*="scene-archive"]');
@@ -291,7 +362,8 @@ test("keeps artwork local to the selected tale and honors the text-only choice",
   await page.goto("/");
   await expect(artwork).toBeVisible();
   await page.getByRole("link", { name: "Continue your tale" }).click();
-  await page.getByRole("button", { name: "Session menu" }).click();
+  await page.getByRole("button", { name: "Scene tools" }).click();
+  await page.getByRole("button", { name: "Setup", exact: true }).click();
   await page.getByLabel("Scene artwork").selectOption("none");
   await page.keyboard.press("Escape");
   await expect(artwork).toHaveCount(0);
@@ -367,9 +439,9 @@ test("saves a passage, opens it from Bookmarks after reload and removes it", asy
   await page.getByRole("button", { name: "Bookmark", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Scene notes" }).click();
+  await page.getByRole("button", { name: "Scene tools" }).click();
   await expect(
-    page.getByRole("dialog", { name: "Scene notes" }).getByText("Welcome, traveler."),
+    page.getByRole("dialog", { name: "Scene tools" }).getByText("Welcome, traveler."),
   ).toBeVisible();
   await page.goto("/bookmarks");
   await page.getByRole("link", { name: "Open passage" }).click();
@@ -401,7 +473,7 @@ test("anchors a chapter, returns through its index and skips the return recap", 
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "The door" })).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Scene notes" }).click();
+  await page.getByRole("button", { name: "Scene tools" }).click();
   await page.getByRole("button", { name: "The door" }).click();
   await expect(page.locator("[data-message-id]").first()).toBeFocused();
   await page.getByLabel("Passage actions", { exact: true }).click();
@@ -420,9 +492,7 @@ test("focuses Cinematic on the latest exchange and exposes full history", async 
   await page.goto(`/chats/${tale.id}`);
   const composer = page.getByPlaceholder("Continue the tale…");
   await composer.fill("A cinematic draft.");
-  await page.getByRole("button", { name: "Session menu" }).click();
   await page.getByLabel("Reading view").selectOption("cinematic");
-  await page.keyboard.press("Escape");
   await expect(composer).toHaveValue("A cinematic draft.");
   await expect(page.getByText("Snow falls over the courtyard.")).toBeVisible();
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
@@ -467,8 +537,8 @@ test("plays local ambience only on demand and stops it when switching tales", as
     if (request.url().includes("/ambience/")) requestedSounds.push(request.url());
   });
   await page.goto(`/chats/${api.db.chats[0].id}`);
-  await page.getByRole("button", { name: "Scene notes" }).click();
-  const notes = page.getByRole("dialog", { name: "Scene notes" });
+  await page.getByRole("button", { name: "Scene tools" }).click();
+  const notes = page.getByRole("dialog", { name: "Scene tools" });
   const play = notes.getByRole("button", { name: "Play ambience", exact: true });
   await expect(play).toBeVisible();
   expect(requestedSounds).toHaveLength(0);
@@ -481,11 +551,15 @@ test("plays local ambience only on demand and stops it when switching tales", as
   await notes.getByRole("button", { name: "Mute", exact: true }).click();
   await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Sessions", exact: true }).click();
-  const tales = page.getByRole("dialog", { name: "Active Tales" });
+  if (!(await page.getByRole("complementary", { name: "Active Tales" }).isVisible())) {
+    await page.getByRole("button", { name: "Sessions", exact: true }).click();
+  }
+  const tales = page
+    .getByRole("dialog", { name: "Active Tales" })
+    .or(page.getByRole("complementary", { name: "Active Tales" }));
   await tales.getByRole("button").filter({ hasText: api.db.chats[1].title! }).click();
   await expect(page.getByRole("button", { name: "Stop ambience" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Scene notes" }).click();
+  await page.getByRole("button", { name: "Scene tools" }).click();
   await expect(play).toBeVisible();
   await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
 });

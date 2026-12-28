@@ -23,6 +23,7 @@ defineEmits<{
       :class="
         modelValue === tab.key ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
       "
+      :aria-pressed="modelValue === tab.key"
       @click="$emit('update:modelValue', tab.key)"
     >
       <span class="font-story tracking-wide">{{ tab.label }}</span>

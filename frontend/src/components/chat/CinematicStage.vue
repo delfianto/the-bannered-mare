@@ -40,7 +40,6 @@ defineEmits<{ toggleHistory: [] }>();
       />
       <div class="min-w-0 flex-1 text-foreground">
         <p class="text-xs wrap-anywhere">{{ characterName }}</p>
-        <h1 class="font-story text-2xl leading-tight wrap-anywhere sm:text-4xl">{{ title }}</h1>
         <button
           class="btn btn-ghost min-h-11 px-0 text-sm"
           :aria-expanded="historyOpen"

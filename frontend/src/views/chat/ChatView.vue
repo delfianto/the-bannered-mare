@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { fallbackAvatarUrl } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
-import { ref, computed, nextTick, watch } from "vue";
+import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
 import { useElementSize, useLocalStorage } from "@vueuse/core";
 import { useChatWidth } from "@/composables/useChatWidth";
 import { useSceneArtwork } from "@/composables/useSceneArtwork";
@@ -16,7 +16,9 @@ import { usePersonas } from "@/composables/usePersonas";
 import { useSuggestionSettings } from "@/composables/useSuggestionSettings";
 import ChatSessionList from "@/components/chat/ChatSessionList.vue";
 import ChatHeader from "@/components/chat/ChatHeader.vue";
-import ChatDrawer from "@/components/chat/ChatDrawer.vue";
+import SceneTools from "@/components/chat/SceneTools.vue";
+import ChatDrawerCharacterTab from "@/components/chat/ChatDrawerCharacterTab.vue";
+import { readingZenKey } from "@/composables/readingZen";
 import MessageBubble from "@/components/chat/MessageBubble.vue";
 import MoodChips from "@/components/chat/MoodChips.vue";
 import ReplySuggestions from "@/components/chat/ReplySuggestions.vue";
@@ -68,12 +70,13 @@ const {
   generateTitle,
 } = useChatSessions({ pageSize: 30 });
 
-// The session-settings drawer (model/profile/persona/rename/delete) lives here so
-// ChatHeader stays presentational; the drawer sources its own picker lists.
-const drawerOpen = ref(false);
+const zen = inject(readingZenKey, ref(false));
+onBeforeUnmount(() => (zen.value = false));
+const toolsOpen = ref(false);
+const toolsSection = ref("story");
+const header = ref<InstanceType<typeof ChatHeader> | null>(null);
 const tales = ref<InstanceType<typeof NavigationDrawer> | null>(null);
-const notes = ref<InstanceType<typeof NavigationDrawer> | null>(null);
-const notesOpen = ref(false);
+const taleSearch = ref("");
 const chaptersEditor = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 const chapterTarget = ref("");
 const branchEditor = ref<InstanceType<typeof NavigationDrawer> | null>(null);
@@ -107,15 +110,33 @@ watch(
 const noteBookmarks = ref<Message[]>([]);
 const { pending: bookmarkPending, setSaved } = usePassageBookmarks();
 let notesRevision = 0;
+const bookmarkRevision = ref(0);
 
 const readingPane = ref<HTMLElement | null>(null);
 const { width } = useElementSize(readingPane);
 const { fontSize } = useFontSize();
-const pinTales = useLocalStorage("pin-tales", false);
-const canPinTales = computed(() => width.value >= 76 * fontSize.value);
+const talesExpanded = useLocalStorage("chat-tales-expanded", true);
+// Scale the rail breakpoints with the user’s text size to leave room for prose.
+const canDockTales = computed(() => width.value >= 60 * fontSize.value);
 const showPinnedTales = computed(
-  () => pinTales.value && canPinTales.value && !!activeSession.value,
+  () => !zen.value && talesExpanded.value && canDockTales.value && !!activeSession.value,
 );
+const canDockTools = computed(
+  () => width.value >= (showPinnedTales.value ? 74 : 58) * fontSize.value,
+);
+const showTools = computed(() => toolsOpen.value && !zen.value);
+const showDockedTools = computed(() => showTools.value && canDockTools.value);
+const showCharacter = ref(false);
+const showStoryTools = computed(() => showTools.value && toolsSection.value === "story");
+
+function toggleTales() {
+  if (canDockTales.value) talesExpanded.value = !talesExpanded.value;
+  else tales.value?.open();
+}
+
+watch(canDockTales, (canDock) => {
+  if (canDock) tales.value?.close();
+});
 
 const {
   messages,
@@ -266,12 +287,31 @@ watch(
     () => messages.value.at(-1)?.content,
     presentation,
     sceneSrc,
+    zen,
+    showPinnedTales,
+    showDockedTools,
   ],
-  ([first, last, , mode, art], [previousFirst, previousLast, , previousMode, previousArt]) => {
+  (
+    [first, last, , mode, art, focused, left, right],
+    [
+      previousFirst,
+      previousLast,
+      ,
+      previousMode,
+      previousArt,
+      previousZen,
+      previousLeft,
+      previousRight,
+    ],
+  ) => {
     const list = messageListRef.value;
-    if (
+    const layoutChanged =
+      focused !== previousZen || left !== previousLeft || right !== previousRight;
+    if (layoutChanged && nearLatest.value) scrollToBottom();
+    else if (
       list &&
-      ((first !== previousFirst && last === previousLast) ||
+      (layoutChanged ||
+        (first !== previousFirst && last === previousLast) ||
         mode !== previousMode ||
         art !== previousArt)
     ) {
@@ -315,28 +355,33 @@ let suggestionRevision = 0;
 
 const toast = useAppToast();
 
-async function openNotes() {
-  notesOpen.value = true;
-  notes.value?.open();
-  const revision = ++notesRevision;
-  try {
-    const bookmarks = await listSavedPassages(activeSessionId.value);
-    if (revision === notesRevision) noteBookmarks.value = bookmarks;
-  } catch {
-    if (revision === notesRevision) toast.error(t("chat.bookmarkFailed"));
-  }
-}
+watch(
+  [showStoryTools, activeSessionId, bookmarkRevision],
+  async ([show, id], [wasShown, previousId]) => {
+    const revision = ++notesRevision;
+    if (show !== wasShown || id !== previousId) {
+      noteBookmarks.value = [];
+      showCharacter.value = false;
+    }
+    if (!show || !id) return;
+    try {
+      const bookmarks = await listSavedPassages(id);
+      if (revision === notesRevision) noteBookmarks.value = bookmarks;
+    } catch {
+      if (revision === notesRevision) toast.error(t("chat.bookmarkFailed"));
+    }
+  },
+);
 
-function closeNotes() {
-  notesRevision++;
-  notesOpen.value = false;
-  noteBookmarks.value = [];
-  notes.value?.close();
+function closeTools() {
+  const docked = showDockedTools.value;
+  toolsOpen.value = false;
+  if (docked) void nextTick(() => header.value?.focusTools());
 }
 
 let jumpRevision = 0;
 async function jumpToPassage(id: string) {
-  closeNotes();
+  closeTools();
   if (cinematic.value) cinematicHistory.value = true;
   const revision = ++jumpRevision;
   nearLatest.value = false;
@@ -366,7 +411,8 @@ async function jumpToPassage(id: string) {
 
 watch(activeSessionId, () => {
   jumpRevision++;
-  closeNotes();
+  toolsOpen.value = false;
+  toolsSection.value = "story";
   chaptersEditor.value?.close();
   branchEditor.value?.close();
 });
@@ -442,7 +488,10 @@ async function handlePassageAction(id: string, action: string) {
     try {
       const saved = await setSaved(id, !message.is_bookmarked);
       const current = messages.value.find((item) => item.id === id);
-      if (saved && current) current.is_bookmarked = saved.is_bookmarked;
+      if (saved && current) {
+        current.is_bookmarked = saved.is_bookmarked;
+        bookmarkRevision.value++;
+      }
     } catch {
       toast.error(t("chat.bookmarkFailed"));
     }
@@ -660,10 +709,12 @@ async function handleEditMessage(messageId: string, content: string) {
   <div v-else ref="readingPane" class="flex h-full overflow-hidden">
     <aside
       v-if="showPinnedTales"
-      class="flex w-64 shrink-0 flex-col border-r"
+      class="flex w-60 shrink-0 flex-col border-e bg-base-100/50"
       :aria-label="t('chat.activeTales')"
     >
+      <h2 class="border-b px-4 py-3 font-story text-xl">{{ t("chat.activeTales") }}</h2>
       <ChatSessionList
+        v-model:search="taleSearch"
         :sessions="chatSessions"
         :active-session-id="activeSessionId"
         :loading="sessionsLoading"
@@ -673,11 +724,8 @@ async function handleEditMessage(messageId: string, content: string) {
       />
     </aside>
     <NavigationDrawer ref="tales" :label="t('chat.activeTales')">
-      <label v-if="canPinTales" class="flex min-h-11 items-center gap-2 border-b px-4 text-sm">
-        <input v-model="pinTales" type="checkbox" class="checkbox checkbox-sm" />
-        {{ t("chat.pinTales") }}
-      </label>
       <ChatSessionList
+        v-model:search="taleSearch"
         :sessions="chatSessions"
         :active-session-id="activeSessionId"
         :loading="sessionsLoading"
@@ -693,55 +741,20 @@ async function handleEditMessage(messageId: string, content: string) {
       :style="readingStyle"
     >
       <ChatHeader
-        :character="activeSession.character"
-        :session-title="activeSession.title || $t('chat.untitled')"
-        @open-tales="tales?.open()"
-        @open-notes="openNotes"
-        @open-menu="drawerOpen = true"
+        ref="header"
+        v-model:presentation="presentation"
+        :character-name="activeSession.character.name"
+        :session-title="activeSession.title || t('chat.untitled')"
+        :persona-name="personaName"
+        :zen="zen"
+        :tales-expanded="showPinnedTales"
+        :tales-dockable="canDockTales"
+        :tools-expanded="showTools"
+        :tools-dockable="canDockTools"
+        @toggle-tales="toggleTales"
+        @toggle-tools="toolsOpen = !toolsOpen"
+        @toggle-zen="zen = !zen"
       />
-
-      <NavigationDrawer ref="notes" end :label="t('chat.sceneNotes')" @close="closeNotes">
-        <SceneNotes
-          v-if="notesOpen"
-          :key="activeSession.id"
-          :chat-id="activeSession.id"
-          :character-id="activeSession.character.id"
-          :character-name="activeSession.character.name"
-          :persona-name="personaName"
-          :bookmarks="noteBookmarks"
-          @jump="jumpToPassage"
-          @navigate="closeNotes"
-        >
-          <template #ambience>
-            <AmbienceControls
-              v-model:track="ambientTrack"
-              v-model:volume="ambientVolume"
-              v-model:muted="ambientMuted"
-              :playing="ambientPlaying"
-              :loading="ambientLoading"
-              :failed="ambientFailed"
-              @play="playAmbience"
-              @stop="stopAmbience"
-            />
-          </template>
-          <template #chapters>
-            <section v-if="chapters.length || chaptersError">
-              <h3 class="font-story text-xl">{{ t("chat.chapters") }}</h3>
-              <p v-if="chaptersError" role="alert">{{ t("chat.chapterFailed") }}</p>
-              <ol>
-                <li v-for="chapter in chapters" :key="chapter.id">
-                  <button
-                    class="btn btn-ghost min-h-11 text-start"
-                    @click="jumpToPassage(chapter.id)"
-                  >
-                    {{ chapter.chapter_title }}
-                  </button>
-                </li>
-              </ol>
-            </section>
-          </template>
-        </SceneNotes>
-      </NavigationDrawer>
 
       <NavigationDrawer
         ref="chaptersEditor"
@@ -794,47 +807,6 @@ async function handleEditMessage(messageId: string, content: string) {
         >
       </div>
 
-      <ChatDrawer
-        :show="drawerOpen"
-        :character="activeSession.character"
-        :chat-id="activeSession.id"
-        :session-title="activeSession.title || $t('chat.untitled')"
-        :current-model-id="activeSession.model.id"
-        :current-model-name="activeSession.model.name"
-        :current-task-model-id="activeSession.task_model_id"
-        :current-profile-name="activeSession.last_profile_name"
-        :current-persona-id="activeSession.persona_id"
-        @close="drawerOpen = false"
-        @rename="handleRename"
-        @delete="handleDeleteChat"
-        @apply-profile="handleApplyProfile"
-        @change-model="handleChangeModel"
-        @change-task-model="handleChangeTaskModel"
-        @change-persona="handleChangePersona"
-      >
-        <template #presentation>
-          <label
-            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm"
-          >
-            {{ t("chat.presentation") }}
-            <select v-model="presentation" class="select select-sm w-auto">
-              <option value="chronicle">{{ t("chat.chronicle") }}</option>
-              <option value="dialogue">{{ t("chat.dialogue") }}</option>
-              <option value="cinematic">{{ t("chat.cinematic") }}</option>
-            </select>
-          </label>
-          <label
-            class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm"
-          >
-            {{ t("chat.sceneArt") }}
-            <select v-model="sceneArtwork" class="select select-sm w-auto">
-              <option value="none">{{ t("chat.noSceneArt") }}</option>
-              <option value="archive">{{ t("chat.sceneArchive") }}</option>
-            </select>
-          </label>
-        </template>
-      </ChatDrawer>
-
       <section v-if="showRecap && activeSession.preview" class="border-b bg-base-200 px-4 py-2">
         <div class="mx-auto flex max-w-(--chat-max-width,72rem) items-start gap-2">
           <details class="min-w-0 flex-1">
@@ -878,18 +850,13 @@ async function handleEditMessage(messageId: string, content: string) {
 
           <header
             v-if="!cinematic && !hasMore && !messagesLoading"
-            class="overflow-hidden rounded-lg bg-base-200"
+            class="overflow-hidden rounded-lg border-b"
           >
             <SceneArtwork v-if="sceneSrc" :src="sceneSrc" />
-            <div class="px-4 py-5 text-center">
-              <h1 class="font-story text-3xl leading-tight wrap-anywhere sm:text-4xl">
-                {{ activeSession.title || $t("chat.untitled") }}
-              </h1>
-              <p class="mt-1 text-xs text-muted-foreground">
-                {{ $t("chat.sessionBegan") }} ·
-                {{ new Date(activeSession.created_at).toLocaleDateString() }}
-              </p>
-            </div>
+            <p class="px-4 py-3 text-center text-xs text-muted-foreground">
+              {{ $t("chat.sessionBegan") }} ·
+              {{ new Date(activeSession.created_at).toLocaleDateString() }}
+            </p>
           </header>
 
           <!-- Loading messages -->
@@ -980,7 +947,7 @@ async function handleEditMessage(messageId: string, content: string) {
         {{ t("chat.latest") }}
       </button>
       <div
-        v-if="(ambientPlaying || ambientLoading) && !notesOpen"
+        v-if="(ambientPlaying || ambientLoading) && !showStoryTools"
         class="mx-auto flex w-full max-w-(--chat-max-width,72rem) flex-wrap items-center gap-1 px-3 text-xs text-muted-foreground"
       >
         <span>{{ t(`chat.ambience.${ambientTrack}`) }}</span>
@@ -1089,5 +1056,93 @@ async function handleEditMessage(messageId: string, content: string) {
     <div v-else class="flex flex-1 items-center justify-center">
       <button class="btn" @click="tales?.open()">{{ $t("chat.selectTale") }}</button>
     </div>
+
+    <SceneTools
+      v-if="activeSession"
+      :key="activeSession.id"
+      v-model:section="toolsSection"
+      :show="showTools"
+      :docked="canDockTools"
+      :character-id="activeSession.character.id"
+      :chat-id="activeSession.id"
+      :session-title="activeSession.title || $t('chat.untitled')"
+      :current-model-id="activeSession.model.id"
+      :current-model-name="activeSession.model.name"
+      :current-task-model-id="activeSession.task_model_id"
+      :current-profile-name="activeSession.last_profile_name"
+      :current-persona-id="activeSession.persona_id"
+      @close="closeTools"
+      @rename="handleRename"
+      @delete="handleDeleteChat"
+      @apply-profile="handleApplyProfile"
+      @change-model="handleChangeModel"
+      @change-task-model="handleChangeTaskModel"
+      @change-persona="handleChangePersona"
+    >
+      <template #story>
+        <SceneNotes
+          :key="activeSession.id"
+          :chat-id="activeSession.id"
+          :character-id="activeSession.character.id"
+          :character-name="activeSession.character.name"
+          :persona-name="personaName"
+          :bookmarks="noteBookmarks"
+          @jump="jumpToPassage"
+          @navigate="closeTools"
+        >
+          <template #character>
+            <details
+              class="rounded-lg border"
+              @toggle="showCharacter = ($event.target as HTMLDetailsElement).open"
+            >
+              <summary class="min-h-11 cursor-pointer px-3 py-2">
+                {{ t("chat.drawer.tabs.character") }}
+              </summary>
+              <ChatDrawerCharacterTab
+                v-if="showCharacter"
+                :character-id="activeSession.character.id"
+              />
+            </details>
+          </template>
+          <template #ambience>
+            <AmbienceControls
+              v-model:track="ambientTrack"
+              v-model:volume="ambientVolume"
+              v-model:muted="ambientMuted"
+              :playing="ambientPlaying"
+              :loading="ambientLoading"
+              :failed="ambientFailed"
+              @play="playAmbience"
+              @stop="stopAmbience"
+            />
+          </template>
+          <template #chapters>
+            <section v-if="chapters.length || chaptersError">
+              <h3 class="font-story text-xl">{{ t("chat.chapters") }}</h3>
+              <p v-if="chaptersError" role="alert">{{ t("chat.chapterFailed") }}</p>
+              <ol>
+                <li v-for="chapter in chapters" :key="chapter.id">
+                  <button
+                    class="btn btn-ghost min-h-11 text-start"
+                    @click="jumpToPassage(chapter.id)"
+                  >
+                    {{ chapter.chapter_title }}
+                  </button>
+                </li>
+              </ol>
+            </section>
+          </template>
+        </SceneNotes>
+      </template>
+      <template #setup>
+        <label class="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-sm">
+          {{ t("chat.sceneArt") }}
+          <select v-model="sceneArtwork" class="select select-sm w-auto">
+            <option value="none">{{ t("chat.noSceneArt") }}</option>
+            <option value="archive">{{ t("chat.sceneArchive") }}</option>
+          </select>
+        </label>
+      </template>
+    </SceneTools>
   </div>
 </template>

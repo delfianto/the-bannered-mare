@@ -94,3 +94,31 @@ describe("modal interactions", () => {
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
   });
 });
+
+it("docks a side panel without trapping focus and keeps its contents when it becomes a dialog", async () => {
+  const wrapper = setup({ placement: "end", docked: true });
+  const docked = wrapper.get('[role="complementary"]');
+  expect(docked.attributes("aria-modal")).toBeUndefined();
+  expect(document.body.style.overflow).toBe("");
+  const input = docked.get("input");
+  await input.setValue("Keep this text");
+  input.element.focus();
+  key("Escape");
+  expect(wrapper.emitted("close")).toBeUndefined();
+
+  await wrapper.setProps({ docked: false });
+  const overlay = document.querySelector('[role="dialog"]')!;
+  expect(overlay.querySelector("input")).toBe(input.element);
+  expect(input.element.value).toBe("Keep this text");
+  expect(document.body.style.overflow).toBe("hidden");
+  const nestedKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+  nestedKey.preventDefault();
+  window.dispatchEvent(nestedKey);
+  expect(wrapper.emitted("close")).toBeUndefined();
+  key("Escape");
+  expect(wrapper.emitted("close")).toHaveLength(1);
+
+  await wrapper.setProps({ docked: true });
+  expect(document.body.style.overflow).toBe("");
+  expect(wrapper.get('[role="complementary"]').get("input").element).toBe(input.element);
+});

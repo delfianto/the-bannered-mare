@@ -163,12 +163,16 @@ it("opens every drawer tab, changes settings, renames and deletes the active ses
     "chat",
   );
   await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
-  await wrapper.get(`button[aria-label="${t("chat.sessionMenu")}"]`).trigger("click");
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
   await vi.waitFor(() => expect(dialog().text()).toContain(chat.character.name));
+  const details = dialog().get("details");
+  (details.element as HTMLDetailsElement).open = true;
+  await details.trigger("toggle");
   await vi.waitFor(() =>
     expect(dialog().text()).toContain(db.characters[0].description!.slice(0, 50)),
   );
-  await button(dialog(), t("chat.drawer.tabs.session")).trigger("click");
+  await button(dialog(), t("chat.toolsSetup")).trigger("click");
+  await button(dialog(), t("chat.toolsInspect")).trigger("click");
   await vi.waitFor(() => expect(dialog().text()).toContain("Test model"));
   await button(dialog(), t("chat.drawer.tabs.logs")).trigger("click");
   await vi.waitFor(() => expect(dialog().text()).toContain(db.logs[0].model));
@@ -180,13 +184,20 @@ it("opens every drawer tab, changes settings, renames and deletes the active ses
   await dialog()
     .get(`button[aria-label="${t("chat.drawer.logsRefresh")}"]`)
     .trigger("click");
-  await button(dialog(), t("chat.drawer.tabs.settings")).trigger("click");
+  await button(dialog(), t("chat.toolsBackToSetup")).trigger("click");
   await vi.waitFor(() =>
     expect(dialog().findAll('input[type="radio"]').length).toBe(db.profiles.length),
   );
   const menus = dialog().findAll('[aria-haspopup="listbox"]');
   const model = db.models.find((m) => m.enabled && m.id !== chat.model.id)!;
-  await pickOption(menus[0]!, model.display_name);
+  await vi.waitFor(async () => {
+    await menus[0]!.trigger("click");
+    const options = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+    const option = options.find((item) => item.textContent?.trim() === model.display_name);
+    if (!option) await menus[0]!.trigger("click");
+    expect(option).toBeDefined();
+    option?.click();
+  });
   await vi.waitFor(() =>
     expect(
       requests.some(
@@ -210,16 +221,18 @@ it("opens every drawer tab, changes settings, renames and deletes the active ses
     .find((b) => b.text().startsWith(db.personas[0].name))!;
   await persona.trigger("click");
   await button(dialog(), t("chat.persona.none")).trigger("click");
-  await button(dialog(), t("chat.drawer.memories")).trigger("click");
-  await vi.waitFor(() => expect(dialog().text()).toContain(db.memories[0].name));
-  await button(dialog(), t("chat.drawer.lorebooks")).trigger("click");
+  await button(dialog(), t("chat.toolsStory")).trigger("click");
+  await vi.waitFor(() =>
+    expect(dialog().text()).toContain(db.memories.find((item) => item.chat_id === chat.id)!.name),
+  );
   await vi.waitFor(() => expect(dialog().text()).toContain(db.lorebooks[0].name));
   const book = dialog()
-    .findAll("button")
-    .find((b) => b.text().includes(db.lorebooks[0].name))!;
-  await book.trigger("click");
-  await book.trigger("click");
-  await book.trigger("click");
+    .findAll("details")
+    .find((item) => item.text().includes(db.lorebooks[0].name))!;
+  (book.element as HTMLDetailsElement).open = true;
+  await book.trigger("toggle");
+  await vi.waitFor(() => expect(book.text()).toContain(db.lorebooks[0].entries[0].name));
+  await button(dialog(), t("chat.toolsSetup")).trigger("click");
   const rename = dialog().get("input.input-field");
   await rename.setValue("  Renamed adventure  ");
   await rename.trigger("blur");
@@ -269,8 +282,7 @@ it("preserves a passage and draft across reading views and offers honest passage
   );
   expect(passage.find("button[title='Bookmark']").exists()).toBe(false);
 
-  await wrapper.get('button[aria-label="Session menu"]').trigger("click");
-  const select = dialog().get("select");
+  const select = wrapper.get('select[aria-label="Reading view"]');
   await select.setValue("dialogue");
   expect(wrapper.get("[data-message-id]").element).toBe(passage.element);
   expect(draft.element.value).toBe("My draft");
@@ -316,13 +328,15 @@ it("persists bookmark changes and opens a saved passage from scene notes", async
   await button(wrapper, t("chat.actions.bookmark")).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).toContain(t("bookmarks.removeBookmark")));
   expect(saved).toBe(true);
-  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
-  const notes = new DOMWrapper(
-    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
-  );
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  const notes = dialog();
+  await vi.waitFor(() => expect(notes.text()).toContain(passage.content));
+  await button(wrapper, t("bookmarks.removeBookmark")).trigger("click");
+  await vi.waitFor(() => expect(notes.text()).not.toContain(passage.content));
+  await button(wrapper, t("chat.actions.bookmark")).trigger("click");
   await vi.waitFor(() => expect(notes.text()).toContain(passage.content));
   await button(notes, passage.content).trigger("click");
-  await vi.waitFor(() => expect(notes.element.open).toBe(false));
+  await vi.waitFor(() => expect(notes.attributes("aria-hidden")).toBe("true"));
   fail = true;
   await button(wrapper, t("bookmarks.removeBookmark")).trigger("click");
   await vi.waitFor(() =>
@@ -389,10 +403,8 @@ it("adds, edits and removes an anchored chapter without changing its passage", a
   reject = false;
   await editor.get("form").trigger("submit");
   await vi.waitFor(() => expect(wrapper.text()).toContain("Library · Midnight"));
-  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
-  const notes = new DOMWrapper(
-    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
-  );
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  const notes = dialog();
   await button(notes, "Second").trigger("click");
   await button(wrapper, t("chat.editChapter")).trigger("click");
   await button(editor, t("chat.removeChapter")).trigger("click");
@@ -414,10 +426,8 @@ it("exposes a chapter list failure without hiding the story", async () => {
   );
   const root = await mountView(ChatView, `/chats/${db.chats[0].id}`, "/chats/:chatId", "chat");
   await vi.waitFor(() => expect(root.wrapper.text()).toContain("Welcome, traveler."));
-  await root.wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
-  await vi.waitFor(() =>
-    expect(document.querySelector("dialog[open]")?.textContent).toContain(t("chat.chapterFailed")),
-  );
+  await root.wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  await vi.waitFor(() => expect(dialog().text()).toContain(t("chat.chapterFailed")));
 });
 
 it("keeps cinematic history on demand and falls back when stage art fails", async () => {
@@ -440,8 +450,8 @@ it("keeps cinematic history on demand and falls back when stage art fails", asyn
   localStorage.setItem("scene-artwork", JSON.stringify({ [chat.id]: "archive" }));
   const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
   await vi.waitFor(() => expect(wrapper.text()).toContain("Cinematic passage 1"));
-  await wrapper.get('button[aria-label="Session menu"]').trigger("click");
-  await dialog().get("select").setValue("cinematic");
+  const select = wrapper.get('select[aria-label="Reading view"]');
+  await select.setValue("cinematic");
   expect(wrapper.text()).not.toContain("Cinematic passage 1");
   expect(wrapper.text()).toContain("Cinematic passage 3");
   const stage = wrapper.get(`section[aria-label="${chat.title}"]`);
@@ -453,7 +463,7 @@ it("keeps cinematic history on demand and falls back when stage art fails", asyn
   expect(wrapper.text()).toContain("Cinematic passage 1");
   await button(wrapper, t("chat.focusExchange")).trigger("click");
   expect(wrapper.text()).not.toContain("Cinematic passage 1");
-  await dialog().get("select").setValue("chronicle");
+  await select.setValue("chronicle");
   localStorage.removeItem("scene-artwork");
 });
 
@@ -533,10 +543,8 @@ it("plays ambience from scene notes and exposes mute and stop while reading", as
     "chat",
   );
   await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
-  const notes = new DOMWrapper(
-    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.sceneNotes")}"]`)!,
-  );
-  await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  const notes = dialog();
   try {
     expect(play).not.toHaveBeenCalled();
     await notes.get("select").setValue("hearth");
@@ -544,13 +552,13 @@ it("plays ambience from scene notes and exposes mute and stop while reading", as
     await button(notes, t("chat.ambience.play")).trigger("click");
     await vi.waitFor(() => expect(play).toHaveBeenCalledOnce());
     await button(notes, t("chat.ambience.mute")).trigger("click");
-    await button(notes, t("common.close")).trigger("click");
+    await notes.get('button[aria-label="Close"]').trigger("click");
     await vi.waitFor(() => expect(wrapper.text()).toContain(t("chat.ambience.unmute")));
     await button(wrapper, t("chat.ambience.unmute")).trigger("click");
     await button(wrapper, t("chat.ambience.stop")).trigger("click");
     expect(stop).toHaveBeenCalledOnce();
     expect(wrapper.text()).not.toContain(t("chat.ambience.stop"));
-    await wrapper.get(`button[aria-label="${t("chat.sceneNotes")}"]`).trigger("click");
+    await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
     play.mockRejectedValueOnce(new Error("Audio blocked"));
     await button(notes, t("chat.ambience.play")).trigger("click");
     await vi.waitFor(() => expect(notes.text()).toContain(t("chat.ambience.failed")));

@@ -36,6 +36,12 @@ The audit and concept are complete. **All 13 items have implementation and verif
 
 **Maintenance.** S means a localized change, M spans several components or states, and L involves substantial interaction or data design. These are relative sizes. Ready work can start now. Planned work has sequencing constraints. Discovery needs a feasibility decision. Change the status to In progress when starting, or Blocked with the reason and next action. Record the owner, commit and evidence in the [delivery log](#delivery-log). Mark Verified, check the box and update the counts only after the acceptance criteria and relevant checks pass. Keep IDs stable. Record deferrals explicitly and leave unfinished items unchecked.
 
+### Session layout follow-up
+
+- [x] **UI-01 / UI-09 follow-up** — On a wide screen, Tales opens on the left with the title, character, recency and active state for each session. Collapse it with **Sessions**. The same search follows the list into its drawer at smaller widths and larger text sizes.
+- [x] **UI-09 follow-up** — **Scene tools** starts closed. **Story** brings together chapters, bookmarks, ambience, character details, memories and lorebook entries. **Setup** holds the persona, models, loadout and session settings. **Inspect prompt and logs** provides diagnostic access within Setup. The tool panel docks when space allows and becomes a dialog at narrower widths.
+- [x] **UI-03 / UI-11 follow-up** — Keep the reading view selector in the session header. **Zen** hides navigation and the side panels while keeping the story, composer and generation feedback accessible. **Exit Zen** restores the open panels and selected tool tab. The reading view, draft and reading position survive both actions.
+
 ## What the review found
 
 The review used Chromium with `just fe-mock` and the default 18px root font. It covered Home, the active Nerys Dren conversation and the character gallery. The measurements below are CSS pixels from the last assistant passage in that fixture, rounded to whole pixels. They describe the default layout with expanded navigation. They do not measure every possible message or font.
@@ -401,6 +407,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-12 | Codex | Verified | Tale branches commit | Transactionally copies the transcript and chapter labels through the chosen turn, optionally substituting a selected alternative. Preserves chapter order and model axes. Bookmarks, chat-scoped memories and subsequent turns are independent. PostgreSQL verifies parent deletion preserves the branch. Branch browser workflow, mock reload, 489 frontend and 1,172 backend unit tests passed. |
 | 2026-12-28 | UI-13 | Codex | Verified | Ambience commit | Rain and hearth are original environmental sounds generated with Sound for this project. Bundled MP3s use a crossfaded loop and load only on request. Includes volume, mute, and stop. Playback stops on tale changes, navigation, backgrounding, or interruption. 58 browser tests passed. |
 | 2026-12-28 | UI-08 follow-up | Codex | Verified | Direct navigation commit | Loadouts, Prompts, Presets and Connections open their lists from the sidebar and mobile menu. Prompts keeps Templates and Fragments together. The existing Workshop URL still opens the original index. |
+| 2026-12-28 | Session layout follow-up | Codex | Verified | Session workspace commit | Frontend checks and build, 492 unit tests with coverage, and 62 desktop and mobile Chromium workflows. Verified responsive rails, keyboard focus, saved passage jumps, and preservation of draft, reading mode and scroll when toggling Zen. |
 
 ## Research and references
 

@@ -5,11 +5,8 @@ import { useI18n } from "vue-i18n";
 import { useModels } from "@/composables/useModels";
 import { useProfiles, type Profile } from "@/composables/useProfiles";
 import { usePersonas } from "@/composables/usePersonas";
-import { useDataBank } from "@/composables/useDataBank";
-import { useLorebooks, type LoreEntryResponse } from "@/composables/useLorebooks";
 import { useConfirmAction } from "@/composables/useConfirmAction";
 import CollapsibleSection from "@/components/shared/CollapsibleSection.vue";
-import CollapsibleField from "@/components/discover/CollapsibleField.vue";
 import AppTooltip from "@/components/shared/AppTooltip.vue";
 
 const props = defineProps<{
@@ -40,63 +37,6 @@ const { t } = useI18n();
 const { personas } = usePersonas();
 const { profiles } = useProfiles();
 const { models: allModels } = useModels({ pageSize: 100, initialFilters: { enabled: true } });
-
-// Memories = this conversation's data-bank entries. Opt out of the auto-fetch so
-// this instance doesn't pull the whole bank; we fetch chat-scoped below.
-const {
-  entries: memories,
-  loading: memoriesLoading,
-  fetchEntries: fetchMemories,
-} = useDataBank({ autoLoad: false });
-
-// Lorebooks applicable to this chat (character's own + global), each lazily
-// expanded to its entries.
-const {
-  lorebooks,
-  loading: lorebooksLoading,
-  currentLorebook,
-  fetchForChat,
-  fetchLorebook,
-} = useLorebooks();
-
-// Per-lorebook entry cache so expanding one book doesn't clobber another via the
-// shared `currentLorebook`, and re-expanding never refetches.
-const lorebookEntries = ref<Record<string, LoreEntryResponse[]>>({});
-const lorebookEntriesLoading = ref<Record<string, boolean>>({});
-
-// Fetch memories + lorebooks when this tab mounts and whenever the chat/character
-// changes (re-key resets the per-book cache).
-watch(
-  [() => props.chatId, () => props.characterId],
-  ([chatId, characterId]) => {
-    lorebookEntries.value = {};
-    lorebookEntriesLoading.value = {};
-    if (chatId) void fetchMemories(undefined, chatId);
-    else memories.value = [];
-    if (characterId) void fetchForChat(characterId);
-  },
-  { immediate: true },
-);
-
-async function onLorebookToggle(id: string, open: boolean) {
-  if (!open || lorebookEntries.value[id]) return;
-  lorebookEntriesLoading.value[id] = true;
-  await fetchLorebook(id);
-  if (currentLorebook.value?.id === id) {
-    lorebookEntries.value[id] = currentLorebook.value.entries;
-  }
-  lorebookEntriesLoading.value[id] = false;
-}
-
-function goManageMemories() {
-  emit("close");
-  router.push("/memory");
-}
-
-function goManageLorebooks() {
-  emit("close");
-  router.push("/lorebooks");
-}
 
 // --- Loadouts (model + profile) ---
 
@@ -369,98 +309,6 @@ function handleRenameKeydown(e: KeyboardEvent) {
         >
           <AppIcon name="i-lucide-settings-2" class="size-4" />
           {{ $t("chat.persona.manage") }}
-        </button>
-      </div>
-    </CollapsibleSection>
-
-    <!-- Memories (this conversation's data-bank entries) -->
-    <CollapsibleSection :title="$t('chat.drawer.memories')" icon="i-lucide-brain">
-      <div class="space-y-2">
-        <div v-if="memoriesLoading && memories.length === 0" class="flex justify-center py-3">
-          <AppIcon
-            name="i-lucide-loader-circle"
-            class="size-4 animate-spin text-muted-foreground"
-          />
-        </div>
-        <template v-else-if="memories.length">
-          <CollapsibleField
-            v-for="m in memories"
-            :key="m.id"
-            :label="m.name"
-            :content="m.content"
-          />
-        </template>
-        <p v-else class="px-1 py-2 text-xs text-muted-foreground/70">
-          {{ $t("chat.drawer.memoriesEmpty") }}
-        </p>
-
-        <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-base-300/50 hover:text-foreground"
-          @click="goManageMemories"
-        >
-          <AppIcon name="i-lucide-settings-2" class="size-4" />
-          {{ $t("chat.drawer.manageMemories") }}
-        </button>
-      </div>
-    </CollapsibleSection>
-
-    <!-- Lorebooks (character's own + global, expandable to entries) -->
-    <CollapsibleSection :title="$t('chat.drawer.lorebooks')" icon="i-lucide-book-open">
-      <div class="space-y-2">
-        <div v-if="lorebooksLoading && lorebooks.length === 0" class="flex justify-center py-3">
-          <AppIcon
-            name="i-lucide-loader-circle"
-            class="size-4 animate-spin text-muted-foreground"
-          />
-        </div>
-        <template v-else-if="lorebooks.length">
-          <CollapsibleSection
-            v-for="lb in lorebooks"
-            :key="lb.id"
-            :title="lb.name"
-            @toggle="onLorebookToggle(lb.id, $event)"
-          >
-            <template #badge>
-              <span
-                class="shrink-0 rounded-full bg-base-300 px-2.5 py-0.5 text-3xs font-medium tracking-wide text-base-content uppercase"
-              >
-                {{
-                  lb.is_global
-                    ? $t("chat.drawer.lorebookGlobal")
-                    : $t("chat.drawer.lorebookCharacter")
-                }}
-              </span>
-            </template>
-
-            <div v-if="lorebookEntriesLoading[lb.id]" class="flex justify-center py-2">
-              <AppIcon
-                name="i-lucide-loader-circle"
-                class="size-4 animate-spin text-muted-foreground"
-              />
-            </div>
-            <ul v-else-if="lorebookEntries[lb.id]?.length" class="space-y-2">
-              <li v-for="entry in lorebookEntries[lb.id]" :key="entry.id">
-                <p class="truncate text-sm text-foreground">{{ entry.name }}</p>
-                <p v-if="entry.keys?.length" class="mt-0.5 truncate text-2xs text-muted-foreground">
-                  {{ $t("chat.drawer.lorebookTriggers") }}: {{ entry.keys.join(", ") }}
-                </p>
-              </li>
-            </ul>
-            <p v-else class="py-1 text-xs text-muted-foreground/70">
-              {{ $t("chat.drawer.lorebookEntriesEmpty") }}
-            </p>
-          </CollapsibleSection>
-        </template>
-        <p v-else class="px-1 py-2 text-xs text-muted-foreground/70">
-          {{ $t("chat.drawer.lorebooksEmpty") }}
-        </p>
-
-        <button
-          class="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm text-muted-foreground transition-colors hover:bg-base-300/50 hover:text-foreground"
-          @click="goManageLorebooks"
-        >
-          <AppIcon name="i-lucide-settings-2" class="size-4" />
-          {{ $t("chat.drawer.manageLorebooks") }}
         </button>
       </div>
     </CollapsibleSection>

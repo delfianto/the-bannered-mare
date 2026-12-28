@@ -113,13 +113,9 @@ it.each(["empty", "error", "success"])(
 it.each([
   ["chat.drawer.manageLoadouts", "/loadouts"],
   ["chat.persona.manage", "/loadouts"],
-  ["chat.drawer.manageMemories", "/memory"],
-  ["chat.drawer.manageLorebooks", "/lorebooks"],
 ])("%s closes the drawer and navigates to its management page", async (key, path) => {
   const { db } = installAppApi();
   db.profiles.splice(0);
-  db.memories.splice(0);
-  db.lorebooks.splice(0);
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [{ path: "/:pathMatch(.*)*", component: { template: "<div/>" } }],
@@ -133,8 +129,6 @@ it.each([
   expect(wrapper.text()).toContain(t("chat.profile.empty"));
   if (key === "chat.persona.manage")
     await button(wrapper, t("chat.persona.title")).trigger("click");
-  if (key.includes("Memories")) await button(wrapper, t("chat.drawer.memories")).trigger("click");
-  if (key.includes("Lorebooks")) await button(wrapper, t("chat.drawer.lorebooks")).trigger("click");
   await button(wrapper, t(key)).trigger("click");
   await flushPromises();
   expect(router.currentRoute.value.path).toBe(path);

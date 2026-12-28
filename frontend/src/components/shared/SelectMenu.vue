@@ -97,7 +97,9 @@ function onKeydown(e: KeyboardEvent) {
     return;
   }
   if (e.key === "Escape") {
+    e.preventDefault();
     closeMenu();
+    trigger.value?.querySelector<HTMLElement>("button")?.focus();
   } else if (e.key === "ArrowDown") {
     e.preventDefault();
     highlighted.value = Math.min(highlighted.value + 1, filtered.value.length - 1);
