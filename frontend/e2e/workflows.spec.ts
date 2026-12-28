@@ -100,6 +100,45 @@ test("starts a tale with a chosen profile and receives an SSE reply", async ({ p
     page.getByText("The archive opens. Your journey begins.", { exact: true }),
   ).toBeVisible();
 });
+test("a rejected passage edit stays in the tale and can be retried", async ({ page, api }) => {
+  const tale = api.db.chats[0];
+  const history = api.history(tale.id);
+  const saved = {
+    ...history[0],
+    id: "revisable-passage",
+    role: "user" as const,
+    content: "Original turn.",
+  };
+  history.push(saved);
+  let reject = true;
+  await page.route(`**/api/chats/${tale.id}/messages/${saved.id}`, async (route) => {
+    if (reject) {
+      reject = false;
+      return route.fulfill({ status: 422, json: { detail: "Passage save rejected" } });
+    }
+    saved.content = route.request().postDataJSON().content;
+    await route.fulfill({ json: saved });
+  });
+  await page.goto(`/chats/${tale.id}`);
+  const composer = page.getByPlaceholder("Continue the tale…");
+  await composer.fill("Unsent reply");
+  const passage = page.locator(`[data-message-id="${saved.id}"]`);
+  await passage.getByLabel("Passage actions", { exact: true }).click();
+  await passage.getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = passage.getByRole("textbox", { name: "Edit", exact: true });
+  await editor.fill("Revised turn.");
+  const save = passage.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  await expect(passage.getByRole("alert")).toHaveText("Passage save rejected");
+  await expect(editor).toHaveValue("Revised turn.");
+  await expect(editor).toBeFocused();
+  await expect(composer).toHaveValue("Unsent reply");
+  await save.click();
+  await expect(passage.getByText("Revised turn.", { exact: true })).toBeVisible();
+  await expect(editor).toHaveCount(0);
+  await expect(passage.getByLabel("Passage actions", { exact: true })).toBeFocused();
+});
+
 test("chat failures offer retry without losing the user turn", async ({ page, api }) => {
   const chat = api.db.chats[0];
   await page.goto(`/chats/${chat.id}`);
