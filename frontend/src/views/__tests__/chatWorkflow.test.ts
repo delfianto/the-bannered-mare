@@ -478,7 +478,7 @@ it("migrates Cinematic and keeps art and history independent when images fail", 
   localStorage.removeItem("chat-focus-exchange");
 });
 
-it("illustrates the current Dialogue exchange without reattributing earlier player turns", async () => {
+it("illustrates Dialogue history without reattributing earlier player turns", async () => {
   const { db } = chatApi();
   const chat = db.chats[0];
   const persona = db.personas[0];
@@ -505,7 +505,8 @@ it("illustrates the current Dialogue exchange without reattributing earlier play
   expect(current().text()).toContain("Writing as " + persona.name);
   const earlier = wrapper.get('[data-message-id="past-player"]');
   expect(earlier.text()).toContain(t("chat.you"));
-  expect(earlier.find("img").exists()).toBe(false);
+  expect(earlier.get("img").attributes("src")).toBe("/persona.webp");
+  expect(earlier.text()).not.toContain("Writing as " + persona.name);
   expect(wrapper.get('[data-message-id="reply"]').findAll("img")).toHaveLength(1);
 
   await wrapper.get('button[aria-label="Scene art"]').trigger("click");

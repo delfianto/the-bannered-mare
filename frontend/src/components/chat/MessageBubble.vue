@@ -190,6 +190,8 @@ function handleEditKeydown(e: KeyboardEvent) {
             :key="turnPortrait"
             :src="turnPortrait"
             alt=""
+            loading="lazy"
+            decoding="async"
             class="size-full object-cover object-top"
             @error="hideFailedPortrait"
           />
@@ -208,6 +210,8 @@ function handleEditKeydown(e: KeyboardEvent) {
             :key="turnPortrait"
             :src="turnPortrait"
             alt=""
+            loading="lazy"
+            decoding="async"
             class="size-9 shrink-0 rounded-md border object-cover object-top"
             @error="hideFailedPortrait"
           />

@@ -410,7 +410,11 @@ test("keeps the default reading measure across presentations and scales it with 
   api,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/chats/${api.db.chats[0].id}`);
+  await page.addInitScript(() => {
+    if (!localStorage.getItem("chat-width")) localStorage.setItem("chat-width", "narrow");
+  });
+  const url = `/chats/${api.db.chats[0].id}`;
+  await page.goto(url);
   const prose = page.locator("[data-message-id] .font-chat").first();
   const view = page.getByLabel("Reading view");
   const proseWidth = async () => Math.round((await prose.boundingBox())?.width ?? 0);
@@ -423,6 +427,7 @@ test("keeps the default reading measure across presentations and scales it with 
     await page.getByRole("button", { name: "Exit Zen", exact: true }).click();
   }
 
+  expect(await page.evaluate(() => localStorage.getItem("chat-width"))).toBe("cozy");
   await view.selectOption("chronicle");
   await page.evaluate(() => localStorage.setItem("font-size", "24"));
   await page.reload();
@@ -430,7 +435,39 @@ test("keeps the default reading measure across presentations and scales it with 
 
   await page.evaluate(() => localStorage.setItem("chat-width", "wide"));
   await page.reload();
-  await expect.poll(proseWidth).toBe(864);
+  await expect.poll(proseWidth).toBe(960);
+
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Narrow", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Full", exact: true }).click();
+  await page.goto(url);
+  const panelWidthDifference = () =>
+    prose.evaluate((element) => {
+      const panel = element.closest("article")!;
+      const list = element.closest("[data-passage-list]") as HTMLElement;
+      const css = getComputedStyle(list);
+      const available =
+        list.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      return Math.abs(available - panel.getBoundingClientRect().width);
+    });
+
+  await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
+  await expect.poll(proseWidth).toBeGreaterThan(960);
+  await view.selectOption("dialogue");
+  await page.getByRole("button", { name: "Scene art", exact: true }).click();
+  await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => {
+    localStorage.setItem("font-size", "18");
+    localStorage.setItem("chat-width", "wide");
+  });
+  await page.reload();
+  await expect.poll(proseWidth).toBe(720);
+  await page.evaluate(() => localStorage.setItem("chat-width", "full"));
+  await page.reload();
+  await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
+  await expect.poll(proseWidth).toBeGreaterThan(720);
 });
 
 test("renders quiet Chronicle turns and shares Chat Style with Interface settings", async ({
@@ -702,6 +739,7 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   }, tale.id);
   const history = api.history(tale.id);
   history.push(
+    { ...history[0], id: "earlier-user", role: "user", content: "I set the candle on the desk." },
     { ...history[0], id: "latest-user", role: "user", content: "I look out of the window." },
     { ...history[0], id: "latest-reply", content: "Snow falls over the courtyard." },
   );
@@ -745,6 +783,13 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
   await page.getByRole("button", { name: "Show history" }).click();
   await expect(page.getByText("Welcome, traveler.")).toBeVisible();
+  await art.click();
+  const earlierReply = page.locator(`[data-message-id="${history[0].id}"]`);
+  const earlierPlayer = page.locator('[data-message-id="earlier-user"]');
+  await expect(earlierReply.locator("img")).toBeVisible();
+  await expect(earlierPlayer.locator("img")).toBeVisible();
+  await expect(earlierPlayer.getByText("You", { exact: true })).toBeVisible();
+  await expect(earlierPlayer.getByText(`Writing as ${persona.name}`)).toHaveCount(0);
   await page.getByRole("button", { name: "Focus on exchange" }).click();
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
   expect(api.writes).toHaveLength(0);

@@ -254,18 +254,24 @@ function toggleHistory() {
 
 watch(activeSessionId, () => (historyOverride.value = false));
 const { chatWidth } = useChatWidth();
-const wideIllustratedDialogue = computed(
-  () =>
-    illustrated.value &&
-    !chronicle.value &&
-    readingColumnWidth.value >= (parseFloat(CHAT_WIDTHS[chatWidth.value]) + 12.5) * fontSize.value,
-);
-const readingStyle = computed(() => ({
-  "--chat-max-width": CHAT_WIDTHS[chatWidth.value],
-  "--chat-surface-width": chronicle.value
-    ? CHAT_WIDTHS[chatWidth.value]
-    : `calc(${CHAT_WIDTHS[chatWidth.value]} + ${wideIllustratedDialogue.value ? 10 : 5.5}rem)`,
-}));
+const fullReadingWidth = computed(() => chatWidth.value === "full");
+const dialogueWithArt = computed(() => illustrated.value && !chronicle.value);
+const wideIllustratedDialogue = computed(() => {
+  if (!dialogueWithArt.value) return false;
+  // A portrait takes 7.5rem plus bubble padding. Keep it compact if the
+  // full-size image would crowd the chosen measure or make Full smaller than Wide.
+  const prose = parseFloat(CHAT_WIDTHS[fullReadingWidth.value ? "wide" : chatWidth.value]);
+  return readingColumnWidth.value >= (prose + 12.5) * fontSize.value;
+});
+const readingStyle = computed(() => {
+  const prose = CHAT_WIDTHS[chatWidth.value];
+  const bubblePadding = wideIllustratedDialogue.value ? 10 : 5.5;
+  return {
+    "--chat-max-width": prose,
+    "--chat-surface-width":
+      chronicle.value || fullReadingWidth.value ? prose : `calc(${prose} + ${bubblePadding}rem)`,
+  };
+});
 const nearLatest = ref(true);
 
 function updateScrollState() {
@@ -388,10 +394,6 @@ const personaPortrait = computed(
 const illustratedPlayerId = computed(
   () => recentExchange.value.findLast((msg) => msg.role === "user")?.id,
 );
-const illustratedCharacterId = computed(
-  () => recentExchange.value.findLast((msg) => msg.role === "assistant")?.id,
-);
-
 const drafts = new Map<string, string>();
 const draftText = ref("");
 const suggestionsOpen = ref(false);
@@ -951,18 +953,16 @@ async function handleEditMessage(messageId: string, content: string) {
               :chronicle="chronicle"
               :wide-portrait="wideIllustratedDialogue"
               :turn-portrait="
-                illustrated && !chronicle
-                  ? msg.id === illustratedPlayerId
-                    ? personaPortrait
-                    : msg.id === illustratedCharacterId
-                      ? characterPortrait
+                dialogueWithArt
+                  ? msg.role === 'assistant'
+                    ? characterPortrait
+                    : msg.role === 'user'
+                      ? personaPortrait
                       : undefined
                   : undefined
               "
               :player-name="
-                illustrated && !chronicle && msg.id === illustratedPlayerId
-                  ? personaName
-                  : undefined
+                dialogueWithArt && msg.id === illustratedPlayerId ? personaName : undefined
               "
               :editorial="chronicle"
               :opening-reply="msg.id === openingReplyId"

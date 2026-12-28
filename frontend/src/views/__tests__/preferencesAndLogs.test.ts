@@ -30,7 +30,7 @@ it("updates reading, suggestions, typography, language and custom colors", async
   await slider.setValue(17);
   expect(useFontSize().fontSize.value).toBe(17);
   await slider.trigger("pointercancel");
-  for (const key of ["Narrow", "Cozy", "Wide", "Full"])
+  for (const key of ["Cozy", "Wide", "Full"])
     await button(wrapper, t(`settings.interface.chatWidth${key}`)).trigger("click");
   const chronicle = wrapper.get('input[name="chat-style"][value="chronicle"]');
   const dialogue = wrapper.get('input[name="chat-style"][value="dialogue"]');

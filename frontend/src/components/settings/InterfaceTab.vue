@@ -66,7 +66,6 @@ const { typographyPreset, chatFont, narrativeItalics, setNarrativeItalics } = us
 const { locale, t } = useI18n();
 
 const chatWidthLabels: Record<ChatWidth, string> = {
-  narrow: "chatWidthNarrow",
   cozy: "chatWidthCozy",
   wide: "chatWidthWide",
   full: "chatWidthFull",
@@ -192,6 +191,7 @@ function previewBg(preset: (typeof COLOR_PRESETS)[number]) {
                     ? 'bg-primary text-primary-content'
                     : 'text-muted-foreground hover:text-foreground'
                 "
+                :aria-pressed="chatWidth === opt"
                 @click="setChatWidth(opt)"
               >
                 {{ $t(`settings.interface.${chatWidthLabels[opt]}`) }}

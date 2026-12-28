@@ -792,7 +792,6 @@
       },
       "chatWidth": "Chat Width",
       "chatWidthDescription": "How wide the conversation column is.",
-      "chatWidthNarrow": "Narrow",
       "chatWidthCozy": "Cozy",
       "chatWidthWide": "Wide",
       "chatWidthFull": "Full",
