@@ -6,6 +6,7 @@ export type PromptFragment = components["schemas"]["FragmentResponse"];
 
 interface UseFragmentsOptions {
   pageSize?: number;
+  autoLoad?: boolean;
 }
 
 interface FragmentFilters {
@@ -15,7 +16,7 @@ interface FragmentFilters {
 }
 
 export function usePromptFragments(options: UseFragmentsOptions = {}) {
-  const { pageSize = 20 } = options;
+  const { pageSize = 20, autoLoad = true } = options;
 
   const list = usePaginatedList<PromptFragment, FragmentFilters>(
     (page, limit, f) =>
@@ -30,7 +31,7 @@ export function usePromptFragments(options: UseFragmentsOptions = {}) {
           },
         },
       }),
-    { pageSize, errorContext: "Failed to load prompt fragments" },
+    { pageSize, autoLoad, errorContext: "Failed to load prompt fragments" },
   );
 
   return {

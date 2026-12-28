@@ -686,8 +686,17 @@
       "attachFragment": "Attacher un fragment",
       "detachFragment": "Détacher le fragment",
       "maxHistoryTokens": "Tokens d'historique max.",
-      "preview": "Aperçu",
-      "previewTemplate": "Aperçu du modèle",
+      "preview": "Aperçu du prompt système enregistré",
+      "previewTemplate": "Voir le prompt enregistré",
+      "previewScope": "Utilise des exemples de personnage et de persona. Enregistre les modifications pour les voir dans l’aperçu.",
+      "fragmentChoice": "Choisir un fragment",
+      "fragmentPosition": "Insérer le fragment",
+      "noAvailableFragments": "Aucun fragment à joindre sur cette page.",
+      "positions": {
+        "after_system": "Après le prompt système",
+        "pre_history": "Avant l’historique",
+        "post_history": "Après l’historique"
+      },
       "backToTemplates": "Retour aux modèles de prompt",
       "toast": {
         "created": "Modèle créé",
@@ -699,6 +708,7 @@
         "deleteFailed": "Échec de la suppression du modèle",
         "noChanges": "Aucune modification à enregistrer",
         "previewFailed": "Échec de l'aperçu du modèle",
+        "fragmentAttached": "Fragment joint",
         "fragmentDetached": "Fragment détaché",
         "detachFailed": "Échec du détachement du fragment"
       }

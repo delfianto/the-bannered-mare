@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { reactive, onMounted, watch } from "vue";
+import { ref, reactive, onMounted, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { usePromptTemplate } from "@/composables/usePromptTemplate";
 import { useConfirmAction } from "@/composables/useConfirmAction";
 import { useAppToast } from "@/composables/useToast";
 import { formatDate } from "@/utils/date";
+import TemplateFragmentPicker from "@/components/workshop/TemplateFragmentPicker.vue";
 import { routeParam } from "@/utils/route";
 
 const { t } = useI18n();
@@ -26,9 +27,11 @@ const {
   deleteTemplate,
   previewTemplate,
   fetchAttachedFragments,
+  attachFragment,
   detachFragment,
 } = usePromptTemplate();
 const toast = useAppToast();
+const fragmentPickerOpen = ref(false);
 
 const form = reactive({
   name: "",
@@ -114,6 +117,7 @@ async function handleSave() {
 
   try {
     await saveTemplate(template.value.id, updates);
+    preview.value = null;
     toast.success(t("connections.template.toast.updated"));
   } catch (e) {
     toast.error(t("connections.template.toast.saveFailed"));
@@ -157,8 +161,10 @@ async function handleDetachFragment(fragmentId: string) {
   }
 }
 
-function handleAttachFragment() {
-  console.log("Attach fragment clicked — fragment picker modal needed");
+async function handleAttachFragment(fragmentId: string, position: string, ordinal: number) {
+  if (!template.value) return;
+  await attachFragment(template.value.id, fragmentId, position, ordinal);
+  toast.success(t("connections.template.toast.fragmentAttached"));
 }
 </script>
 
@@ -408,7 +414,7 @@ function handleAttachFragment() {
               </p>
               <button
                 class="mt-3 flex items-center gap-2 rounded-lg border border-dashed px-4 py-2 text-sm text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                @click="handleAttachFragment"
+                @click="fragmentPickerOpen = true"
               >
                 <AppIcon name="i-lucide-plus" class="size-4" />
                 {{ $t("connections.template.attachFragment") }}
@@ -489,6 +495,9 @@ function handleAttachFragment() {
               >
                 {{ $t("connections.template.preview") }}
               </h2>
+              <p class="mb-3 text-sm text-muted-foreground">
+                {{ $t("connections.template.previewScope") }}
+              </p>
               <button
                 class="flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-base-300"
                 :disabled="previewing"
@@ -513,6 +522,12 @@ function handleAttachFragment() {
           </div>
         </div>
       </div>
+      <TemplateFragmentPicker
+        :show="fragmentPickerOpen"
+        :attachments="attachedFragments"
+        :attach="handleAttachFragment"
+        @close="fragmentPickerOpen = false"
+      />
     </template>
   </div>
 </template>

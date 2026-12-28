@@ -686,8 +686,17 @@
       "attachFragment": "Attach Fragment",
       "detachFragment": "Detach fragment",
       "maxHistoryTokens": "Max History Tokens",
-      "preview": "Preview",
-      "previewTemplate": "Preview Template",
+      "preview": "Saved system prompt preview",
+      "previewTemplate": "Preview saved prompt",
+      "previewScope": "Uses sample character and persona data. Save your changes to include them in the preview.",
+      "fragmentChoice": "Choose a fragment",
+      "fragmentPosition": "Insert fragment",
+      "noAvailableFragments": "No unattached fragments on this page.",
+      "positions": {
+        "after_system": "After the system prompt",
+        "pre_history": "Before chat history",
+        "post_history": "After chat history"
+      },
       "backToTemplates": "Back to templates",
       "toast": {
         "created": "Template created",
@@ -699,6 +708,7 @@
         "deleteFailed": "Failed to delete template",
         "noChanges": "No changes to save",
         "previewFailed": "Failed to preview template",
+        "fragmentAttached": "Fragment attached",
         "fragmentDetached": "Fragment detached",
         "detachFailed": "Failed to detach fragment"
       }

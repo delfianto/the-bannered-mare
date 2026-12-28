@@ -686,8 +686,17 @@
       "attachFragment": "Adjuntar fragmento",
       "detachFragment": "Desadjuntar fragmento",
       "maxHistoryTokens": "Máximo de tokens de historial",
-      "preview": "Vista previa",
-      "previewTemplate": "Previsualizar plantilla",
+      "preview": "Vista previa del prompt de sistema guardado",
+      "previewTemplate": "Ver prompt guardado",
+      "previewScope": "Usa datos de ejemplo del personaje y la persona. Guarda los cambios para incluirlos en la vista previa.",
+      "fragmentChoice": "Elige un fragmento",
+      "fragmentPosition": "Insertar fragmento",
+      "noAvailableFragments": "No quedan fragmentos sin adjuntar en esta página.",
+      "positions": {
+        "after_system": "Después del prompt de sistema",
+        "pre_history": "Antes del historial",
+        "post_history": "Después del historial"
+      },
       "backToTemplates": "Volver a plantillas",
       "toast": {
         "created": "Plantilla creada",
@@ -699,6 +708,7 @@
         "deleteFailed": "Error al eliminar la plantilla",
         "noChanges": "No hay cambios que guardar",
         "previewFailed": "Error al previsualizar la plantilla",
+        "fragmentAttached": "Fragmento adjuntado",
         "fragmentDetached": "Fragmento desvinculado",
         "detachFailed": "Error al desvincular el fragmento"
       }

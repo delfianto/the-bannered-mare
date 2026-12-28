@@ -686,8 +686,17 @@
       "attachFragment": "Anexar fragmento",
       "detachFragment": "Desanexar fragmento",
       "maxHistoryTokens": "Máximo de tokens do histórico",
-      "preview": "Pré-visualização",
-      "previewTemplate": "Pré-visualizar template",
+      "preview": "Prévia do prompt de sistema salvo",
+      "previewTemplate": "Ver prompt salvo",
+      "previewScope": "Usa dados de exemplo do personagem e da persona. Salve as alterações para incluí-las na prévia.",
+      "fragmentChoice": "Escolher um fragmento",
+      "fragmentPosition": "Inserir fragmento",
+      "noAvailableFragments": "Nenhum fragmento disponível nesta página.",
+      "positions": {
+        "after_system": "Depois do prompt de sistema",
+        "pre_history": "Antes do histórico",
+        "post_history": "Depois do histórico"
+      },
       "backToTemplates": "Voltar a templates",
       "toast": {
         "created": "Template criado",
@@ -699,6 +708,7 @@
         "deleteFailed": "Falha ao excluir template",
         "noChanges": "Nenhuma alteração para salvar",
         "previewFailed": "Falha ao pré-visualizar template",
+        "fragmentAttached": "Fragmento anexado",
         "fragmentDetached": "Fragmento desanexado",
         "detachFailed": "Falha ao desanexar fragmento"
       }

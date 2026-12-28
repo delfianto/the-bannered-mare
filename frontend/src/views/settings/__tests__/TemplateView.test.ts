@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { DOMWrapper } from "@vue/test-utils";
 import { http, HttpResponse } from "msw";
 import TemplateView from "../TemplateView.vue";
 import { promptTemplates, templateFragments } from "@/mocks/data/prompt-templates";
+import { promptFragments } from "@/mocks/data/prompt-fragments";
 import { server } from "@/mocks/server";
 import { useToastState } from "@/composables/useToast";
 import { mountView, button } from "@/test/views";
@@ -68,6 +70,7 @@ describe("template settings screen", () => {
     const { wrapper, fragments } = await setup();
     await button(wrapper, t("connections.template.previewTemplate")).trigger("click");
     await vi.waitFor(() => expect(wrapper.find("pre").exists()).toBe(true));
+    expect(wrapper.text()).toContain(t("connections.template.previewScope"));
     expect(wrapper.get("pre").text()).toBe("<b>Alice</b> welcomes User");
     expect(wrapper.find("pre b").exists()).toBe(false);
     if (fragments.length) {
@@ -80,6 +83,40 @@ describe("template settings screen", () => {
         ).toHaveLength(fragments.length - 1),
       );
     }
+  });
+
+  it("saves a new attachment in the chosen position and keeps the picker open on failure", async () => {
+    const { wrapper, writes, fragments } = await setup();
+    const fragment = { ...promptFragments[0], id: "available-fragment", name: "Trial fragment" };
+    let reject = true;
+    server.use(
+      http.get("/api/prompt-fragments/", () =>
+        HttpResponse.json({ items: [fragment], meta: { has_more: false } }),
+      ),
+      http.post("/api/prompt-templates/template/fragments/", async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        if (reject) {
+          reject = false;
+          return HttpResponse.json({ detail: "Try again" }, { status: 422 });
+        }
+        writes.push(body);
+        return HttpResponse.json({ ...body, id: "attachment", fragment }, { status: 201 });
+      }),
+    );
+    await button(wrapper, t("connections.template.attachFragment")).trigger("click");
+    const dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="dialog"]')!);
+    await vi.waitFor(() => expect(dialog.findAll("select")).toHaveLength(2));
+    await dialog.findAll("select")[0].setValue(fragment.id);
+    await dialog.findAll("select")[1].setValue("pre_history");
+    await dialog.get("form").trigger("submit");
+    await vi.waitFor(() => expect(dialog.get('[role="alert"]').text()).toBe("Try again"));
+    expect(dialog.findAll("select")[0].element.value).toBe(fragment.id);
+    await dialog.get("form").trigger("submit");
+    await vi.waitFor(() => expect(wrapper.text()).toContain(fragment.name));
+    const ordinal =
+      Math.max(-1, ...fragments.filter((a) => a.position === "pre_history").map((a) => a.ordinal)) +
+      1;
+    expect(writes).toEqual([{ fragment_id: fragment.id, position: "pre_history", ordinal }]);
   });
 
   it("failed previews surface an error and leave the action available for retry", async () => {

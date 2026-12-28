@@ -686,8 +686,17 @@
       "attachFragment": "Fragment anhängen",
       "detachFragment": "Fragment lösen",
       "maxHistoryTokens": "Max. Verlaufstokens",
-      "preview": "Vorschau",
-      "previewTemplate": "Vorlagenvorschau",
+      "preview": "Vorschau des gespeicherten Systemprompts",
+      "previewTemplate": "Gespeicherten Prompt ansehen",
+      "previewScope": "Verwendet Beispieldaten für Charakter und Persona. Speichere deine Änderungen für die Vorschau.",
+      "fragmentChoice": "Fragment auswählen",
+      "fragmentPosition": "Fragment einfügen",
+      "noAvailableFragments": "Keine unverbundenen Fragmente auf dieser Seite.",
+      "positions": {
+        "after_system": "Nach dem Systemprompt",
+        "pre_history": "Vor dem Chatverlauf",
+        "post_history": "Nach dem Chatverlauf"
+      },
       "backToTemplates": "Zurück zu Vorlagen",
       "toast": {
         "created": "Vorlage erstellt",
@@ -699,6 +708,7 @@
         "deleteFailed": "Vorlage konnte nicht gelöscht werden",
         "noChanges": "Keine Änderungen zum Speichern",
         "previewFailed": "Vorlagenvorschau konnte nicht angezeigt werden",
+        "fragmentAttached": "Fragment hinzugefügt",
         "fragmentDetached": "Fragment gelöst",
         "detachFailed": "Fragment konnte nicht gelöst werden"
       }
