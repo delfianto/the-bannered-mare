@@ -103,6 +103,34 @@ describe("chat actions", () => {
     expect(api.suggesting.value).toBe(false);
   });
 
+  it("ignores delayed suggestion failures without changing the new tale's pending state", async () => {
+    const { api, chatId } = setup();
+    const old = deferred<void>();
+    const current = deferred<void>();
+    server.use(
+      http.post("/api/chats/:id/messages/suggestions", async ({ params }) => {
+        if (params.id === "c") {
+          await old.promise;
+          return HttpResponse.json({ detail: "Previous tale unavailable" }, { status: 503 });
+        }
+        await current.promise;
+        return HttpResponse.json({ suggestions: ["The new tale continues."] });
+      }),
+    );
+    const previousRequest = api.fetchSuggestions({ mode: "reply" });
+    chatId.value = "next";
+    await nextTick();
+    expect(api.suggesting.value).toBe(false);
+    const currentRequest = api.fetchSuggestions({ mode: "reply" });
+    old.resolve();
+    expect(await previousRequest).toEqual([]);
+    expect(api.error.value).toBeNull();
+    expect(api.suggesting.value).toBe(true);
+    current.resolve();
+    expect(await currentRequest).toEqual(["The new tale continues."]);
+    expect(api.suggesting.value).toBe(false);
+  });
+
   it("swipes wrap, reuse cached alternatives and apply the server's active index", async () => {
     const { api } = setup();
     api.messages.value = [message()];

@@ -132,6 +132,31 @@ describe("useChatMessages — reconcile the optimistic user-message id", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps an unconfirmed repeat separate from an earlier saved passage with the same text", async () => {
+    const earlier = {
+      id: "earlier",
+      role: "user" as const,
+      content: "I knock.",
+      active_index: 0,
+      is_bookmarked: false,
+      created_at: "2026-07-15T00:00:00Z",
+      chat_id: CHAT_ID,
+    };
+    installFetch({
+      stream: () => new Response(JSON.stringify({ detail: "Unavailable" }), { status: 503 }),
+      messages: () => Response.json({ items: [earlier], meta: { has_more: false } }),
+    });
+    const chat = mountComposable();
+    chat.messages.value = [earlier];
+    await chat.sendMessage(earlier.content);
+
+    const [first, second] = chat.messages.value;
+    expect(first.id).toBe(earlier.id);
+    expect(second.id).not.toBe(earlier.id);
+    expect(chat.unconfirmedPassages.value.has(second.id)).toBe(true);
+    expect(chat.unconfirmedPassages.value.has(first.id)).toBe(false);
+  });
+
   it("swaps the client uuid for the persisted id after send, so editing it targets the real row (not a 404)", async () => {
     let editPutUrl = "";
     vi.stubGlobal(

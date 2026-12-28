@@ -62,6 +62,7 @@ export function useCursorList<TItem>(options: CursorListOptions<TItem>) {
   // Monotonic request token so a slower earlier response can't clobber a newer
   // one (e.g. a rapid chat switch) — last-request-wins.
   let requestSeq = 0;
+  let loadingMore: Promise<void> | undefined;
 
   async function load(nextCursor?: string) {
     const result = fetchPage(nextCursor, pageSize);
@@ -89,8 +90,15 @@ export function useCursorList<TItem>(options: CursorListOptions<TItem>) {
   }
 
   async function loadMore() {
-    if (hasMore.value && !loading.value && cursor.value) {
-      await load(cursor.value);
+    if (loadingMore) return loadingMore;
+    if (!hasMore.value || loading.value || !cursor.value) return;
+
+    const request = load(cursor.value);
+    loadingMore = request;
+    try {
+      await request;
+    } finally {
+      if (loadingMore === request) loadingMore = undefined;
     }
   }
 
@@ -98,6 +106,7 @@ export function useCursorList<TItem>(options: CursorListOptions<TItem>) {
     // Invalidate any in-flight load so its late response can't merge into the
     // freshly-reset list (e.g. a chat switch mid-fetch).
     requestSeq++;
+    loadingMore = undefined;
     items.value = [];
     hasMore.value = hasMoreInitial;
     cursor.value = null;

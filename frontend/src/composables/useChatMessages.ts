@@ -81,6 +81,12 @@ export function useChatMessages(
 
   // Next-turn suggestions (reply candidates / tone-steered impersonation)
   const suggesting = ref(false);
+  let suggestionRevision = 0;
+
+  function invalidateSuggestions() {
+    suggestionRevision++;
+    suggesting.value = false;
+  }
 
   const fetchSuggestions = async (opts: {
     mode: "reply" | "impersonate" | "tones";
@@ -89,6 +95,8 @@ export function useChatMessages(
   }): Promise<string[]> => {
     const chatId = getChatId();
     if (!chatId) return [];
+    const revision = ++suggestionRevision;
+    const isCurrent = () => !disposed && revision === suggestionRevision && chatId === getChatId();
     suggesting.value = true;
     try {
       const { data, error: apiError } = await client.POST(
@@ -99,12 +107,13 @@ export function useChatMessages(
         },
       );
       if (apiError) throw extractApiError(apiError, "Failed to get suggestions");
-      return data?.suggestions ?? [];
+      return isCurrent() ? (data?.suggestions ?? []) : [];
     } catch (err) {
-      error.value = err instanceof Error ? err : new Error("Failed to get suggestions");
+      if (isCurrent())
+        error.value = err instanceof Error ? err : new Error("Failed to get suggestions");
       return [];
     } finally {
-      suggesting.value = false;
+      if (isCurrent()) suggesting.value = false;
       notifyCompletion(chatId);
     }
   };
@@ -163,6 +172,7 @@ export function useChatMessages(
   }
 
   function startGeneration() {
+    invalidateSuggestions();
     const controller = new AbortController();
     abortController = controller;
     isGenerating.value = true;
@@ -406,6 +416,7 @@ export function useChatMessages(
       // Cancel any in-flight generation for the chat we're leaving before we
       // reset messages, so its reader can't write into the new chat's array.
       cancelGeneration();
+      invalidateSuggestions();
       unconfirmedPassages.value.clear();
       if (autoLoad && newChatId) {
         reset();

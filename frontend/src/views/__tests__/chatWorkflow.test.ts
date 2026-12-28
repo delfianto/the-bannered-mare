@@ -8,6 +8,7 @@ import { server } from "@/mocks/server";
 import { useSuggestionSettings } from "@/composables/useSuggestionSettings";
 import { useToastState } from "@/composables/useToast";
 import i18n from "@/i18n";
+import { deferred } from "@/test/helpers";
 const t = (k: string) => i18n.global.t(k);
 const dialog = () => new DOMWrapper(document.querySelector<HTMLElement>('[role="dialog"]')!);
 beforeEach(() => {
@@ -345,6 +346,61 @@ it("persists bookmark changes and opens a saved passage from scene notes", async
     ),
   );
   expect(saved).toBe(true);
+});
+
+it("opens an older bookmark while another control is loading history", async () => {
+  const { db } = chatApi();
+  const chat = db.chats[0];
+  const gate = deferred<void>();
+  const cursors: string[] = [];
+  const passage = (id: string, content: string) => ({
+    id,
+    role: "assistant",
+    chat_id: chat.id,
+    content,
+    created_at: "2026-07-01T00:00:00Z",
+  });
+  const saved = passage("saved", "The journal is beneath the stairs.");
+  server.use(
+    http.get("/api/bookmarks/messages", () => HttpResponse.json({ items: [saved] })),
+    http.get("/api/chats/:id/messages", async ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      if (!cursor) {
+        return HttpResponse.json({
+          items: [passage("recent", "A recent turn")],
+          meta: { has_more: true, cursor: "middle" },
+        });
+      }
+      cursors.push(cursor);
+      if (cursor === "middle") {
+        await gate.promise;
+        return HttpResponse.json({
+          items: [passage("middle", "A middle turn")],
+          meta: { has_more: true, cursor: "older" },
+        });
+      }
+      return HttpResponse.json({ items: [saved], meta: { has_more: false, cursor: null } });
+    }),
+  );
+  const { wrapper } = await mountView(ChatView, `/chats/${chat.id}`, "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("A recent turn"));
+  await wrapper.get("textarea").setValue("Current draft");
+  await button(wrapper, t("chat.loadEarlier")).trigger("click");
+  await vi.waitFor(() => expect(cursors).toEqual(["middle"]));
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  const notes = dialog();
+  await vi.waitFor(() => expect(notes.text()).toContain(saved.content));
+  await button(notes, saved.content).trigger("click");
+
+  gate.resolve();
+  await vi.waitFor(() =>
+    expect(document.activeElement).toBe(wrapper.get('[data-message-id="saved"]').element),
+  );
+  expect(cursors).toEqual(["middle", "older"]);
+  expect(useToastState().value.some((toast) => toast.title === t("chat.passageMissing"))).toBe(
+    false,
+  );
+  expect(wrapper.get("textarea").element.value).toBe("Current draft");
 });
 
 it("reports an unavailable saved passage without changing the draft", async () => {
