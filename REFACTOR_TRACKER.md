@@ -11,7 +11,7 @@ Work through the rows in order. Mark each row complete after its regression chec
 | FE-05 | Done | Complete template fragment attachment and clarify preview scope | Attach a fragment and identify the saved-template preview (5 template cases, check, build) |
 | FE-06 | Done | Keep loaded history during regeneration recovery and remove per-row scans | Stop regeneration with older history loaded (41 unit and 18 browser cases, check, build) |
 | FE-07 | Done | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming (496 unit and 72 browser cases, check, build) |
-| FE-08 | Pending | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions |
+| FE-08 | Done | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions (41 connection cases, check, build) |
 | FE-09 | Pending | Separate template editor sections and structured parameter inputs | Verify fragment controls, preview, recursive values, and invalid JSON |
 | FE-10 | Pending | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup |
 | FE-11 | Pending | Reassess frontend test coverage | Record aggregate and per-area gaps, with interaction scenarios coverage alone misses |

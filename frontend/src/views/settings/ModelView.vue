@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch, computed } from "vue";
+import { reactive, onMounted, watch, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { useModel } from "@/composables/useModel";
@@ -9,7 +9,8 @@ import { useAppToast } from "@/composables/useToast";
 import ModelInferenceParams from "@/components/connections/ModelInferenceParams.vue";
 import AppTooltip from "@/components/shared/AppTooltip.vue";
 import { useModelFamilies } from "@/composables/useModelFamilies";
-import { providersForFamily } from "@/utils/modelProviderFilter";
+import ModelIdentityFields from "@/components/connections/ModelIdentityFields.vue";
+import ModelRoutes from "@/components/connections/ModelRoutes.vue";
 import { formatDate } from "@/utils/date";
 import { routeParam } from "@/utils/route";
 
@@ -98,13 +99,6 @@ const familyName = computed(
 function providerFor(id: string) {
   return settingsStore.providers.find((p) => p.id === id);
 }
-function providerName(id: string): string {
-  return providerFor(id)?.name || id;
-}
-function identifierHintFor(id: string): string {
-  return providerFor(id)?.identifier_hint || "";
-}
-
 const routes = computed(() => model.value?.routes ?? []);
 const activeRouteId = computed(() => model.value?.active_route_id ?? routes.value[0]?.id ?? null);
 const activeRoute = computed(
@@ -139,55 +133,15 @@ async function handleRemoveRoute(routeId: string) {
   }
 }
 
-// ── Add-route form (provider gated by the model's family) ──
-const newRouteProviderId = ref("");
-const newRouteIdentifier = ref("");
-
-// Only providers the family supports AND the model doesn't already route through
-// — a model has at most one route per provider.
-const routeProviderItems = computed(() => {
-  const usedProviderIds = new Set(routes.value.map((r) => r.provider_id));
-  return providersForFamily(settingsStore.providers, selectedFamily.value)
-    .filter((p) => !usedProviderIds.has(p.id))
-    .slice()
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((p) => ({ label: p.name, value: p.id }));
-});
-// Every supported provider already has a route → nothing left to add.
-const allProvidersRouted = computed(
-  () => !!form.model_family_id && routes.value.length > 0 && routeProviderItems.value.length === 0,
-);
-const newRouteProviderName = computed(
-  () => providerName(newRouteProviderId.value) || t("connections.model.selectProvider"),
-);
-const newRouteHint = computed(() => identifierHintFor(newRouteProviderId.value));
-const canAddRoute = computed(() => !!newRouteProviderId.value && !!newRouteIdentifier.value.trim());
-
-// Drop a chosen provider the (possibly just-changed) family can no longer serve.
-watch(
-  () => form.model_family_id,
-  () => {
-    if (
-      newRouteProviderId.value &&
-      !routeProviderItems.value.some((i) => i.value === newRouteProviderId.value)
-    ) {
-      newRouteProviderId.value = "";
-    }
-  },
-);
-
-async function handleAddRoute() {
-  if (!model.value || !canAddRoute.value) return;
+async function handleAddRoute(providerId: string, identifier: string) {
+  if (!model.value || saving.value) return false;
   try {
-    await addRoute(model.value.id, {
-      provider_id: newRouteProviderId.value,
-      model_identifier: newRouteIdentifier.value.trim(),
-    });
-    newRouteProviderId.value = "";
-    newRouteIdentifier.value = "";
+    await addRoute(model.value.id, { provider_id: providerId, model_identifier: identifier });
     toast.success(t("connections.model.toast.routeAdded"));
+    return true;
   } catch {
     toast.error(t("connections.model.toast.routeAddFailed"));
+    return false;
   }
 }
 
@@ -328,206 +282,26 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
         <div class="mx-auto grid max-w-6xl gap-6 lg:grid-cols-5">
           <!-- Left column (3 cols) -->
           <div class="space-y-6 lg:col-span-3">
-            <!-- Identity card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.model.identity") }}
-              </h2>
-              <div class="space-y-4">
-                <!-- Display name -->
-                <label class="block">
-                  <span
-                    class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-                  >
-                    {{ $t("connections.model.name") }}
-                  </span>
-                  <input
-                    v-model="form.display_name"
-                    type="text"
-                    :placeholder="$t('connections.model.namePlaceholder')"
-                    class="input-field"
-                  />
-                </label>
+            <ModelIdentityFields
+              v-model:display-name="form.display_name"
+              v-model:family-id="form.model_family_id"
+              :original-identifier="model.original_identifier"
+              :family-items="familyItems"
+              :family-name="familyName"
+            />
 
-                <!-- Original identifier (provider-independent identity, derived) -->
-                <label class="block">
-                  <span
-                    class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-                  >
-                    {{ $t("connections.model.originalIdentifier") }}
-                  </span>
-                  <input
-                    :value="model.original_identifier"
-                    type="text"
-                    readonly
-                    class="h-11 w-full cursor-not-allowed rounded-lg border bg-base-300/20 px-4 font-mono text-sm text-muted-foreground outline-none"
-                  />
-                  <p class="mt-1.5 text-xs text-muted-foreground/70">
-                    {{ $t("connections.model.originalIdentifierHint") }}
-                  </p>
-                </label>
-
-                <!-- Model Family -->
-                <label class="block">
-                  <span
-                    class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-                  >
-                    {{ $t("connections.model.family") }}
-                  </span>
-                  <SelectMenu
-                    v-model="form.model_family_id"
-                    :items="familyItems"
-                    value-key="value"
-                    class="w-full"
-                  >
-                    <button
-                      class="flex h-11 w-full items-center rounded-lg border bg-base-300/40 px-4 text-sm text-foreground transition-all outline-none hover:border-muted-foreground/30"
-                    >
-                      {{ familyName }}
-                    </button>
-                  </SelectMenu>
-                </label>
-              </div>
-            </div>
-
-            <!-- Routes card -->
-            <div class="rounded-xl border bg-base-200/50 p-5">
-              <h2
-                class="mb-1 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-              >
-                {{ $t("connections.model.routes") }}
-              </h2>
-              <p class="mb-4 text-xs text-muted-foreground/70">
-                {{ $t("connections.model.routesHint") }}
-              </p>
-
-              <!-- Empty -->
-              <p
-                v-if="routes.length === 0"
-                class="rounded-lg border border-dashed bg-base-300/20 px-4 py-6 text-center text-sm text-muted-foreground"
-              >
-                {{ $t("connections.model.noRoutes") }}
-              </p>
-
-              <!-- Route list: the checked radio is the active "Route via" target -->
-              <fieldset v-else class="space-y-2">
-                <legend class="sr-only">{{ $t("connections.model.routeVia") }}</legend>
-                <div
-                  v-for="r in routes"
-                  :key="r.id"
-                  class="flex items-center gap-3 rounded-lg border bg-base-300/40 px-3 py-2.5"
-                  :class="r.id === activeRouteId ? 'border-primary/50' : ''"
-                >
-                  <input
-                    type="radio"
-                    name="active-route"
-                    class="radio radio-sm radio-primary shrink-0"
-                    :checked="r.id === activeRouteId"
-                    :disabled="saving"
-                    :aria-label="$t('connections.model.routeVia')"
-                    @change="handleSetActive(r.id)"
-                  />
-                  <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-2">
-                      <span class="text-sm font-medium text-foreground">{{
-                        providerName(r.provider_id)
-                      }}</span>
-                      <span
-                        v-if="r.id === activeRouteId"
-                        class="rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary"
-                      >
-                        {{ $t("connections.model.activeRoute") }}
-                      </span>
-                    </div>
-                    <div class="flex items-center gap-1">
-                      <span class="truncate font-mono text-xs leading-none text-muted-foreground">{{
-                        r.model_identifier
-                      }}</span>
-                      <AppTooltip
-                        v-if="identifierHintFor(r.provider_id)"
-                        :text="identifierHintFor(r.provider_id)"
-                        side="top"
-                        wide
-                        class="inline-flex shrink-0 items-center"
-                      >
-                        <AppIcon
-                          name="i-lucide-info"
-                          class="size-3.5 text-muted-foreground/40 transition-colors hover:text-muted-foreground"
-                          :aria-label="$t('connections.model.identifierFormat')"
-                        />
-                      </AppTooltip>
-                    </div>
-                  </div>
-                  <button
-                    class="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-error/10 hover:text-error disabled:pointer-events-none disabled:opacity-40"
-                    :disabled="saving || routes.length === 1"
-                    :aria-label="$t('connections.model.removeRoute')"
-                    @click="handleRemoveRoute(r.id)"
-                  >
-                    <AppIcon name="i-lucide-trash-2" class="size-3.5" />
-                  </button>
-                </div>
-              </fieldset>
-
-              <!-- Add route -->
-              <div class="mt-4 border-t border-border/50 pt-4">
-                <span
-                  class="mb-2 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-                >
-                  {{ $t("connections.model.addRoute") }}
-                </span>
-                <!-- Every supported provider already has a route — nothing to add. -->
-                <p
-                  v-if="allProvidersRouted"
-                  class="rounded-lg border border-dashed bg-base-300/20 px-4 py-3 text-center text-xs text-muted-foreground"
-                >
-                  {{ $t("connections.model.allProvidersRouted") }}
-                </p>
-                <template v-else>
-                  <div class="flex flex-col gap-2 sm:flex-row">
-                    <SelectMenu
-                      v-model="newRouteProviderId"
-                      :items="routeProviderItems"
-                      value-key="value"
-                      :search-input="false"
-                      class="sm:w-48"
-                      :disabled="!form.model_family_id"
-                    >
-                      <button
-                        class="flex h-10 w-full items-center justify-between gap-1.5 rounded-lg border bg-base-300/40 px-3 text-sm text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50"
-                        :disabled="!form.model_family_id"
-                      >
-                        <span class="truncate">{{ newRouteProviderName }}</span>
-                        <AppIcon
-                          name="i-lucide-chevron-down"
-                          class="size-4 shrink-0 text-muted-foreground"
-                        />
-                      </button>
-                    </SelectMenu>
-                    <input
-                      v-model="newRouteIdentifier"
-                      type="text"
-                      placeholder="e.g. deepseek/deepseek-v4-pro"
-                      class="h-10 min-w-0 flex-1 rounded-lg border bg-base-300/40 px-3 font-mono text-sm text-foreground outline-none transition-all placeholder:font-sans placeholder:text-muted-foreground focus:border-primary/40 focus:focus-ring"
-                      @keydown.enter="handleAddRoute"
-                    />
-                    <button
-                      class="flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-medium text-primary-content transition-colors hover:bg-primary/90 disabled:opacity-50"
-                      :disabled="saving || !canAddRoute"
-                      @click="handleAddRoute"
-                    >
-                      <AppIcon name="i-lucide-plus" class="size-4" />
-                      {{ $t("connections.model.addRoute") }}
-                    </button>
-                  </div>
-                  <p v-if="newRouteHint" class="mt-1.5 text-xs text-muted-foreground/70">
-                    {{ newRouteHint }}
-                  </p>
-                </template>
-              </div>
-            </div>
+            <ModelRoutes
+              :key="model.id"
+              :routes="routes"
+              :active-route-id="activeRouteId"
+              :family-id="form.model_family_id"
+              :family="selectedFamily"
+              :providers="settingsStore.providers"
+              :saving="saving"
+              :add-route="handleAddRoute"
+              @activate="handleSetActive"
+              @remove="handleRemoveRoute"
+            />
 
             <!-- Inference Parameters card -->
             <div class="rounded-xl border bg-base-200/50 p-5">
