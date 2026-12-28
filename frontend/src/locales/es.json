@@ -62,6 +62,13 @@
     "collapseSidebar": "Contraer barra lateral"
   },
   "profiles": {
+    "sectionDescription": {
+      "profiles": "Combina un modelo, una persona, una plantilla y un ajuste preestablecido en una configuración reutilizable.",
+      "personas": "Define a quién interpretas y qué sabe el modelo de ese personaje.",
+      "templates": "Organiza las instrucciones y el contexto de la historia que recibe el modelo.",
+      "fragments": "Escribe instrucciones reutilizables para adjuntar a varias plantillas.",
+      "presets": "Guarda ajustes de generación para reutilizarlos con modelos compatibles."
+    },
     "title": "Configuraciones",
     "subtitle": "Configura cargas de prompt, presets, plantillas y fragmentos.",
     "tabs": {

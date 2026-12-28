@@ -7,7 +7,9 @@ defineProps<{
 
 <template>
   <div class="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-    <header class="shrink-0 px-4 pt-8 sm:px-8 lg:px-12 pb-4">
+    <header
+      class="flex shrink-0 flex-wrap items-start justify-between gap-3 px-4 pt-8 sm:px-8 lg:px-12 pb-4"
+    >
       <div class="animate-fade-in-up">
         <h1 class="mb-1 font-story text-2xl font-bold tracking-wide text-foreground">
           {{ title }}
@@ -16,9 +18,10 @@ defineProps<{
           {{ subtitle }}
         </p>
       </div>
+      <slot name="headerActions" />
     </header>
 
-    <div class="shrink-0 animate-fade-in-up" style="animation-delay: 80ms">
+    <div v-if="$slots.tabs" class="shrink-0 animate-fade-in-up" style="animation-delay: 80ms">
       <slot name="tabs" />
     </div>
 

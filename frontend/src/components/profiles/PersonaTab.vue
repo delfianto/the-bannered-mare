@@ -95,7 +95,6 @@ async function setDefault(personaId: string) {
 
 <template>
   <div class="mx-auto max-w-2xl animate-fade-in-up">
-    <!-- Primary action lives on the tab bar (see ProfilesTabs) -->
     <Teleport defer to="#loadout-tab-action">
       <button
         class="inline-flex items-center gap-1.5 rounded-lg border bg-base-200 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-base-300"

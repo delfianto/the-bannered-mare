@@ -107,7 +107,6 @@ async function confirmDeleteProfile(profile: Profile) {
 
 <template>
   <div class="space-y-6">
-    <!-- Primary action lives on the tab bar (see ProfilesTabs) -->
     <Teleport defer to="#loadout-tab-action">
       <button
         v-if="!loading && profiles.length > 0"

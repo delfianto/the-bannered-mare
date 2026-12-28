@@ -62,6 +62,13 @@
     "collapseSidebar": "Recolher barra lateral"
   },
   "profiles": {
+    "sectionDescription": {
+      "profiles": "Combine um modelo, uma persona, um modelo de prompt e uma predefinição em uma configuração reutilizável.",
+      "personas": "Defina quem você interpreta e o que o modelo sabe sobre esse personagem.",
+      "templates": "Organize as instruções e o contexto da história enviados ao modelo.",
+      "fragments": "Escreva instruções reutilizáveis para anexar a vários modelos de prompt.",
+      "presets": "Salve ajustes de geração para usar com modelos compatíveis."
+    },
     "title": "Perfis",
     "subtitle": "Configure perfis de prompt, presets, templates e fragmentos.",
     "tabs": {

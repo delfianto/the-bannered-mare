@@ -307,7 +307,8 @@ test("opens configuration lists directly from desktop and mobile navigation", as
 
   for (const [name, path, heading] of [
     ["Loadouts", "/loadouts", "Loadouts"],
-    ["Prompts", "/loadouts?tab=templates", "Prompts"],
+    ["Templates", "/loadouts?tab=templates", "Prompts"],
+    ["Fragments", "/loadouts?tab=fragments", "Prompts"],
     ["Presets", "/loadouts?tab=presets", "Presets"],
     ["Connections", "/connections", "Connections"],
     ["Personas", "/loadouts?tab=personas", "Personas"],
@@ -316,6 +317,12 @@ test("opens configuration lists directly from desktop and mobile navigation", as
     await page.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(path);
     await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+    if (name === "Personas" || name === "Loadouts" || name === "Presets") {
+      await expect(
+        page.getByRole("button", { name: /^(Personas|Loadouts|Templates|Fragments|Presets)$/ }),
+      ).toHaveCount(0);
+    }
+
     await revealNavigation();
     const navigation = page
       .getByRole("navigation")
@@ -332,11 +339,17 @@ test("opens configuration lists directly from desktop and mobile navigation", as
   await page.goto("/loadouts?tab=templates");
   await expect(
     page.getByRole("button", { name: /^(Personas|Loadouts|Templates|Fragments|Presets)$/ }),
-  ).toHaveText(["Personas", "Loadouts", "Templates", "Fragments", "Presets"]);
+  ).toHaveText(["Templates", "Fragments"]);
+  await expect(
+    page.locator("#loadout-tab-action").getByRole("link", { name: "New Template" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Fragments", exact: true }).click();
   await expect(page).toHaveURL("/loadouts?tab=fragments");
+  await expect(
+    page.locator("#loadout-tab-action").getByRole("link", { name: "New Fragment" }),
+  ).toBeVisible();
   await revealNavigation();
-  await expect(page.getByRole("link", { name: "Prompts", exact: true })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Fragments", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

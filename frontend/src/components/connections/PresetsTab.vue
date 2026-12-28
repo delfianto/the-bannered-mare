@@ -19,7 +19,6 @@ function onImported() {
 
 <template>
   <div>
-    <!-- Primary action lives on the tab bar (see ProfilesTabs) -->
     <Teleport defer to="#loadout-tab-action">
       <button
         v-if="!loading && presets.length > 0"

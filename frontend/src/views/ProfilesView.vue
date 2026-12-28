@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import ProfilesTabs from "@/components/profiles/ProfilesTabs.vue";
+import PromptsTabs from "@/components/connections/PromptsTabs.vue";
 import ProfilesTab from "@/components/profiles/ProfilesTab.vue";
 import PersonaTab from "@/components/profiles/PersonaTab.vue";
 import PresetsTab from "@/components/connections/PresetsTab.vue";
@@ -23,28 +23,29 @@ const activeTab = computed({
     router.replace({ query: { tab } });
   },
 });
-const titleKey = computed(() => {
-  switch (activeTab.value) {
-    case "templates":
-    case "fragments":
-      return "nav.prompts";
-    case "presets":
-      return "connections.tabs.presets";
-    case "personas":
-      return "profiles.tabs.personas";
-    default:
-      return "profiles.title";
-  }
-});
+const isPrompts = computed(
+  () => activeTab.value === "templates" || activeTab.value === "fragments",
+);
+
+const titleKeys: Record<string, string> = {
+  profiles: "profiles.title",
+  templates: "nav.prompts",
+  fragments: "nav.prompts",
+  personas: "profiles.tabs.personas",
+  presets: "connections.tabs.presets",
+};
 </script>
 
 <template>
   <TabbedPageContainer
-    :title="$t(titleKey)"
-    :subtitle="activeTab === 'profiles' ? $t('profiles.subtitle') : undefined"
+    :title="$t(titleKeys[activeTab])"
+    :subtitle="$t(`profiles.sectionDescription.${activeTab}`)"
   >
-    <template #tabs>
-      <ProfilesTabs :active-tab="activeTab" @change="activeTab = $event" />
+    <template #headerActions>
+      <div id="loadout-tab-action" class="flex flex-wrap items-center gap-2" />
+    </template>
+    <template v-if="isPrompts" #tabs>
+      <PromptsTabs :active-tab="activeTab" @change="activeTab = $event" />
     </template>
 
     <ProfilesTab v-if="activeTab === 'profiles'" />

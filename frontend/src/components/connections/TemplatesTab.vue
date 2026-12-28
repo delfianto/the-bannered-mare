@@ -6,7 +6,6 @@ const { templates, loading, error, refresh } = usePromptTemplates();
 
 <template>
   <div>
-    <!-- Primary action lives on the tab bar (see ProfilesTabs) -->
     <Teleport defer to="#loadout-tab-action">
       <RouterLink
         to="/settings/templates/create"

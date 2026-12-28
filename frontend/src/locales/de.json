@@ -62,6 +62,13 @@
     "collapseSidebar": "Seitenleiste einklappen"
   },
   "profiles": {
+    "sectionDescription": {
+      "profiles": "Kombiniere Modell, Persona, Prompt-Vorlage und Preset zu einer wiederverwendbaren Konfiguration.",
+      "personas": "Lege fest, wen du in einer Geschichte spielst und was das Modell über diese Figur weiß.",
+      "templates": "Ordne die Anweisungen und den Handlungskontext, die das Modell erhält.",
+      "fragments": "Schreibe wiederverwendbare Anweisungen für mehrere Vorlagen.",
+      "presets": "Speichere Einstellungen für die Textgenerierung mit kompatiblen Modellen."
+    },
     "title": "Ausstattungen",
     "subtitle": "Prompt-Ausstattungen, Voreinstellungen, Vorlagen und Fragmente konfigurieren.",
     "tabs": {

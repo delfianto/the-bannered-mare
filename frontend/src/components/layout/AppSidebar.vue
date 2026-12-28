@@ -43,7 +43,16 @@ const groups = [
     label: "nav.workshop",
     links: [
       { to: "/loadouts", label: "nav.profiles", icon: "i-lucide-layers" },
-      { to: "/loadouts?tab=templates", label: "nav.prompts", icon: "i-lucide-file-text" },
+      {
+        to: "/loadouts?tab=templates",
+        label: "connections.tabs.templates",
+        icon: "i-lucide-file-text",
+      },
+      {
+        to: "/loadouts?tab=fragments",
+        label: "connections.tabs.fragments",
+        icon: "i-lucide-puzzle",
+      },
       {
         to: "/loadouts?tab=presets",
         label: "connections.tabs.presets",
@@ -60,8 +69,13 @@ function isActive(to: string) {
   if (to === "/loadouts?tab=personas") return route.path === "/loadouts" && tab === "personas";
   if (to === "/loadouts?tab=templates") {
     return (
-      (route.path === "/loadouts" && (tab === "templates" || tab === "fragments")) ||
-      route.path.startsWith("/settings/templates/") ||
+      (route.path === "/loadouts" && tab === "templates") ||
+      route.path.startsWith("/settings/templates/")
+    );
+  }
+  if (to === "/loadouts?tab=fragments") {
+    return (
+      (route.path === "/loadouts" && tab === "fragments") ||
       route.path.startsWith("/settings/fragments/")
     );
   }

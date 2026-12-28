@@ -62,6 +62,13 @@
     "collapseSidebar": "Réduire la barre latérale"
   },
   "profiles": {
+    "sectionDescription": {
+      "profiles": "Combinez un modèle, un persona, un modèle de prompt et un préréglage dans une configuration réutilisable.",
+      "personas": "Définissez qui vous incarnez et ce que le modèle sait de ce personnage.",
+      "templates": "Organisez les consignes et le contexte de l’histoire transmis au modèle.",
+      "fragments": "Écrivez des consignes réutilisables à joindre à plusieurs modèles de prompt.",
+      "presets": "Enregistrez des réglages de génération à réutiliser avec des modèles compatibles."
+    },
     "title": "Configurations",
     "subtitle": "Configurez vos profils de prompt, préréglages, modèles et fragments.",
     "tabs": {

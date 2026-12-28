@@ -62,6 +62,13 @@
     "collapseSidebar": "Collapse sidebar"
   },
   "profiles": {
+    "sectionDescription": {
+      "profiles": "Combine a model, persona, prompt template, and preset into a setup you can reuse.",
+      "personas": "Define who you play in a tale and what the model knows about them.",
+      "templates": "Arrange the instructions and story context sent to the model.",
+      "fragments": "Write reusable instructions you can attach to multiple templates.",
+      "presets": "Save generation overrides to reuse with compatible models."
+    },
     "title": "Loadouts",
     "subtitle": "Configure prompt loadouts, presets, templates, and fragments.",
     "tabs": {

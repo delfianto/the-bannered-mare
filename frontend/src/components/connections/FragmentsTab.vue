@@ -55,7 +55,6 @@ const columns: DataTableColumn[] = [
 
 <template>
   <div>
-    <!-- Primary action lives on the tab bar (see ProfilesTabs) -->
     <Teleport defer to="#loadout-tab-action">
       <RouterLink
         to="/settings/fragments/create"
