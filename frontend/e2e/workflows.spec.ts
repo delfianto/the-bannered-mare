@@ -78,6 +78,38 @@ test("profile dialog traps focus, restores focus on Escape and preserves a rejec
     page.getByRole("heading", { name: "Unsaved browser profile", exact: true }),
   ).toBeVisible();
 });
+test("keyboard focus stays in the profile dialog when leaving its teleported model picker", async ({
+  page,
+}) => {
+  await page.goto("/loadouts?tab=profiles");
+  const launcher = page.getByRole("button", { name: "New Profile", exact: true });
+  await launcher.click();
+  const dialog = page.getByRole("dialog");
+  const model = dialog.getByText("Model", { exact: true }).locator("..").getByRole("button");
+  const search = page.getByRole("combobox");
+
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await model.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(search).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(search).toHaveCount(0);
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator(":focus")).toHaveCount(1);
+    await expect(model).not.toBeFocused();
+  }
+
+  await model.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(search).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(model).toBeFocused();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).not.toBeVisible();
+  await expect(launcher).toBeFocused();
+});
+
 test("starts a tale with a chosen profile and receives an SSE reply", async ({ page, api }) => {
   await page.goto(`/characters/${api.db.characters[0].id}`);
   await page.getByRole("button", { name: "Start Tale", exact: true }).click();

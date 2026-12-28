@@ -96,10 +96,12 @@ function onKeydown(e: KeyboardEvent) {
     }
     return;
   }
-  if (e.key === "Escape") {
-    e.preventDefault();
+  if (e.key === "Escape" || e.key === "Tab") {
+    if (e.key === "Escape") e.preventDefault();
     closeMenu();
-    trigger.value?.querySelector<HTMLElement>("button")?.focus();
+    // Tab must continue from the trigger's position in the page, not the
+    // teleported input at the end of the document.
+    trigger.value?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
   } else if (e.key === "ArrowDown") {
     e.preventDefault();
     highlighted.value = Math.min(highlighted.value + 1, filtered.value.length - 1);
@@ -111,6 +113,11 @@ function onKeydown(e: KeyboardEvent) {
     const item = filtered.value[highlighted.value];
     if (item) select(item);
   }
+}
+
+function onMenuKeydown(event: KeyboardEvent) {
+  if (event.key !== "Tab") event.stopPropagation();
+  onKeydown(event);
 }
 
 function onPointerDown(e: PointerEvent) {
@@ -155,7 +162,7 @@ onBeforeUnmount(() => {
         ref="menu"
         class="fixed z-80 overflow-hidden rounded-lg border bg-base-200 shadow-lg"
         :style="menuStyle"
-        @keydown.stop="onKeydown"
+        @keydown="onMenuKeydown"
       >
         <div v-if="searchInput" class="border-b p-1.5">
           <!-- The search input is the focused control while open, so the combobox

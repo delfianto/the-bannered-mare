@@ -78,6 +78,25 @@ describe("searchable dropdown", () => {
     expect(wrapper.emitted("update:modelValue")).toBeUndefined();
   });
 
+  it("closes on Tab and lets the containing dialog continue focus traversal", async () => {
+    const wrapper = setup();
+    const trigger = wrapper.get("button");
+    await trigger.trigger("click");
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    const onTab = vi.fn();
+    window.addEventListener("keydown", onTab, { once: true });
+    try {
+      search().dispatchEvent(event);
+      await nextTick();
+      expect(event.defaultPrevented).toBe(false);
+      expect(onTab).toHaveBeenCalledWith(event);
+      expect(document.activeElement).toBe(trigger.element);
+      expect(options()).toHaveLength(0);
+    } finally {
+      window.removeEventListener("keydown", onTab);
+    }
+  });
+
   it("disabled controls cannot open", async () => {
     const wrapper = setup({ disabled: true });
     await wrapper.get("button").trigger("click");
