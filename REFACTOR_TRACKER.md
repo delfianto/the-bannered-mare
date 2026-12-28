@@ -1,0 +1,17 @@
+# Frontend refactor tracker
+
+Work through the rows in order. Mark each row complete after its regression checks and frontend gates pass.
+
+| ID | Status | Change | Verification |
+| --- | --- | --- | --- |
+| FE-01 | Pending | Keep a passage edit open when saving fails | Reject a save, preserve the draft, and retry |
+| FE-02 | Pending | Reconcile sent passage IDs across stream outcomes | Stop after the player turn is saved, then bookmark it |
+| FE-03 | Pending | Render missing character portraits locally | Show usable fallbacks without an external request |
+| FE-04 | Pending | Preserve unsaved identity edits through model route changes | Switch routes while identity and parameters are dirty |
+| FE-05 | Pending | Complete template fragment attachment and clarify preview scope | Attach a fragment and identify the saved-template preview |
+| FE-06 | Pending | Keep loaded history during regeneration recovery and remove per-row scans | Stop regeneration with older history loaded |
+| FE-07 | Pending | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming |
+| FE-08 | Pending | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions |
+| FE-09 | Pending | Separate template editor sections and structured parameter inputs | Verify fragment controls, preview, recursive values, and invalid JSON |
+| FE-10 | Pending | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup |
+| FE-11 | Pending | Reassess frontend test coverage | Record aggregate and per-area gaps, with interaction scenarios coverage alone misses |
