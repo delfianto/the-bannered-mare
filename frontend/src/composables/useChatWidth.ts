@@ -10,7 +10,7 @@ export const CHAT_WIDTHS: Record<ChatWidth, string> = {
 };
 
 export const CHAT_WIDTH_ORDER: ChatWidth[] = ["cozy", "wide", "full"];
-const DEFAULT_CHAT_WIDTH: ChatWidth = "cozy";
+const DEFAULT_CHAT_WIDTH: ChatWidth = "full";
 const STORAGE_KEY = "chat-width";
 
 const chatWidth = ref<ChatWidth>(DEFAULT_CHAT_WIDTH);
@@ -22,7 +22,8 @@ function init() {
 
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored === "narrow") {
-    localStorage.setItem(STORAGE_KEY, DEFAULT_CHAT_WIDTH);
+    chatWidth.value = "cozy";
+    localStorage.setItem(STORAGE_KEY, "cozy");
   } else if (stored && Object.hasOwn(CHAT_WIDTHS, stored)) {
     chatWidth.value = stored as ChatWidth;
   }

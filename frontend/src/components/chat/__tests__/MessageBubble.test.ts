@@ -138,7 +138,7 @@ describe("MessageBubble", () => {
     expect(wrapper.text()).toContain("Writing as Iona");
     const image = wrapper.get("img");
     expect(image.attributes("src")).toBe("/player.webp");
-    expect(wrapper.get(".font-chat").get("img").classes()).toContain("float-start");
+    expect(wrapper.get(".font-chat .dialogue-portrait").classes()).toContain("float-start");
     await image.trigger("error");
     expect(image.attributes("src")).toBe(DEFAULT_PERSONA_PORTRAIT);
     await image.trigger("error");
@@ -153,7 +153,7 @@ describe("MessageBubble", () => {
     expect(wrapper.text()).toContain("Lydia");
     expect(wrapper.text()).not.toContain("Writing as Iona");
     const characterImage = wrapper.get(".font-chat").get("img");
-    expect(characterImage.classes()).toContain("float-end");
+    expect(wrapper.get(".font-chat .dialogue-portrait").classes()).toContain("float-end");
     await characterImage.trigger("error");
     expect(characterImage.element.style.visibility).toBe("hidden");
   });

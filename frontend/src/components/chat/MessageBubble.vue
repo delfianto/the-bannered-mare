@@ -216,16 +216,21 @@ function handleEditKeydown(e: KeyboardEvent) {
         <!-- Normal display -->
         <NarrativeText v-else :content="message.content">
           <template v-if="turnPortrait" #portrait>
-            <img
+            <span
               :key="turnPortrait"
-              :src="turnPortrait"
-              alt=""
-              loading="lazy"
-              decoding="async"
-              class="mb-1 aspect-4/5 w-[clamp(4.5rem,calc(1.75rem+18%),11rem)] max-w-[30%] rounded-md object-cover object-[center_28%] ring-1 ring-base-content/15"
+              aria-hidden="true"
+              class="dialogue-portrait pointer-events-none relative mb-1 block aspect-4/5 w-[clamp(5rem,calc(1.5rem+22%),13rem)] max-w-[30%] overflow-hidden rounded-xl"
               :class="isUser ? 'float-start me-3' : 'float-end ms-3'"
-              @error="hideFailedPortrait"
-            />
+            >
+              <img
+                :src="turnPortrait"
+                alt=""
+                loading="lazy"
+                decoding="async"
+                class="absolute inset-0 size-full object-cover object-[center_28%]"
+                @error="hideFailedPortrait"
+              />
+            </span>
           </template>
         </NarrativeText>
       </div>
@@ -269,7 +274,7 @@ function handleEditKeydown(e: KeyboardEvent) {
               class="absolute z-10 grid min-w-36 overflow-y-auto overscroll-contain rounded-lg border bg-base-100 p-1 shadow-lg"
               :class="[
                 actionsAbove ? 'bottom-full' : 'top-full',
-                editorial || isUser ? 'end-0' : 'start-0',
+                editorial || isUser ? 'inset-e-0' : 'inset-s-0',
               ]"
               :style="{ maxHeight: `min(20rem, ${actionsMaxHeight}px)` }"
             >
@@ -370,3 +375,17 @@ function handleEditKeydown(e: KeyboardEvent) {
     </div>
   </article>
 </template>
+
+<style scoped>
+.dialogue-portrait {
+  mask-image: radial-gradient(ellipse farthest-corner at 50% 40%, black 56%, transparent 100%);
+}
+
+.dialogue-portrait::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  backdrop-filter: blur(5px);
+  mask-image: radial-gradient(ellipse farthest-corner at 50% 40%, transparent 46%, black 90%);
+}
+</style>

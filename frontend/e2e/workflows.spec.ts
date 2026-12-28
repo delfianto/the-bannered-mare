@@ -251,6 +251,7 @@ test("adapts Scene tools to the available gutter and restores it after Zen", asy
   api,
 }) => {
   await page.setViewportSize({ width: 2560, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("chat-width", "cozy"));
   const tale = api.db.chats[0];
   const history = api.history(tale.id);
   for (let index = 0; index < 10; index++) {
@@ -312,6 +313,7 @@ test("keeps line breaks, reading position and the composer stable while using Sc
   page,
   api,
 }) => {
+  await page.addInitScript(() => localStorage.setItem("chat-width", "cozy"));
   const tale = api.db.chats[0];
   const history = api.history(tale.id);
   for (let index = 0; index < 10; index++) {
@@ -410,14 +412,26 @@ test("keeps the default reading measure across presentations and scales it with 
   api,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("chat-width")) localStorage.setItem("chat-width", "narrow");
-  });
   const url = `/chats/${api.db.chats[0].id}`;
   await page.goto(url);
   const prose = page.locator("[data-message-id] .font-chat").first();
   const view = page.getByLabel("Reading view");
   const proseWidth = async () => Math.round((await prose.boundingBox())?.width ?? 0);
+
+  const panelWidthDifference = () =>
+    prose.evaluate((element) => {
+      const panel = element.closest("article")!;
+      const list = element.closest("[data-passage-list]") as HTMLElement;
+      const css = getComputedStyle(list);
+      const available =
+        list.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+      return Math.abs(available - panel.getBoundingClientRect().width);
+    });
+
+  await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
+  await expect.poll(proseWidth).toBeGreaterThan(576);
+  await page.evaluate(() => localStorage.setItem("chat-width", "narrow"));
+  await page.reload();
 
   for (const mode of ["chronicle", "dialogue"]) {
     await view.selectOption(mode);
@@ -441,15 +455,6 @@ test("keeps the default reading measure across presentations and scales it with 
   await expect(page.getByRole("button", { name: "Narrow", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Full", exact: true }).click();
   await page.goto(url);
-  const panelWidthDifference = () =>
-    prose.evaluate((element) => {
-      const panel = element.closest("article")!;
-      const list = element.closest("[data-passage-list]") as HTMLElement;
-      const css = getComputedStyle(list);
-      const available =
-        list.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
-      return Math.abs(available - panel.getBoundingClientRect().width);
-    });
 
   await expect.poll(panelWidthDifference).toBeLessThanOrEqual(1);
   await expect.poll(proseWidth).toBeGreaterThan(960);
@@ -740,6 +745,7 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   persona.avatar_thumbnail = null;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript((id) => {
+    localStorage.setItem("chat-width", "cozy");
     localStorage.setItem("scene-artwork", JSON.stringify({ [id]: "archive" }));
     if (!localStorage.getItem("chat-presentation"))
       localStorage.setItem("chat-presentation", "cinematic");
@@ -798,11 +804,11 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   ] as const) {
     await expect
       .poll(async () => Math.round((await turn.locator("img").boundingBox())?.width ?? 0))
-      .toBe(135);
+      .toBe(154);
     const wrapped = await turn.locator(".font-chat").evaluate((content, side) => {
       const portrait = content.querySelector("img")!.getBoundingClientRect();
       const range = document.createRange();
-      range.selectNodeContents(content.querySelector("span")!);
+      range.selectNodeContents(content.querySelector("span:not([aria-hidden])")!);
       const lines = Array.from(range.getClientRects());
       const spansPastPortrait = (line: DOMRect) =>
         side === "left" ? line.left < portrait.right - 1 : line.right > portrait.left + 1;
@@ -812,13 +818,17 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
       };
     }, side);
     expect(wrapped).toEqual({ alongside: true, beneath: true });
+    const edgeBlur = await turn
+      .locator(".dialogue-portrait")
+      .evaluate((portrait) => getComputedStyle(portrait, "::after").backdropFilter);
+    expect(edgeBlur).toBe("blur(5px)");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
   for (const turn of [reply, player]) {
     await expect
       .poll(async () => Math.round((await turn.locator("img").boundingBox())?.width ?? 0))
-      .toBe(94);
+      .toBe(104);
   }
   await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
   await expect(composer).toHaveValue("A draft in the scene.");
