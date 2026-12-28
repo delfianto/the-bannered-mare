@@ -1,106 +1,91 @@
-# Frontend refactor tracker
+# Backend refactor tracker
 
-Work through the rows in order. Mark each row complete after its regression checks and frontend gates pass.
+Use `[ ]` for open work and change it to `[x]` once the fix and its verification are complete. The first two items share the chat transaction redesign. Apply the same design to the streaming and JSON entry points before closing either item.
 
-| ID | Status | Change | Verification |
-| --- | --- | --- | --- |
-| FE-01 | Done | Keep a passage edit open when saving fails | Reject a save, preserve the draft, and retry (8 component tests, desktop and mobile browser regression, check, build) |
-| FE-02 | Done | Reconcile sent passage IDs across stream outcomes | Stop after the player turn is saved, then bookmark it (13 unit and 18 browser cases, check, build) |
-| FE-03 | Done | Render missing character portraits locally | Show usable fallbacks without an external request (33 component and workflow cases, check, build) |
-| FE-04 | Done | Preserve unsaved identity edits through model route changes | Switch routes while identity and parameters are dirty (11 model cases, check, build) |
-| FE-05 | Done | Complete template fragment attachment and clarify preview scope | Attach a fragment and identify the saved-template preview (5 template cases, check, build) |
-| FE-06 | Done | Keep loaded history during regeneration recovery and remove per-row scans | Stop regeneration with older history loaded (41 unit and 18 browser cases, check, build) |
-| FE-07 | Done | Separate chat transcript, reading viewport, composer, and stream decoding | Exercise both presentations, scroll anchoring, suggestions, and streaming (496 unit and 72 browser cases, check, build) |
-| FE-08 | Done | Extract distinct model and provider workflows | Verify identity, routes, parameters, inventory, and local model actions (41 connection cases, check, build) |
-| FE-09 | Done | Separate template editor sections and structured parameter inputs | Verify fragment controls, preview, recursive values, and invalid JSON (42 connection and Workshop cases, check, build) |
-| FE-10 | Done | Extract Interface sections and onboarding steps | Verify settings and complete first-run setup (502 unit and 72 browser cases, check, build) |
-| FE-11 | Done | Reassess frontend test coverage | Record aggregate and per-area gaps, with interaction scenarios coverage alone misses (502 unit and 74 browser cases) |
+## Chat correctness and provider reliability
 
-## Final frontend coverage review
+- [ ] **BE-01 — Tie generation to a specific turn and serialize mutations within a chat**
 
-Vitest measured 217 product files. The suite includes source files that no test imports and excludes generated declarations, mock fixtures, test infrastructure, type-only files, and the application entry point. Browser results are reported separately from V8 coverage. The existing CI floors were kept.
+  **Issue.** A send saves the user message, reads the current history, and appends its reply whenever the provider returns. In a controlled PostgreSQL run, request A saw `[A]`, request B saw `[A, B]`, and the transcript became `A, B, reply to B, reply to A`. The late reply became the latest passage and list preview. Two concurrent regenerations also allocated alternative ordinals `[0, 0, 1, 1]` because both writes counted the same existing rows. Alternatives omit reasoning, so the text selected by a swipe can be paired with another reply's reasoning. Streaming regeneration can recover a saved user turn without a reply, while blocking regeneration rejects it. [Send and regeneration flow](backend/src/chat_message/service.py#L611) · [Reply persistence](backend/src/chat_message/service.py#L362) · [Alternative writes](backend/src/chat_message/alternatives.py#L31) · [Alternative model](backend/src/core/persistence/models/chat.py#L79)
 
-| Metric | Before this pass | After this pass |
-| --- | ---: | ---: |
-| Statements | 93.05% | 93.16% (6,857 of 7,360) |
-| Branches | 85.22% | 85.46% (4,615 of 5,400) |
-| Functions | 90.97% | 91.15% (1,823 of 2,000) |
-| Lines | 94.74% | 94.81% (6,216 of 6,556) |
+  - [ ] Claim one active generation per chat with a database-enforced rule that works across workers. Record the source message and expected transcript revision in the claim. Keep it in a short transaction and return an actionable conflict for overlapping sends and regenerations. Expire or recover abandoned claims after cancellation or worker exit.
+  - [ ] Finalize against the claim in a fresh transaction. If an edit, swipe, or other relevant transcript mutation made the prompt stale, give the caller a retryable result. Update the active passage and preview consistently. Use the same dangling-turn recovery for streaming and JSON, preserving a saved user message when the provider fails.
+  - [ ] Allocate alternative ordinals under a short write lock and enforce uniqueness on `(message_id, ordinal)`. Repair existing duplicates during migration while preserving the visible alternative where it can be identified. Persist and activate reasoning together with content and token counts. For old alternatives without recorded reasoning, clear the reasoning when they are activated.
+  - [ ] Verify overlapping sends and regenerations with independent PostgreSQL sessions and assert the exact persisted transcript, active alternative, and preview. Cover an edit or swipe during an active generation, a cancelled or expired claim, and retrying an unanswered user turn over both transports.
 
-The API client and stores have strong direct tests. The larger gap is how the UI handles alternative paths after the user acts. Routed views cover 93.18% of lines and 81.82% of branches. The chat UI covers 86.87% of branches across the view and its components, while the chat view alone covers 77.68%. Connections and Workshop UI cover 83.33% of branches, with the provider inventory at 47.36%. Interface settings cover 92.17% of branches. Onboarding covers 79.13% across the wizard, its steps, and provider readiness.
+- [ ] **BE-02 — End database transactions before waiting on providers**
 
-### Coverage backlog
+  **Issue.** A history read opens an async transaction after the user-turn commit. It is still open while the provider streams. A PostgreSQL probe observed a chat connection in `idle in transaction` while a mocked provider was paused. Lore and fallback template reads can also hold a synchronous connection for the request. LLM audit writes are awaited and acquire a separate session from the same async pool. Slow providers therefore increase connection occupancy in both pools. Title and suggestion generation also read before waiting on the model. [Chat flow](backend/src/chat_message/service.py#L623) · [Prompt assembly](backend/src/chat_message/context.py#L63) · [Eager loading](backend/src/chat_session/repository_async.py#L25) · [Audit writer](backend/src/audit/writer.py#L120) · [Auxiliary generation](backend/src/chat_message/auxiliary.py#L165)
 
-These are scenarios for a follow-up test pass. The refactor rows above are verified against the current suite.
+  - [ ] Load the transcript, template, character, persona, lore inputs, and resolved provider settings into a typed snapshot in a bounded read phase. Finish the sync and async transactions before waiting on the model or embedding service. Open a fresh, short transaction for vector lookup after embedding and release it before remote reranking.
+  - [ ] Use the snapshot in streaming, JSON, title, and suggestion flows. Give final persistence its own transaction and make early exits, cancellation, and failures release resources. Keep audit failures isolated from generation so audit work can complete independently of the chat transaction.
+  - [ ] Pause a fake provider and verify the waiting request has released its database connections. Exercise a deliberately small pool with overlapping generations and a concurrent database read. Check that completion, cancellation, and failure release resources and leave the expected transcript state.
 
-| Priority | Area | What to test |
-| --- | --- | --- |
-| 1 | [Provider inventory](frontend/src/components/connections/ProviderModelInventory.vue) and [local model management](frontend/src/composables/useLocalModelManagement.ts) | Exercise load and unload success and failure through their menus, check the pending state and retry, and cover empty and failed discovery plus delayed search results. Test that a registered route outside the first 100 registry rows is recognized before the user adds it again. Inventory branch coverage is 47.36%. Local model management covers 9 of 16 branches. |
-| 2 | [Chat viewport](frontend/src/composables/useReadingViewport.ts), [composer](frontend/src/composables/useChatComposer.ts), and [stream state](frontend/src/composables/useChatMessages.ts) | Open a bookmark while a history page is already loading, switch tales during a delayed request, and test a missed sent-ID reconciliation separately from a committed turn. Exercise stale suggestion responses, including failures that arrive after switching tales. The viewport and composer have 77.55% and 72.09% branch coverage. Browser tests already exercise normal Stop, retry, focus, and reading layout. |
-| 3 | [Fragment picker](frontend/src/components/workshop/TemplateFragmentPicker.vue) and [onboarding profile step](frontend/src/components/setup/SetupProfileStep.vue) | Exercise pagination with all first-page fragments already attached, retry a failed page load, and check cancellation and keyboard focus in the picker. Exercise a fresh preset import through to a usable first tale, including failure recovery. The picker covers 55.81% of branches. The profile step covers 70.42%. |
-| 4 | [Lorebook screen](frontend/src/views/LorebooksView.vue), [lorebook persistence](frontend/src/composables/useLorebooks.ts), and [character World tab](frontend/src/components/creator/WorldTab.vue) | Cover narrow-screen selection and focus after an entry mutation, plus imported lorebook data that is invalid, incompatible, or only partly saved. The main lorebook screen covers 72.07% of branches. The World tab covers 67.56% of lines. |
-| 5 | [Library](frontend/src/views/CharactersView.vue), [shared dialogs](frontend/src/components/shared/Modal.vue), and [select menus](frontend/src/components/shared/SelectMenu.vue) | Exercise list and grid selection across filters, partial bulk failures, and keyboard focus when a teleported selector opens inside a dialog or drawer. Current browser tests cover a standalone selector and a basic modal focus trap. |
-| 6 | [Browser suite](frontend/playwright.config.ts) and [app startup](frontend/src/main.ts) | Validate a real MSW startup, at least one frontend-to-backend smoke workflow, keyboard and screen-reader behavior across nested overlays, and narrow reading layouts in another browser engine. The automated browser project uses desktop and mobile Chromium with intercepted API traffic and service workers disabled. Its assertions on reading widths and scroll positions cover geometry. Portrait blending and other visual details still lack image-diff baselines. |
+- [ ] **BE-03 — Distinguish model finish reason, trailing accounting, and stream completion**
 
-[useOverlayTransition](frontend/src/composables/useOverlayTransition.ts) has no current callers and accounts for 21 uncovered lines and 18 uncovered branches. Decide whether to retain it before spending test effort on it. [ModelCreateModal](frontend/src/components/connections/ModelCreateModal.vue) has 53.33% measured line coverage, while the browser suite already covers successful creation. Dismissal and rejected creation are better targets than duplicating the successful path.
+  **Issue.** The gateway exits on the first finish reason. A replay through the real gateway showed it discarding the subsequent OpenAI usage-only frame that the adapter already understands. Another replay supplied text and then EOF without a terminal frame. The classifier accepted the text and the service would report `stop`. Both streaming and JSON also classify text before extracting reasoning and stripping markup. A raw reply that becomes empty, such as a reasoning-only `<think>` block, can pass classification. [Gateway loop](backend/src/provider/gateway.py#L108) · [OpenAI adapter](backend/src/provider/adapters/openai.py#L193) · [Classifier](backend/src/provider/completion_outcome.py#L42) · [Chat stream consumer](backend/src/chat_message/service.py#L515) · [SSE router](backend/src/chat_message/router.py#L116)
 
-The generated reports are available locally at `frontend/coverage/index.html`, `frontend/coverage/coverage-summary.json`, and `frontend/coverage/lcov.info`.
+  - [ ] Give adapters a way to signal their actual terminal event independently of the model's finish reason. Drain trailing usage when the protocol supports it, preserve the original finish reason, and classify EOF without the required terminal as interrupted. Keep each provider's valid terminal sequence explicit, including protocols that finish in a single event.
+  - [ ] Normalize narrative and extract reasoning before making the persistence decision in both response modes. Preserve the provider's filter and length signals, reject empty normalized replies, and retain typed provider errors through both the HTTP and SSE paths. Close the upstream iterator on disconnect or cancellation.
+  - [ ] Replay raw protocol frames through the real gateway. Cover finish reason followed by accounting, clean terminal, premature EOF, malformed or error frames, and client cancellation. Verify the SSE result, persisted reply, and audit usage. Add JSON and streaming cases for reasoning-only and markup-only replies.
 
-## Coverage follow-up
+- [ ] **BE-04 — Budget the complete prompt and preserve the current turn**
 
-| Area | Branch coverage before | Branch coverage after | Regression coverage added |
-| --- | ---: | ---: | --- |
-| Provider model inventory | 47.36% | 91.17% | Catalog errors and empty results, stale search, registration across pages, and confirmed local model load/unload including a failed unload and retry |
-| Fragment picker | 55.81% | 93.02% | An entirely attached first page, retrying the failed second page, going back, and restoring focus on Escape |
-| Reading viewport | 77.55% | 83.67% | Jumping to a bookmark across two pages while an earlier history request is active |
-| Chat message state | 85.79% | 86.51% | Ignoring an old tale's suggestion failure and keeping an unconfirmed repeat separate from a previously saved passage |
-| Onboarding profile step | 70.42% | 78.87% | Retrying an invalid preset upload, attaching a model to a newly imported profile, and using it to start a tale after a rejected setup save |
-| Lorebook persistence | 73.52% | 74.32% | Keeping the latest book selected even when a previous detail request returns late or fails |
-| Select menu | 82.00% | 83.92% | Tab, Shift+Tab, and Escape through a teleported picker nested inside the profile dialog |
+  **Issue.** History eviction rounds up in blocks of eight for cache reuse. With two messages and room for the latest one, a direct probe showed it dropping both. Depth reminders are inserted after counting, and a fixed prompt that alone exceeds the window can still be sent with zero history. Persisted history counts can reflect a previous model or provider output accounting instead of the tokenizer used to build the current prompt. [Prompt assembly](backend/src/prompt_template/prompt_builder.py#L117) · [Output reservation and eviction](backend/src/prompt_template/prompt_builder.py#L362) · [Stored reply counts](backend/src/chat_message/service.py#L347)
 
-The suite now covers **95.32% of lines, 86.92% of branches, 93.66% of statements, and 92.05% of functions**. All 514 unit and component tests and 78 desktop and mobile Chromium cases passed. A manual Chromium smoke check on the mock dev server also confirmed a successful API response served by the MSW service worker.
+  - [ ] Reserve output using the resolved parameters for the active route. Count the actual assembled input with the active tokenizer, including depth injections and any final instruction added by an auxiliary flow. Reuse stored counts only when they are valid for the current tokenizer and stored narrative.
+  - [ ] Pin the source turn needed for the request. Define which optional context is trimmed first, such as older history and retrieval context, and apply block eviction only where it preserves required input. Surface an actionable validation error when required context plus reserved output cannot fit. Apply the budget to the fallback prompt path too.
+  - [ ] Verify a short history that previously lost its current turn, oversized depth and fixed instructions, disabled or reordered components, a model or tokenizer switch, and a near-limit auxiliary prompt. Assert both retained content and the final token budget.
 
-The most useful remaining tests cover partial lorebook writes, unconfirmed sends that persist after reconciliation, and a real frontend-to-backend smoke workflow. Browser verification still uses Chromium.
+## Derived data and persistence
 
-### Second coverage pass (functional regression sweep)
+- [ ] **BE-05 — Keep stale embeddings out of retrieval and make indexing recoverable**
 
-| Area | Before | After | Key behavior verified |
-| --- | ---: | ---: | --- |
-| Chat composer | 93.33% L / 72.09% B | 100.00% L / 97.67% B | Per-session draft persistence, clearing suggestions on generation or opt-out, single-shot auto-generated tones, stale reply cancellation, and empty-response error toasts |
-| Chat session list | 82.60% L / 48.00% B | 100.00% L / 96.00% B | Empty loading state, title/character filtering, untitled fallback, active marker, and disabled pagination while loading |
-| Reading viewport | 98.33% L / 83.67% B | 100.00% L / 93.87% B | Stopping pagination when no earlier rows arrive, cancelling superseded jumps, scroll-delta anchoring on prepend, and focus-exchange toggling |
-| Chat message state | 97.91% L / 86.51% B | 100.00% L / 91.57% B | Dangling-turn regeneration recovery, unconfirmed-send persistence across reconciliation failures, stale alternative lookup cancellation, and safe swipe handling |
-| Chat sessions & chapters | 83.33% L / 71.87% B (`useChatSessions`), 92.85% L / 65.00% B (`useChapters`) | 96.29% L / 81.25% B, 100.00% L / 90.00% B | Cursor deduplication, reactive character filtering, chapter load/save cancellation across chat switches, chronological sorting, and network errors |
-| World tab & download helper | 67.56% L / 86.84% B (`WorldTab`), 0.00% L (`download`) | 100.00% L / 100.00% B, 100.00% L / 100.00% B | Valid/invalid/unnamed JSON character import handling, lorebook toggle, export trigger, Blob download, and object URL revocation |
-| Lorebook screen | 86.87% L / 72.07% B | 97.50% L / 81.08% B | Sidebar create/cancel, confirmed delete selecting the next book, empty-state create rejection recovery, and failed entry-edit draft preservation |
-| Library & character detail | 87.50% L / 74.13% B (`CharactersView`), 95.74% L / 82.35% B (`CharacterDetailView`) | 94.53% L / 81.03% B, 100.00% L / 96.07% B | Background loading of remaining pages on filter activation, partial bulk-delete failure, context-menu Start Tale, cold back-navigation fallback, previous-tales pagination, and 404 vs. 500 error distinction |
-| Settings, models & setup | 90.72% L / 73.11% B (`TemplateView`), 92.39% L / 78.87% B (`SetupProfileStep`), 53.33% L (`ModelCreateModal`) | 96.90% L / 87.09% B, 96.73% L / 91.54% B, 93.33% L / 100.00% B | Load error states and Go Back, rejected save/delete/detach/set-default feedback, model creation rejection and retry from `ModelsTab`, fragment badge colors, and inline persona failures during setup |
-| Chat view | 92.60% L / 77.68% B | 94.55% L / 80.47% B | Auto-selecting the first tale from `/chats`, Zen mode toggle, auto-titling after first exchange, Enter rename, suggestion Back/Replace Draft, missing deep-linked sessions, and bookmark load failure |
+  **Issue.** The data-bank write commits the new source text before reindexing. A PostgreSQL probe confirmed that when embedding failed, the saved entry contained `new text` but retrieval still returned `old text`. Edits and alternative switches also commit message text before vector replacement. Assistant indexing is awaited before SSE `done`, so embedding latency can delay completion after the reply is saved. Search can mix vectors from different embedding models with the same dimensions because it does not filter by model. [Data-bank writes](backend/src/rag/write_service.py#L46) · [Vector replacement](backend/src/rag/retrieval_service.py#L154) · [Vector search](backend/src/rag/repository_async.py#L103) · [Reply indexing](backend/src/chat_message/service.py#L404)
 
-Real bug fixed: [`useCharacterOverview`](frontend/src/composables/useCharacterOverview.ts) now sets `failed = true` for non-404 API errors instead of displaying "Character not found" when the server returns an error such as HTTP 500 (since `openapi-fetch` resolves `{ error, response }` rather than throwing).
+  - [ ] Record source revision and embedding configuration on indexed rows. Make older revisions ineligible for retrieval as soon as the source changes. Exclude incompatible vectors when the embedding configuration changes and give existing rows a rebuild path.
+  - [ ] Compute vectors outside the database write transaction. Publish a complete replacement only if its source revision and configuration still match. Persist enough indexing state to retry after provider failure or restart and to rebuild after a model switch. Keep background indexing off the foreground reply-completion path.
+  - [ ] With PostgreSQL and VectorChord, verify that a failed reindex never retrieves superseded text, retries make the current text searchable, an older job cannot overwrite a newer revision, and a same-dimension model switch excludes old vectors. Include message edits, alternative activation, and the data-bank write path.
 
-Aggregate Vitest coverage across all 217 product files (567 unit/component tests across 78 files):
+- [ ] **BE-06 — Make avatar replacement and deletion consistent with database commits**
 
-| Metric | After first pass | After second pass |
-| --- | ---: | ---: |
-| Statements | 93.66% (6,936 / 7,405) | **96.04%** (7,114 / 7,407) |
-| Branches | 86.92% (4,726 / 5,437) | **89.66%** (4,875 / 5,437) |
-| Functions | 92.05% (1,843 / 2,002) | **95.00%** (1,902 / 2,002) |
-| Lines | 95.32% (6,280 / 6,588) | **97.42%** (6,420 / 6,590) |
+  **Issue.** Persona deletion removes files before the database commit, while character deletion removes them after committing. Avatar updates write to stable filenames before committing, so a failed update can overwrite content still referenced by the saved row. Derivative generation finds an original by scanning the directory, so keeping multiple original extensions makes the choice ambiguous. [Persona writes](backend/src/persona/service.py#L59) · [Character writes](backend/src/character/service.py#L261) · [Avatar storage](backend/src/core/utils/storage.py#L87)
 
-### Third pass (cleanup, save guards, and full-stack smoke)
+  - [ ] Share a storage lifecycle across character and persona create, update, import, and deletion. Stage each replacement under a distinct versioned path and render derivatives from that exact original. Publish the new paths in the database and remove staged files on failure.
+  - [ ] Delete obsolete files only after a successful commit and make cleanup safe to retry. Account for existing avatar paths and concurrent replacements so cleanup cannot delete files still referenced by the current row.
+  - [ ] Use temporary storage to verify commit failure during create, replacement, and deletion. Check replacement across file extensions, derivative consistency, preservation of the old avatar on rollback, and cleanup after a successful commit.
 
-- Removed the five unused product files (`useOverlayTransition.ts`, `MessageActions.vue`, `PersonaView.vue`, `pinnedCharacters.ts`, `placeholders.ts`) and updated the stale `PersonaView.vue` note in [main-screens.md](docs/architecture/frontend/main-screens.md).
-- Fixed the unreachable "no changes" save check in [PresetView.vue](frontend/src/views/settings/PresetView.vue) (canonical JSON parameter comparison) and [TemplateView.vue](frontend/src/views/settings/TemplateView.vue) (order/enabled comparison and `max_history_tokens ?? null` normalization), with regression assertions for both no-op saves and real edits.
-- Parameterized the Vite proxy target via `VITE_API_TARGET` in [vite.config.ts](frontend/vite.config.ts), added opt-in Firefox/WebKit projects gated by `PW_CROSS_BROWSER=true` in [playwright.config.ts](frontend/playwright.config.ts), and added an isolated full-stack smoke runner ([fullstack-smoke.py](scripts/fullstack-smoke.py), [smoke.fullstack.ts](frontend/e2e/smoke.fullstack.ts), [playwright.smoke.config.ts](frontend/playwright.smoke.config.ts), and [fullstack-smoke.yml](.github/workflows/fullstack-smoke.yml)). Verified live against a disposable `tensorchord/vchord-postgres:pg18-v1.1.1` container, FastAPI, a fake LM Studio SSE server (`HF_HUB_OFFLINE=1`, RAG/audit disabled), and the built Vue SPA in Chromium (`1 passed` in `2.6s`).
+## Deployment and module boundaries
 
-Aggregate Vitest coverage across all 212 product files (567 unit/component tests across 78 files):
+- [ ] **BE-07 — Run catalog seeding once and expose incomplete startup state**
 
-| Metric | After second pass | After cleanup & fixes |
-| --- | ---: | ---: |
-| Statements | 96.04% (7,114 / 7,407) | **96.62%** (7,135 / 7,384) |
-| Branches | 89.66% (4,875 / 5,437) | **90.08%** (4,898 / 5,437) |
-| Functions | 95.00% (1,902 / 2,002) | **95.44%** (1,908 / 1,999) |
-| Lines | 97.42% (6,420 / 6,590) | **97.93%** (6,438 / 6,574) |
+  **Issue.** The production launcher starts four workers. Each runs startup seeding, which performs check-then-insert work across several commits. The seed helper suppresses failures and health checks only test connectivity and storage. Concurrent startup can race on missing rows, and a partial catalog can be reported as healthy. This risk was identified from code inspection. The architecture review did not reproduce a four-worker startup race. [Launcher](scripts/start-backend.sh#L31) · [App lifespan](backend/src/main.py#L38) · [Provider seeder](backend/src/fixtures/seed_providers.py#L37) · [Error handling](backend/src/fixtures/service.py#L60) · [Health endpoint](backend/src/health/router.py#L21)
 
-Remaining items outside this machine's local install: running the opt-in `PW_CROSS_BROWSER=true` Firefox/WebKit matrix (browsers are not installed locally; configured in `.github/workflows/fullstack-smoke.yml`) and optional visual image-diff baselines.
+  - [ ] Seed required defaults in a single deployment step or coordinate startup through PostgreSQL so one process initializes the catalog. Keep reruns idempotent and preserve user-customized values such as provider endpoints. Make failure actionable and tie readiness to successful initialization of required data.
+  - [ ] Verify concurrent startup on a fresh migrated database, then simulate a failed seed stage and recovery. Confirm workers agree on readiness, required rows appear exactly once, and a rerun preserves customized values.
+
+- [ ] **BE-08 — Enforce model and provider availability when resolving a route**
+
+  **Issue.** The model exposes availability based on route and provider flags. The generation gateway uses the active route and checks credentials without consistently checking whether the model, route, or provider is enabled. A previously configured chat can therefore dispatch calls through a disabled provider. [Availability flag](backend/src/core/persistence/models/model.py#L112) · [Gateway factories](backend/src/chat_message/gateway_factory.py#L15)
+
+  - [ ] Define dispatch eligibility in one resolver used by ordinary chat and auxiliary task models. Check the model, route, provider, and credentials before dispatch. Keep the catalog's advertised availability aligned with that rule. Define and test how a configured but unavailable task model behaves.
+  - [ ] Verify that disabling any of the three levels prevents new calls from existing chats over JSON, SSE, and the auxiliary paths. Assert that the provider transport is never invoked and that callers get a useful reason.
+
+- [ ] **BE-09 — Guard actual application boundaries across the backend**
+
+  **Issue.** The repository-import guard scans only files named `service.py`. Application code in extracted modules such as `auxiliary.py` and `retrieval_service.py` runs outside the check. The current test already acknowledges that chat messages and sessions share a lifecycle. [Architecture guard](backend/tests/test_service_import_boundaries.py#L59) · [Auxiliary flow](backend/src/chat_message/auxiliary.py) · [Retrieval flow](backend/src/rag/retrieval_service.py)
+
+  - [ ] Document chat session and transcript ownership together for generation and writes. Use small published interfaces for cross-domain access where it improves ownership or transaction control.
+  - [ ] Extend the import guard to application modules regardless of filename. Permit explicit, documented exceptions for composition, startup seeding, and the shared chat aggregate. Review the imports newly covered by the guard and fix unjustified repository dependencies.
+  - [ ] Verify that representative foreign repository imports fail the guard in both ordinary and extracted application modules. Confirm approved composition points still pass.
+
+## Regression coverage and completion
+
+- [ ] **BE-10 — Verify exact outcomes on production-style database sessions**
+
+  **Issue.** The current concurrent-stream test checks the SSE results but accepts any nonempty subset of the assistant rows. Independent sessions still share a SQLite connection in that fixture. The test can pass even when a successful stream has no corresponding persisted response. [Concurrent streaming fixture](backend/tests/chat_message/test_concurrent_streaming.py#L47) · [Persistence assertion](backend/tests/chat_message/test_concurrent_streaming.py#L140) · [PostgreSQL tests](backend/tests/integration/test_postgres_integration.py)
+
+  - [ ] Keep the fast default suite and add a focused PostgreSQL regression with independent connections, controlled latency, and deterministic request ordering. Exercise both independent chats and overlapping operations on the same chat. Assert exactly which sends succeeded and match every successful terminal event to its persisted reply and transcript order.
+  - [ ] Run the affected backend gates and the PostgreSQL suite against a disposable migrated database. For router or schema changes, regenerate `openapi.json` and `frontend/src/api/schema.d.ts` and verify affected frontend flows.
+
+The baseline review was performed at `ff63328`. It reported 1,172 passed and 1 skipped in the default backend suite, and 11 passed on a freshly migrated disposable PostgreSQL/VectorChord database. The targeted probes used mock providers. Live provider integration remains outside that verification.
