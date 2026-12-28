@@ -71,13 +71,13 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
   - [x] Define dispatch eligibility in one resolver used by ordinary chat and auxiliary task models. Check the model, route, provider, and credentials before dispatch. Keep the catalog's advertised availability aligned with that rule. Define and test how a configured but unavailable task model behaves.
   - [x] Verify that disabling any of the three levels prevents new calls from existing chats over JSON, SSE, and the auxiliary paths. Assert that the provider transport is never invoked and that callers get a useful reason.
 
-- [ ] **BE-09 — Guard actual application boundaries across the backend**
+- [x] **BE-09 — Guard actual application boundaries across the backend**
 
   **Issue.** The repository-import guard scans only files named `service.py`. Application code in extracted modules such as `auxiliary.py` and `retrieval_service.py` runs outside the check. The current test already acknowledges that chat messages and sessions share a lifecycle. [Architecture guard](backend/tests/test_service_import_boundaries.py#L59) · [Auxiliary flow](backend/src/chat_message/auxiliary.py) · [Retrieval flow](backend/src/rag/retrieval_service.py)
 
-  - [ ] Document chat session and transcript ownership together for generation and writes. Use small published interfaces for cross-domain access where it improves ownership or transaction control.
-  - [ ] Extend the import guard to application modules regardless of filename. Permit explicit, documented exceptions for composition, startup seeding, and the shared chat aggregate. Review the imports newly covered by the guard and fix unjustified repository dependencies.
-  - [ ] Verify that representative foreign repository imports fail the guard in both ordinary and extracted application modules. Confirm approved composition points still pass.
+  - [x] Document chat session and transcript ownership together for generation and writes. Use small published interfaces for cross-domain access where it improves ownership or transaction control.
+  - [x] Extend the import guard to application modules regardless of filename. Permit explicit, documented exceptions for composition, startup seeding, and the shared chat aggregate. Review the imports newly covered by the guard and fix unjustified repository dependencies.
+  - [x] Verify that representative foreign repository imports fail the guard in both ordinary and extracted application modules. Confirm approved composition points still pass.
 
 ## Regression coverage and completion
 
