@@ -81,11 +81,11 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
 
 ## Regression coverage and completion
 
-- [ ] **BE-10 — Verify exact outcomes on production-style database sessions**
+- [x] **BE-10 — Verify exact outcomes on production-style database sessions**
 
   **Issue.** The current concurrent-stream test checks the SSE results but accepts any nonempty subset of the assistant rows. Independent sessions still share a SQLite connection in that fixture. The test can pass even when a successful stream has no corresponding persisted response. [Concurrent streaming fixture](backend/tests/chat_message/test_concurrent_streaming.py#L47) · [Persistence assertion](backend/tests/chat_message/test_concurrent_streaming.py#L140) · [PostgreSQL tests](backend/tests/integration/test_postgres_integration.py)
 
-  - [ ] Keep the fast default suite and add a focused PostgreSQL regression with independent connections, controlled latency, and deterministic request ordering. Exercise both independent chats and overlapping operations on the same chat. Assert exactly which sends succeeded and match every successful terminal event to its persisted reply and transcript order.
-  - [ ] Run the affected backend gates and the PostgreSQL suite against a disposable migrated database. For router or schema changes, regenerate `openapi.json` and `frontend/src/api/schema.d.ts` and verify affected frontend flows.
+  - [x] Keep the fast default suite and add a focused PostgreSQL regression with independent connections, controlled latency, and deterministic request ordering. Exercise both independent chats and overlapping operations on the same chat. Assert exactly which sends succeeded and match every successful terminal event to its persisted reply and transcript order.
+  - [x] Run the affected backend gates and the PostgreSQL suite against a disposable migrated database. For router or schema changes, regenerate `openapi.json` and `frontend/src/api/schema.d.ts` and verify affected frontend flows.
 
 The baseline review was performed at `ff63328`. It reported 1,172 passed and 1 skipped in the default backend suite, and 11 passed on a freshly migrated disposable PostgreSQL/VectorChord database. The targeted probes used mock providers. Live provider integration remains outside that verification.

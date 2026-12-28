@@ -55,7 +55,50 @@ _TURN_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Re-export budgeting constants for callers importing from prompt_builder.
+_FRAGMENT_POSITIONS: dict[str, str] = {
+    "system_prompt": "after_system",
+    "example_dialogues": "pre_history",
+    "chat_history": "post_history",
+}
+
+
+def _assemble_ordered_messages(
+    template: PromptTemplate | PromptTemplateSnapshot,
+    components: dict[str, list[dict[str, Any]]],
+    fragments: dict[str, list[dict[str, Any]]],
+    rag_messages: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    api_messages: list[dict[str, Any]] = []
+    for component_name in template.component_order:
+        if component_name == "rag_context":
+            continue
+        if template.components_enabled.get(component_name, True):
+            api_messages.extend(components.get(component_name, []))
+        if component_name == "chat_history":
+            api_messages.extend(rag_messages)
+        if component_name in _FRAGMENT_POSITIONS:
+            api_messages.extend(fragments[_FRAGMENT_POSITIONS[component_name]])
+    return api_messages
+
+
+def _collect_fixed_messages(
+    template: PromptTemplate | PromptTemplateSnapshot,
+    components: dict[str, list[dict[str, Any]]],
+    fragments: dict[str, list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    fixed: list[dict[str, Any]] = [
+        m
+        for name, msgs in components.items()
+        if template.components_enabled.get(name, True)
+        for m in msgs
+    ]
+    order_set = set(template.component_order)
+    for comp_name, slot in _FRAGMENT_POSITIONS.items():
+        if comp_name in order_set:
+            fixed.extend(fragments[slot])
+    return fixed
+
+
 _PER_MESSAGE_OVERHEAD = PER_MESSAGE_OVERHEAD
 __all__ = [
     "CONTEXT_SAFETY_MARGIN",
@@ -101,18 +144,9 @@ class PromptBuilder:
             if self.template_repo.db.in_transaction():
                 self.template_repo.db.rollback()
 
-    def build_api_messages(
-        self,
-        chat: Chat | ChatSnapshot,
-        messages: Sequence[Message | MessageSnapshot],
-        persona: Persona | PersonaSnapshot | None = None,
-        activated_lore: list[ActivatedEntry] | None = None,
-        rag_results: list[Any] | None = None,
-        *,
-        extra_instruction: str | None = None,
-        enforce_limit: bool = True,
-    ) -> list[dict[str, Any]]:
-        """Build message array for API call based on chat context and template."""
+    def _resolve_template(
+        self, chat: Chat | ChatSnapshot
+    ) -> PromptTemplate | PromptTemplateSnapshot | None:
         template: PromptTemplate | PromptTemplateSnapshot | None = chat.template
         if not template and chat.model:
             template = chat.model.template
@@ -122,34 +156,18 @@ class PromptBuilder:
                 if isinstance(chat, ChatSnapshot)
                 else self.template_repo.find_default()
             )
+        return template
 
-        if not template:
-            return self._build_fallback_messages(
-                chat,
-                messages,
-                extra_instruction=extra_instruction,
-                enforce_limit=enforce_limit,
-            )
-
-        context = TemplateContext(
-            character=chat.character,
-            persona=persona or chat.persona,
-            chat=chat,
-        )
-
-        lore_by_position = self._group_lore(activated_lore)
-        depth_injections: list[DepthInjection] = [
-            DepthInjection(content=e.content, depth=e.depth, role=e.role)
-            for e in lore_by_position.get(InsertionPosition.AT_DEPTH, [])
-        ]
-        depth_injections.extend(self._build_depth_fragments(template, context))
-
+    def _build_components(
+        self,
+        chat: Chat | ChatSnapshot,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        context: TemplateContext,
+        lore_by_position: dict[InsertionPosition, list[ActivatedEntry]],
+        persona: Persona | PersonaSnapshot | None,
+    ) -> dict[str, list[dict[str, Any]]]:
         system_content = self._resolve_system_prompt(chat.character, template, context)
-        family = chat.model.model_family if chat.model else None
-        tokenizer = get_tokenizer(family)
-        reserved_output = resolve_reserved_output(chat)
-
-        components: dict[str, list[dict[str, Any]]] = {
+        return {
             "system_prompt": [{"role": "system", "content": system_content}],
             "world_lore_before_character": self._lore_to_messages(
                 lore_by_position.get(InsertionPosition.BEFORE_CHARACTER, [])
@@ -167,12 +185,44 @@ class PromptBuilder:
             "post_history_instructions": self._build_post_history_instructions(chat.character),
         }
 
-        _FRAGMENT_POSITIONS: dict[str, str] = {
-            "system_prompt": "after_system",
-            "example_dialogues": "pre_history",
-            "chat_history": "post_history",
-        }
+    def build_api_messages(
+        self,
+        chat: Chat | ChatSnapshot,
+        messages: Sequence[Message | MessageSnapshot],
+        persona: Persona | PersonaSnapshot | None = None,
+        activated_lore: list[ActivatedEntry] | None = None,
+        rag_results: list[Any] | None = None,
+        *,
+        extra_instruction: str | None = None,
+        enforce_limit: bool = True,
+    ) -> list[dict[str, Any]]:
+        """Build message array for API call based on chat context and template."""
+        template = self._resolve_template(chat)
+        if not template:
+            return self._build_fallback_messages(
+                chat,
+                messages,
+                extra_instruction=extra_instruction,
+                enforce_limit=enforce_limit,
+            )
 
+        context = TemplateContext(
+            character=chat.character,
+            persona=persona or chat.persona,
+            chat=chat,
+        )
+        lore_by_position = self._group_lore(activated_lore)
+        depth_injections = [
+            DepthInjection(content=e.content, depth=e.depth, role=e.role)
+            for e in lore_by_position.get(InsertionPosition.AT_DEPTH, [])
+        ]
+        depth_injections.extend(self._build_depth_fragments(template, context))
+
+        family = chat.model.model_family if chat.model else None
+        tokenizer = get_tokenizer(family)
+        reserved_output = resolve_reserved_output(chat)
+
+        components = self._build_components(chat, template, context, lore_by_position, persona)
         fragments = {
             position: self._build_fragments(template, context, position)
             for position in set(_FRAGMENT_POSITIONS.values())
@@ -183,22 +233,10 @@ class PromptBuilder:
             else []
         )
 
-        # Include only enabled components and actually-emitted fragment slots in budget.
-        fixed_messages: list[dict[str, Any]] = [
-            m
-            for name, msgs in components.items()
-            if template.components_enabled.get(name, True)
-            for m in msgs
-        ]
-        order_set = set(template.component_order)
-        for comp_name, slot in _FRAGMENT_POSITIONS.items():
-            if comp_name in order_set:
-                fixed_messages.extend(fragments[slot])
-
+        fixed_messages = _collect_fixed_messages(template, components, fragments)
         extra_tokens = (
             tokenizer.count(extra_instruction) + PER_MESSAGE_OVERHEAD if extra_instruction else 0
         )
-        pinned_count = 1 if messages else 0
         if template.components_enabled.get("chat_history", True):
             history, rag_messages = trim_rag_and_history_for_limit(
                 messages=messages,
@@ -210,23 +248,13 @@ class PromptBuilder:
                 family=family,
                 reserved_output=reserved_output,
                 tokenizer=tokenizer,
-                pinned_count=pinned_count,
+                pinned_count=1 if messages else 0,
             )
             components["chat_history"] = history
         else:
             components["chat_history"] = []
 
-        api_messages: list[dict[str, Any]] = []
-        for component_name in template.component_order:
-            if component_name == "rag_context":
-                continue
-            if template.components_enabled.get(component_name, True):
-                api_messages.extend(components.get(component_name, []))
-            if component_name == "chat_history":
-                api_messages.extend(rag_messages)
-            if component_name in _FRAGMENT_POSITIONS:
-                api_messages.extend(fragments[_FRAGMENT_POSITIONS[component_name]])
-
+        api_messages = _assemble_ordered_messages(template, components, fragments, rag_messages)
         api_messages = merge_trailing_instruction(api_messages, extra_instruction)
         if enforce_limit:
             enforce_context_limit(
@@ -235,7 +263,6 @@ class PromptBuilder:
                 reserved_output=reserved_output,
                 tokenizer=tokenizer,
             )
-
         return api_messages
 
     def _resolve_system_prompt(

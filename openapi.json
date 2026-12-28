@@ -5994,7 +5994,7 @@
           "health"
         ],
         "summary": "Get Health Status",
-        "description": "Get application health status",
+        "description": "Get application health and catalog readiness status.",
         "operationId": "get_health_status_health_get",
         "responses": {
           "200": {

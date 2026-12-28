@@ -166,6 +166,46 @@ async def run_blocking_completion(
     return stored
 
 
+def _usage_event(usage: TokenUsage) -> StreamEvent:
+    return StreamEvent(
+        type="usage",
+        input_tokens=usage.input_tokens,
+        output_tokens=usage.output_tokens,
+        total_tokens=usage.total_tokens,
+        cache_read_tokens=usage.cache_read_tokens or None,
+        cache_creation_tokens=usage.cache_creation_tokens or None,
+    )
+
+
+async def _classify_stream_outcome(
+    *,
+    gateway: Any,
+    api_messages: list[dict[str, Any]],
+    plan: GenerationPlan,
+    start: float,
+    full_content: str,
+    full_reasoning: str,
+    last_finish_reason: str | None,
+    last_usage: TokenUsage | None,
+    stream_complete: bool,
+) -> tuple[CompletionOutcome, str, str | None, int]:
+    content, reasoning, token_count = normalize_reply(
+        full_content, full_reasoning or None, last_usage, plan.tokenizer
+    )
+    outcome = await llm_audit.classify_and_audit(
+        gateway=gateway,
+        api_messages=api_messages,
+        chat_id=plan.chat_id,
+        start=start,
+        content=content or None,
+        reasoning=reasoning,
+        finish_reason=last_finish_reason,
+        usage=last_usage,
+        stream_complete=stream_complete,
+    )
+    return outcome, content, reasoning, token_count
+
+
 async def stream_completion(
     *,
     coordinator: GenerationCoordinator,
@@ -197,23 +237,17 @@ async def stream_completion(
                 last_usage = last_usage.merge(chunk.usage) if last_usage else chunk.usage
             if chunk.finish_reason:
                 last_finish_reason = chunk.finish_reason
-            if chunk.is_terminal:
-                saw_terminal = True
+            saw_terminal = saw_terminal or chunk.is_terminal
 
-        # Normalize before classifying so reasoning-only (<think>) and markup-only
-        # replies that strip to empty are rejected instead of persisted blank.
-        content, reasoning, token_count = normalize_reply(
-            full_content, full_reasoning or None, last_usage, plan.tokenizer
-        )
-        outcome = await llm_audit.classify_and_audit(
+        outcome, content, reasoning, token_count = await _classify_stream_outcome(
             gateway=gateway,
             api_messages=api_messages,
-            chat_id=plan.chat_id,
+            plan=plan,
             start=start,
-            content=content or None,
-            reasoning=reasoning,
-            finish_reason=last_finish_reason,
-            usage=last_usage,
+            full_content=full_content,
+            full_reasoning=full_reasoning,
+            last_finish_reason=last_finish_reason,
+            last_usage=last_usage,
             stream_complete=saw_terminal,
         )
         if outcome != CompletionOutcome.USABLE:
@@ -226,32 +260,21 @@ async def stream_completion(
         await vectorize(stored)
 
         if last_usage:
-            yield StreamEvent(
-                type="usage",
-                input_tokens=last_usage.input_tokens,
-                output_tokens=last_usage.output_tokens,
-                total_tokens=last_usage.total_tokens,
-                cache_read_tokens=last_usage.cache_read_tokens or None,
-                cache_creation_tokens=last_usage.cache_creation_tokens or None,
-            )
-
+            yield _usage_event(last_usage)
         yield StreamEvent(type="done", finish_reason=last_finish_reason or "stop")
 
     except ConflictError as e:
         yield StreamEvent(type="error", message=str(e), code=conflict_error_code(e))
     except ProviderStreamInterruptedError as e:
-        content, reasoning, _ = normalize_reply(
-            full_content, full_reasoning or None, last_usage, plan.tokenizer
-        )
-        outcome = await llm_audit.classify_and_audit(
+        outcome, _, _, _ = await _classify_stream_outcome(
             gateway=gateway,
             api_messages=api_messages,
-            chat_id=plan.chat_id,
+            plan=plan,
             start=start,
-            content=content or None,
-            reasoning=reasoning,
-            finish_reason=last_finish_reason,
-            usage=last_usage,
+            full_content=full_content,
+            full_reasoning=full_reasoning,
+            last_finish_reason=last_finish_reason,
+            last_usage=last_usage,
             stream_complete=False,
         )
         logger.warning("stream_interrupted", chat_id=plan.chat_id, error=str(e))

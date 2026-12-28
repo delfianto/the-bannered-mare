@@ -1766,7 +1766,7 @@ export interface paths {
     };
     /**
      * Get Health Status
-     * @description Get application health status
+     * @description Get application health and catalog readiness status.
      */
     get: operations["get_health_status_health_get"];
     put?: never;
