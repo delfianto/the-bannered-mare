@@ -193,30 +193,22 @@ async function setDefault(personaId: string) {
       <p class="text-sm text-muted-foreground">{{ $t("settings.persona.noPersonas") }}</p>
     </div>
 
-    <ul v-else class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17.5rem),1fr))] gap-2">
-      <li
-        v-for="persona in personas"
-        :key="persona.id"
-        class="@container rounded-lg border bg-base-200/50"
-      >
-        <div
-          role="group"
-          :aria-label="persona.name"
-          class="flex h-full min-w-0 flex-wrap items-center gap-x-2 px-2 py-1 sm:px-3 @3xs:flex-nowrap"
-        >
+    <ul v-else class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-4">
+      <li v-for="persona in personas" :key="persona.id" class="rounded-xl border bg-base-200/60">
+        <div role="group" :aria-label="persona.name" class="flex h-full min-w-0 flex-col">
           <button
             type="button"
-            class="group flex min-h-11 min-w-0 flex-1 basis-full items-start gap-2 rounded-md p-1 text-start wrap-anywhere hover:bg-base-300/60 @3xs:basis-auto"
+            class="group flex w-full min-w-0 flex-1 items-start gap-3 rounded-t-xl p-4 text-start wrap-anywhere hover:bg-base-300/60 sm:gap-4 sm:p-5"
             :aria-label="$t('settings.persona.editPersona')"
             :title="$t('settings.persona.editPersona')"
             @click="openEditForm(persona)"
           >
             <span
-              class="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-base-300/60 ring-1 ring-border"
+              class="relative grid size-14 shrink-0 sm:size-18 place-items-center overflow-hidden rounded-lg bg-base-300/60 ring-1 ring-border"
             >
               <AppIcon
                 name="i-lucide-user-circle"
-                class="size-5 text-muted-foreground"
+                class="size-7 text-muted-foreground"
                 aria-hidden="true"
               />
               <img
@@ -230,26 +222,36 @@ async function setDefault(personaId: string) {
               />
             </span>
             <span class="min-w-0 flex-1">
-              <span class="flex flex-wrap items-baseline gap-x-2">
+              <span class="flex items-start justify-between gap-2">
                 <span
-                  class="line-clamp-2 font-story text-base leading-tight font-semibold group-hover:underline"
+                  class="line-clamp-2 font-story text-xl leading-tight font-semibold group-hover:underline"
                 >
                   {{ persona.name }}
                 </span>
-                <span v-if="persona.is_default" class="text-2xs font-medium text-muted-foreground">
-                  {{ $t("settings.persona.default") }}
-                </span>
+                <AppIcon
+                  name="i-lucide-pencil"
+                  class="mt-1 size-4 shrink-0 text-muted-foreground group-hover:text-primary"
+                  aria-hidden="true"
+                />
               </span>
               <span
                 v-if="persona.description"
-                class="line-clamp-2 text-xs leading-snug text-muted-foreground"
+                class="mt-1 line-clamp-3 text-sm leading-relaxed text-muted-foreground"
               >
                 {{ persona.description }}
               </span>
             </span>
           </button>
 
-          <div class="ms-auto flex shrink-0 items-center gap-0.5">
+          <div
+            class="flex min-w-0 flex-wrap items-center justify-end gap-1 border-t px-2 py-1 sm:px-4"
+          >
+            <span
+              v-if="persona.is_default"
+              class="me-auto rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-foreground"
+            >
+              {{ $t("settings.persona.default") }}
+            </span>
             <button
               v-if="!persona.is_default"
               type="button"

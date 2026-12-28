@@ -490,7 +490,10 @@ test("plays local ambience only on demand and stops it when switching tales", as
   await expect(notes.getByRole("button", { name: "Unmute" })).toBeVisible();
 });
 
-test("packs personas into a responsive grid with visible actions", async ({ page, api }) => {
+test("shows readable persona cards in a responsive grid with visible actions", async ({
+  page,
+  api,
+}) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const sample = api.db.personas[0];
   api.db.personas.push({
@@ -513,22 +516,22 @@ test("packs personas into a responsive grid with visible actions", async ({ page
     await expect
       .poll(() =>
         cards.evaluateAll((elements) => {
-          const [left, middle, right] = elements
+          const [left, middle, next] = elements
             .slice(0, 3)
             .map((element) => element.getBoundingClientRect());
-          if (!left || !middle || !right) return "loading";
+          if (!left || !middle || !next) return "loading";
           if (middle.top > left.bottom) return "stacked";
           if (
             Math.abs(left.top - middle.top) < 2 &&
-            Math.abs(left.top - right.top) < 2 &&
             middle.left > left.right &&
-            right.left > middle.right
+            next.top > left.bottom
           )
-            return "three columns";
+            return "two columns";
           return "partial grid";
         }),
       )
-      .toBe(width === 1440 ? "three columns" : "stacked");
+      .toBe(width === 1440 ? "two columns" : "stacked");
+    expect((await first.boundingBox())!.height).toBeGreaterThanOrEqual(105);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
   const edit = page
