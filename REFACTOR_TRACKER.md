@@ -45,3 +45,19 @@ These are scenarios for a follow-up test pass. The refactor rows above are verif
 [useOverlayTransition](frontend/src/composables/useOverlayTransition.ts) has no current callers and accounts for 21 uncovered lines and 18 uncovered branches. Decide whether to retain it before spending test effort on it. [ModelCreateModal](frontend/src/components/connections/ModelCreateModal.vue) has 53.33% measured line coverage, while the browser suite already covers successful creation. Dismissal and rejected creation are better targets than duplicating the successful path.
 
 The generated reports are available locally at `frontend/coverage/index.html`, `frontend/coverage/coverage-summary.json`, and `frontend/coverage/lcov.info`.
+
+## Coverage follow-up
+
+| Area | Branch coverage before | Branch coverage after | Regression coverage added |
+| --- | ---: | ---: | --- |
+| Provider model inventory | 47.36% | 91.17% | Catalog errors and empty results, stale search, registration across pages, and confirmed local model load/unload including a failed unload and retry |
+| Fragment picker | 55.81% | 93.02% | An entirely attached first page, retrying the failed second page, going back, and restoring focus on Escape |
+| Reading viewport | 77.55% | 83.67% | Jumping to a bookmark across two pages while an earlier history request is active |
+| Chat message state | 85.79% | 86.51% | Ignoring an old tale's suggestion failure and keeping an unconfirmed repeat separate from a previously saved passage |
+| Onboarding profile step | 70.42% | 78.87% | Retrying an invalid preset upload, attaching a model to a newly imported profile, and using it to start a tale after a rejected setup save |
+| Lorebook persistence | 73.52% | 74.32% | Keeping the latest book selected even when a previous detail request returns late or fails |
+| Select menu | 82.00% | 83.92% | Tab, Shift+Tab, and Escape through a teleported picker nested inside the profile dialog |
+
+The suite now covers **95.32% of lines, 86.92% of branches, 93.66% of statements, and 92.05% of functions**. All 514 unit and component tests and 78 desktop and mobile Chromium cases passed. A manual Chromium smoke check on the mock dev server also confirmed a successful API response served by the MSW service worker.
+
+The most useful remaining tests cover partial lorebook writes, unconfirmed sends that persist after reconciliation, and a real frontend-to-backend smoke workflow. Browser verification still uses Chromium.
