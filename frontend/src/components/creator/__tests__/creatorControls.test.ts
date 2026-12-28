@@ -7,6 +7,7 @@ import AutoTextarea from "../AutoTextarea.vue";
 import TagInput from "../TagInput.vue";
 import Combobox from "../Combobox.vue";
 import LorebookEntryCard from "../LorebookEntryCard.vue";
+import WorldTab from "../WorldTab.vue";
 import { useCharacterForm } from "@/composables/useCharacterForm";
 import { mountComposable } from "@/test/helpers";
 import { button } from "@/test/views";
@@ -132,4 +133,62 @@ it("deduplicates lore keywords and emits edits without mutating incoming data", 
   await wrapper.get('button[aria-label="Disable entry"]').trigger("click");
   await wrapper.setProps({ entry: { ...entry, enabled: false } });
   await wrapper.get('button[aria-label="Enable entry"]').trigger("click");
+});
+
+it("imports only valid named character JSON in WorldTab and toggles lore/advanced sections", async () => {
+  const { api: result } = mountComposable(() => useCharacterForm());
+  const wrapper = mount(WorldTab, { props: { data: result.data } });
+
+  const input = wrapper.get<HTMLInputElement>('input[type="file"]');
+  const importBtn = wrapper
+    .findAll("button")
+    .find((b) => b.text().includes(t("characters.form.importCharacter")))!;
+  const clickSpy = vi.spyOn(input.element, "click").mockImplementation(() => {});
+  await importBtn.trigger("click");
+  expect(clickSpy).toHaveBeenCalledOnce();
+
+  Object.defineProperty(input.element, "files", { value: [], configurable: true });
+  await input.trigger("change");
+  expect(wrapper.emitted("import")).toBeUndefined();
+
+  class FakeFileReader {
+    onload: ((ev: { target: { result: string } }) => void) | null = null;
+    readAsText(file: File) {
+      void file.text().then((text) => this.onload?.({ target: { result: text } }));
+    }
+  }
+  vi.stubGlobal("FileReader", FakeFileReader);
+  try {
+    const sendFile = async (content: string, name: string) => {
+      Object.defineProperty(input.element, "files", {
+        value: [new File([content], name, { type: "application/json" })],
+        configurable: true,
+      });
+      await input.trigger("change");
+      await vi.waitFor(() => expect(input.element.value).toBe(""));
+    };
+
+    await sendFile("{not json", "broken.json");
+    await sendFile(JSON.stringify({ description: "missing name" }), "unnamed.json");
+    expect(wrapper.emitted("import")).toBeUndefined();
+
+    await sendFile(JSON.stringify({ name: "Imported Hero" }), "hero.json");
+    expect(wrapper.emitted("import")).toEqual([[{ name: "Imported Hero" }]]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+
+  await wrapper
+    .findAll("button")
+    .find((b) => b.text().includes(t("characters.form.exportJson")))!
+    .trigger("click");
+  expect(wrapper.emitted("export")).toHaveLength(1);
+
+  const loreToggle = wrapper
+    .findAll("button")
+    .find((b) => b.text().includes(t("characters.form.lorebook")))!;
+  await loreToggle.trigger("click");
+  expect(wrapper.text()).not.toContain(t("characters.form.addLorebook"));
+  await loreToggle.trigger("click");
+  expect(wrapper.text()).toContain(t("characters.form.addLorebook"));
 });

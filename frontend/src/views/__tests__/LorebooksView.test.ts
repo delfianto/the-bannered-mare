@@ -181,4 +181,68 @@ describe("lorebook editing screen", () => {
       expect(wrapper.get<HTMLInputElement>("input[type=text]").element.value).toContain("Unsaved");
     },
   );
+
+  it("creates a new book from the sidebar, handles cancel, and deletes the active book to select the next", async () => {
+    const { wrapper } = await setup();
+    await wrapper.get(`button[title="${t("lorebooks.newLorebook")}"]`).trigger("click");
+    await button(wrapper, t("common.cancel")).trigger("click");
+    expect(wrapper.findAll("h2").some((h) => h.text() === lorebooks[0].name)).toBe(true);
+
+    await wrapper.get(`button[title="${t("lorebooks.newLorebook")}"]`).trigger("click");
+    await wrapper.get("input[type=text]").setValue("Second Saga");
+    await wrapper.get("input[role=switch]").setValue(false);
+    await button(wrapper, t("lorebooks.form.create")).trigger("click");
+    await vi.waitFor(() =>
+      expect(wrapper.findAll("h2").some((h) => h.text() === "Second Saga")).toBe(true),
+    );
+
+    const deleteBtn = () =>
+      wrapper
+        .findAll("button")
+        .find(
+          (b) => b.html().includes("lucide-trash-2") || b.text() === t("lorebooks.confirmDelete"),
+        )!;
+    await deleteBtn().trigger("click");
+    await deleteBtn().trigger("click");
+    await vi.waitFor(() =>
+      expect(wrapper.findAll("h2").some((h) => h.text() === lorebooks[0].name)).toBe(true),
+    );
+    expect(
+      useToastState().value.some((toast) => toast.title === t("lorebooks.toast.deleted")),
+    ).toBe(true);
+  });
+
+  it("retains the empty-state form when creating the first lorebook fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { wrapper } = await setup(true);
+    await button(wrapper, t("lorebooks.form.create")).trigger("click");
+    await wrapper.get("input[type=text]").setValue("Broken Book");
+    server.use(
+      http.post("/api/lorebooks", () => HttpResponse.json({ detail: "Failed" }, { status: 500 })),
+    );
+    await button(wrapper, t("lorebooks.form.create")).trigger("click");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("error"));
+    expect(wrapper.get<HTMLInputElement>("input[type=text]").element.value).toBe("Broken Book");
+    await button(wrapper, t("common.cancel")).trigger("click");
+    expect(wrapper.text()).toContain("No Lorebooks Found");
+  });
+
+  it("keeps the entry form open when editing an entry fails and supports canceling", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { wrapper } = await setup();
+    const card = wrapper.findAllComponents(LoreEntryCard)[0];
+    await button(card, t("common.edit")).trigger("click");
+    const form = wrapper.getComponent(LoreEntryForm);
+    await form.get("textarea").setValue("Unsaved edit");
+    server.use(
+      http.put("/api/lorebooks/:id/entries/:entry", () =>
+        HttpResponse.json({ detail: "Denied" }, { status: 403 }),
+      ),
+    );
+    await button(form, t("lorebooks.entryForm.save")).trigger("click");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("error"));
+    expect(form.get("textarea").element.value).toBe("Unsaved edit");
+    await button(form, t("common.cancel")).trigger("click");
+    expect(wrapper.findComponent(LoreEntryForm).exists()).toBe(false);
+  });
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { ref, nextTick } from "vue";
 import { http, HttpResponse } from "msw";
 import { useChatSessions } from "@/composables/useChatSessions";
 import { chats } from "@/mocks/data/chats";
@@ -86,5 +87,55 @@ describe("chat session actions", () => {
     api.refresh();
     await flushPromises();
     expect(api.chatSessions.value[0].title).toBe(row.title);
+  });
+
+  it("deduplicates overlapping cursor pages and filters reactively by characterId", async () => {
+    const first = structuredClone(chats[0]);
+    const second = structuredClone(chats[1]);
+    const characterId = ref("char-a");
+    const queries: (string | null)[] = [];
+    server.use(
+      http.get("/api/chats", ({ request }) => {
+        const url = new URL(request.url);
+        queries.push(url.searchParams.get("character_id"));
+        if (!url.searchParams.get("cursor")) {
+          return HttpResponse.json({
+            items: [first],
+            meta: { has_more: true, cursor: "page-2" },
+          });
+        }
+        return HttpResponse.json({
+          items: [first, second],
+          meta: { has_more: false, cursor: null },
+        });
+      }),
+    );
+    const { api } = mountComposable(() =>
+      useChatSessions({ characterId: () => characterId.value }),
+    );
+    await vi.waitFor(() => expect(api.loading.value).toBe(false));
+    expect(api.chatSessions.value.map((c) => c.id)).toEqual([first.id]);
+    await api.loadMore();
+    expect(api.chatSessions.value.map((c) => c.id)).toEqual([first.id, second.id]);
+
+    characterId.value = "char-b";
+    await nextTick();
+    await vi.waitFor(() => expect(queries).toContain("char-b"));
+  });
+
+  it("handles lookup, update, and title network errors without corrupting cached rows", async () => {
+    const { api, row } = await setup();
+    server.use(
+      http.get("/api/chats/:id", () => HttpResponse.json({ detail: "Missing" }, { status: 404 })),
+      http.put("/api/chats/:id", () => HttpResponse.json({ detail: "Locked" }, { status: 409 })),
+      http.post("/api/chats/:id/messages/title", () => HttpResponse.error()),
+    );
+    expect(await api.getChat("missing")).toBeNull();
+    await expect(api.updateChat(row.id, { title: "Nope" })).rejects.toThrow("Locked");
+    expect(api.chatSessions.value[0].title).toBe(row.title);
+    expect(await api.generateTitle(row.id)).toBeNull();
+
+    server.use(http.get("/api/chats/:id", () => HttpResponse.json(row)));
+    expect(await api.getChat(row.id)).toEqual(row);
   });
 });

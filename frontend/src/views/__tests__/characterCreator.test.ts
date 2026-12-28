@@ -4,6 +4,7 @@ import CharacterCreateView from "../CharacterCreateView.vue";
 import { installAppApi } from "@/test/appApi";
 import { mountView, button } from "@/test/views";
 import { server } from "@/mocks/server";
+import * as downloadUtils from "@/utils/download";
 import i18n from "@/i18n";
 const t = (k: string) => i18n.global.t(k);
 afterEach(() => vi.restoreAllMocks());
@@ -99,4 +100,53 @@ it("renders a load failure without crashing the editable shell", async () => {
     "/characters/:id/edit",
   );
   await vi.waitFor(() => expect(wrapper.text()).toContain(t("characters.failedLoad")));
+});
+
+it("exports character JSON, imports named data from WorldTab, and previews an uploaded avatar", async () => {
+  installAppApi();
+  const download = vi.spyOn(downloadUtils, "downloadJson").mockImplementation(() => {});
+  const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview");
+  const { wrapper } = await mountView(CharacterCreateView, "/characters/create");
+
+  await button(wrapper, t("common.export")).trigger("click");
+  expect(download).toHaveBeenCalledWith("character.json", expect.objectContaining({ name: "" }));
+
+  await button(wrapper, t("characters.form.tabWorld")).trigger("click");
+  class FakeFileReader {
+    onload: ((ev: { target: { result: string } }) => void) | null = null;
+    readAsText(file: File) {
+      void file.text().then((text) => this.onload?.({ target: { result: text } }));
+    }
+  }
+  vi.stubGlobal("FileReader", FakeFileReader);
+  try {
+    const fileInput = wrapper.get<HTMLInputElement>('input[type="file"]');
+    Object.defineProperty(fileInput.element, "files", {
+      value: [
+        new File([JSON.stringify({ name: "Imported Sage" })], "sage.json", {
+          type: "application/json",
+        }),
+      ],
+      configurable: true,
+    });
+    await fileInput.trigger("change");
+    await vi.waitFor(() => expect(fileInput.element.value).toBe(""));
+  } finally {
+    vi.unstubAllGlobals();
+  }
+
+  await button(wrapper, t("common.export")).trigger("click");
+  expect(download).toHaveBeenLastCalledWith(
+    "Imported Sage.json",
+    expect.objectContaining({ name: "Imported Sage" }),
+  );
+
+  await button(wrapper, t("characters.form.tabCharacter")).trigger("click");
+  const avatarInput = wrapper.get<HTMLInputElement>('input[type="file"]');
+  Object.defineProperty(avatarInput.element, "files", {
+    value: [new File(["img"], "portrait.png", { type: "image/png" })],
+    configurable: true,
+  });
+  await avatarInput.trigger("change");
+  expect(createUrl).toHaveBeenCalledOnce();
 });

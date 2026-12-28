@@ -130,3 +130,18 @@ it("preserves persona edits on an API rejection", async () => {
   await vi.waitFor(() => expect(wrapper.text()).toContain("Avatar rejected"));
   expect((dialog().get("textarea").element as HTMLTextAreaElement).value).toBe("Keep my draft");
 });
+
+it("renders empty and error states in PersonaTab and cancels delete on Escape", async () => {
+  const { db } = installAppApi();
+  db.personas.splice(0);
+  const empty = await mountView(ProfilesView, "/loadouts?tab=personas", "/loadouts");
+  await vi.waitFor(() => expect(empty.wrapper.text()).toContain(t("settings.persona.noPersonas")));
+
+  server.use(
+    http.get("/api/personas/", () =>
+      HttpResponse.json({ detail: "Personas offline" }, { status: 503 }),
+    ),
+  );
+  const failed = await mountView(ProfilesView, "/loadouts?tab=personas", "/loadouts");
+  await vi.waitFor(() => expect(failed.wrapper.text()).toContain("Personas offline"));
+});

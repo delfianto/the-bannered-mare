@@ -184,4 +184,85 @@ describe("template settings screen", () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/loadouts"));
     expect(router.currentRoute.value.query.tab).toBe("templates");
   });
+
+  it("shows error state on load failure and surfaces save/delete/detach errors", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.use(
+      http.get("/api/prompt-templates/missing", () =>
+        HttpResponse.json({ detail: "Not found" }, { status: 404 }),
+      ),
+      http.get("/api/prompt-templates/missing/fragments/", () => HttpResponse.json({ items: [] })),
+    );
+    const missing = await mountView(TemplateView, "/templates/missing", "/templates/:id");
+    await vi.waitFor(() => expect(missing.wrapper.text()).toContain("Not found"));
+    await button(missing.wrapper, t("common.goBack")).trigger("click");
+
+    const { wrapper, writes } = await setup();
+    server.use(
+      http.put("/api/prompt-templates/template", () =>
+        HttpResponse.json({ detail: "Save failed" }, { status: 500 }),
+      ),
+      http.delete("/api/prompt-templates/template", () =>
+        HttpResponse.json({ detail: "Delete failed" }, { status: 500 }),
+      ),
+      http.delete("/api/prompt-templates/template/fragments/:fragment", () =>
+        HttpResponse.json({ detail: "Detach failed" }, { status: 500 }),
+      ),
+    );
+    await wrapper.get("input[type=number]").setValue("");
+    await wrapper.findAll("textarea")[0].setValue("Updated desc");
+    await button(wrapper, t("common.save")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(t("connections.template.toast.saveFailed")),
+    );
+    await button(wrapper, t("common.delete")).trigger("click");
+    await button(wrapper, t("common.deleteConfirm")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(
+        t("connections.template.toast.deleteFailed"),
+      ),
+    );
+    const detachButtons = wrapper.findAll(
+      `button[aria-label="${t("connections.template.detachFragment")}"]`,
+    );
+    if (detachButtons.length) {
+      await detachButtons[0].trigger("click");
+      await vi.waitFor(() =>
+        expect(useToastState().value.at(-1)?.title).toBe(
+          t("connections.template.toast.detachFailed"),
+        ),
+      );
+    }
+    expect(writes).toEqual([]);
+  });
+
+  it("renders all fragment type badges and empty attachment state", async () => {
+    const types = ["nsfw", "instruction", "system", "jailbreak", "context", "custom"];
+    const base = structuredClone(promptTemplates[0]);
+    const fragments = types.map((type, idx) => ({
+      id: `tf-${idx}`,
+      template_id: "badges",
+      fragment_id: `f-${idx}`,
+      position: idx === 0 ? "unknown_pos" : "after_system",
+      ordinal: idx,
+      fragment: {
+        ...promptFragments[0],
+        id: `f-${idx}`,
+        name: `Frag ${type}`,
+        fragment_type: type,
+      },
+    }));
+    server.use(
+      http.get("/api/prompt-templates/badges", () =>
+        HttpResponse.json({ ...base, id: "badges", description: null, max_history_tokens: null }),
+      ),
+      http.get("/api/prompt-templates/badges/fragments/", () =>
+        HttpResponse.json({ items: fragments }),
+      ),
+    );
+    const { wrapper } = await mountView(TemplateView, "/templates/badges", "/templates/:id");
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Frag nsfw"));
+    for (const type of types) expect(wrapper.text()).toContain(`Frag ${type}`);
+    expect(wrapper.text()).toContain("unknown_pos");
+  });
 });

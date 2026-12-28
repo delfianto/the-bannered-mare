@@ -290,4 +290,43 @@ describe("model settings screen", () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/connections"));
     expect(router.currentRoute.value.query.tab).toBe("models");
   });
+
+  it("shows error state on load failure and surfaces delete failures", async () => {
+    server.use(
+      http.get("/api/models/missing", () =>
+        HttpResponse.json({ detail: "Model missing" }, { status: 404 }),
+      ),
+      http.get("/api/providers", () => HttpResponse.json({ items: providers })),
+      http.get("/api/model-families", () =>
+        HttpResponse.json({ items: [], meta: { page: 1, total: 0, has_more: false } }),
+      ),
+      http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+    );
+    const missing = await mountView(ModelView, "/models/missing", "/models/:id");
+    await vi.waitFor(() => expect(missing.wrapper.text()).toContain("Model missing"));
+    await button(missing.wrapper, t("common.goBack")).trigger("click");
+
+    const { wrapper } = await setup();
+    server.use(
+      http.delete("/api/models/model", () =>
+        HttpResponse.json({ detail: "In use" }, { status: 409 }),
+      ),
+    );
+    await button(wrapper, t("common.delete")).trigger("click");
+    await button(wrapper, t("common.deleteConfirm")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(t("connections.model.toast.deleteFailed")),
+    );
+  });
+
+  it("ignores clicking the already active route and renders provider identifier format", async () => {
+    const { wrapper } = await setup();
+    const activeProvider = providers.find((p) => p.id === "prov-openai");
+    if (activeProvider?.identifier_style) {
+      expect(wrapper.text()).toContain(activeProvider.identifier_style);
+    }
+    const radio = wrapper.get("input[type=radio]");
+    await radio.trigger("change");
+    expect(useToastState().value).toEqual([]);
+  });
 });

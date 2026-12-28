@@ -18,10 +18,13 @@ export function useCharacterOverview(getId: () => string) {
       loading.value = true;
       failed.value = false;
       try {
-        const { data, error } = await client.GET("/api/characters/{character_id}", {
+        const { data, error, response } = await client.GET("/api/characters/{character_id}", {
           params: { path: { character_id: id } },
         });
-        if (!cancelled && !error) character.value = data;
+        if (!cancelled) {
+          if (error) failed.value = response.status !== 404;
+          else character.value = data;
+        }
       } catch {
         if (!cancelled) failed.value = true;
       } finally {

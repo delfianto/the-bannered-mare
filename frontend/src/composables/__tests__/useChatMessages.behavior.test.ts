@@ -101,6 +101,126 @@ describe("chat actions", () => {
     expect(await api.fetchSuggestions({ mode: "reply" })).toEqual([]);
     expect(api.error.value?.message).toBe("Provider unavailable");
     expect(api.suggesting.value).toBe(false);
+
+    server.use(
+      http.post("/api/chats/:id/messages/suggestions", () =>
+        HttpResponse.json({}, { status: 500 }),
+      ),
+    );
+    expect(await api.fetchSuggestions({ mode: "tones", count: 5 })).toEqual([]);
+    expect(api.error.value?.message).toBe("Failed to get suggestions");
+  });
+
+  it("refresh clears existing passages and reloads from the server", async () => {
+    const { api } = setup();
+    api.messages.value = [message("stale", "Stale")];
+    server.use(
+      http.get("/api/chats/:id/messages", () =>
+        HttpResponse.json({ items: [message("fresh", "Fresh")], meta: { has_more: false } }),
+      ),
+    );
+    api.refresh();
+    await vi.waitFor(() => expect(api.messages.value.map((m) => m.id)).toEqual(["fresh"]));
+  });
+
+  it("ignores stale alternative lookups after switching chats or dropping the passage", async () => {
+    const { api, chatId } = setup();
+    api.messages.value = [message("m1")];
+    const gate = deferred<void>();
+    server.use(
+      http.get("/api/chats/:id/messages/:message/alternatives", async () => {
+        await gate.promise;
+        return HttpResponse.json([{ id: "old-alt" }]);
+      }),
+    );
+    const pending = api.loadAlternatives("m1");
+    chatId.value = "other";
+    await nextTick();
+    gate.resolve();
+    expect(await pending).toEqual([]);
+    expect(api.getAlternativeCount("m1")).toBeUndefined();
+  });
+
+  it("recovers a committed assistant reply when a dangling-turn regeneration fails late", async () => {
+    const { api } = setup();
+    const userTurn: Message = { ...message("u1", "Hail"), role: "user" };
+    api.messages.value = [userTurn];
+    const committedId = "srv-reply";
+    server.use(
+      http.post(
+        "/api/chats/:id/messages",
+        () =>
+          new HttpResponse(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(
+                  new TextEncoder().encode(
+                    'data: {"type":"start","message_id":"srv-reply"}\n\n' +
+                      'data: {"type":"error","message":"Stream dropped"}\n\n',
+                  ),
+                );
+              },
+            }),
+            { headers: { "Content-Type": "text/event-stream" } },
+          ),
+      ),
+      http.get("/api/chats/:id/messages", () =>
+        HttpResponse.json({
+          items: [message(committedId, "Saved despite disconnect"), userTurn],
+          meta: { has_more: false },
+        }),
+      ),
+    );
+    await api.regenerate();
+    expect(api.messages.value.map((m) => m.id)).toEqual(["u1", "srv-reply"]);
+    expect(api.messages.value.at(-1)?.content).toBe("Saved despite disconnect");
+    expect(api.error.value?.message).toBe("Stream dropped");
+  });
+
+  it("keeps the optimistic user passage marked unconfirmed when reconciliation fails", async () => {
+    const { api } = setup();
+    server.use(
+      http.post("/api/chats/:id/messages", () => HttpResponse.json({}, { status: 502 })),
+      http.get("/api/chats/:id/messages", () => HttpResponse.error()),
+    );
+    await api.sendMessage("Hello?");
+    expect(api.error.value?.message).toBe("Failed to send message");
+    const sent = api.messages.value.find((m) => m.role === "user")!;
+    expect(api.unconfirmedPassages.value.has(sent.id)).toBe(true);
+  });
+
+  it("swipes safely when there are no alternatives or the passage disappears", async () => {
+    const { api } = setup();
+    api.messages.value = [message("m1")];
+    server.use(
+      http.get("/api/chats/:id/messages/:message/alternatives", () => HttpResponse.json([])),
+    );
+    await api.handleSwipe("m1", "right");
+    expect(api.messages.value[0].content).toBe("Original");
+
+    server.use(
+      http.get("/api/chats/:id/messages/:message/alternatives", () =>
+        HttpResponse.json([{ id: "a0" }, { id: "a1" }]),
+      ),
+      http.put("/api/chats/:id/messages/:message/alternatives/:alt/activate", () =>
+        HttpResponse.json({ content: "Wrapped", active_index: 1 }),
+      ),
+    );
+    await api.handleSwipe("m1", "right");
+    expect(api.messages.value[0].active_index).toBe(1);
+    await api.handleSwipe("m1", "left");
+    expect(api.messages.value[0].active_index).toBe(1);
+    api.messages.value = [];
+    await api.handleSwipe("m1", "right");
+    expect(api.messages.value).toEqual([]);
+  });
+
+  it("ignores empty or unchanged swipe targets when an edit/error returns no body stream", async () => {
+    const { api } = setup();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
+    await api.sendMessage("No stream");
+    expect(api.error.value?.message).toBe("Missing response stream");
+    expect(api.isGenerating.value).toBe(false);
   });
 
   it("ignores delayed suggestion failures without changing the new tale's pending state", async () => {

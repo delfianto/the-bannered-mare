@@ -670,3 +670,76 @@ it("plays ambience from scene notes and exposes mute and stop while reading", as
     vi.unstubAllGlobals();
   }
 });
+
+it("auto-selects the first tale from /chats, supports zen mode, auto-title, and Enter rename", async () => {
+  const { db } = chatApi();
+  db.chats[0].title = "";
+  let titled = 0;
+  server.use(
+    http.post("/api/chats/:id/messages/title", () => {
+      titled++;
+      return HttpResponse.json({ title: "Auto Named Tale" });
+    }),
+  );
+  const { wrapper, router } = await mountView(ChatView, "/chats", "/chats/:chatId?", "chat");
+  await vi.waitFor(() => expect(router.currentRoute.value.params.chatId).toBe(db.chats[0].id));
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+
+  await wrapper.get("textarea").setValue("Hello");
+  await wrapper.get(`button[aria-label="${t("chat.sendMessage")}"]`).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Auto Named Tale"));
+  expect(titled).toBe(1);
+
+  await button(wrapper, t("chat.zen")).trigger("click");
+  expect(wrapper.text()).toContain(t("chat.exitZen"));
+  await button(wrapper, t("chat.exitZen")).trigger("click");
+
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  await button(dialog(), t("chat.toolsSetup")).trigger("click");
+  const rename = dialog().get("input.input-field");
+  await rename.setValue("Key Renamed Tale");
+  await rename.trigger("keydown", { key: "Enter" });
+  await rename.trigger("blur");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Key Renamed Tale"));
+
+  // Closing suggestions panel with Back and replacing draft from a candidate card
+  await dialog().get('button[aria-label="Close"]').trigger("click");
+  await button(wrapper, t("chat.suggest.button")).trigger("click");
+  await button(wrapper, t("chat.getSuggestions")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Tell me more."));
+  await button(wrapper, t("chat.suggest.back")).trigger("click");
+  expect(wrapper.text()).toContain(t("chat.getSuggestions"));
+  await wrapper.get("textarea").setValue("Old draft");
+  await button(wrapper, t("chat.getSuggestions")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Tell me more."));
+  await button(wrapper, "Tell me more.").trigger("click");
+  await button(wrapper, t("chat.replaceDraft")).trigger("click");
+  expect(wrapper.get("textarea").element.value).toBe("Tell me more.");
+});
+
+it("handles scene-note bookmark fetch failures and missing deep-linked sessions gracefully", async () => {
+  const { db } = chatApi();
+  server.use(
+    http.get("/api/bookmarks/messages", () =>
+      HttpResponse.json({ detail: "Unavailable" }, { status: 503 }),
+    ),
+    http.get("/api/chats/:id", () => HttpResponse.json({ detail: "Not found" }, { status: 404 })),
+  );
+  const { wrapper } = await mountView(ChatView, "/chats/missing-id", "/chats/:chatId", "chat");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(t("chat.selectTale")));
+  await button(wrapper, t("chat.selectTale")).trigger("click");
+  const tales = new DOMWrapper(document.querySelector<HTMLDialogElement>("dialog")!);
+  expect(tales.text()).toContain(db.chats[0].character.name);
+
+  const sessionBtn = tales
+    .findAll("button")
+    .find((b) => b.text().includes(db.chats[0].character.name))!;
+  await sessionBtn.trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  await wrapper.get(`button[aria-label="${t("chat.sceneTools")}"]`).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.bookmarkFailed"))).toBe(
+      true,
+    ),
+  );
+});

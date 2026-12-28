@@ -236,3 +236,27 @@ it("removes a persisted passage from the bookmarks collection", async () => {
   await wrapper.get(`button[aria-label="${t("bookmarks.removeBookmark")}"]`).trigger("click");
   await vi.waitFor(() => expect(wrapper.text()).not.toContain(saved.content));
 });
+
+it("shows a retry alert when Home collections fail to load and recovers on retry", async () => {
+  const { db } = installAppApi();
+  let fail = true;
+  server.use(
+    http.get("/api/chats", () =>
+      fail ? HttpResponse.json({ detail: "Chats down" }, { status: 503 }) : undefined,
+    ),
+    http.get("/api/characters", () =>
+      fail ? HttpResponse.json({ detail: "Chars down" }, { status: 503 }) : undefined,
+    ),
+  );
+  const { wrapper } = await mountView(HomeView, "/");
+  await vi.waitFor(() => expect(wrapper.find('[role="alert"]').exists()).toBe(true));
+  fail = false;
+  await button(wrapper, t("chat.error.retry")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain(db.chats[0].title));
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  const portrait = wrapper.find("article img");
+  if (portrait.exists()) {
+    await portrait.trigger("error");
+    expect((portrait.element as HTMLImageElement).style.display).toBe("none");
+  }
+});

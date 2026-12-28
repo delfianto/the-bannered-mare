@@ -121,4 +121,30 @@ describe("searchable dropdown", () => {
     expect(options()).toHaveLength(0);
     expect(remove).toHaveBeenCalledWith("pointerdown", expect.any(Function), true);
   });
+
+  it("highlights hovered options, ignores internal pointerdown, and flips upward when constrained below", async () => {
+    const wrapper = setup({ modelValue: "a" });
+    const trigger = wrapper.get("button").element as HTMLButtonElement;
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue({
+      left: 10,
+      width: 200,
+      top: 600,
+      bottom: 640,
+    } as DOMRect);
+    const origHeight = window.innerHeight;
+    Object.defineProperty(window, "innerHeight", { value: 660, configurable: true });
+    try {
+      await wrapper.get("button").trigger("click");
+      const menu = options()[0].closest("div")!;
+      expect(menu.style.bottom).toBe("64px");
+      options()[2].dispatchEvent(new MouseEvent("mouseenter", { bubbles: true }));
+      await nextTick();
+      expect(search().getAttribute("aria-activedescendant")).toBe(options()[2].id);
+      search().dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      await nextTick();
+      expect(options()).toHaveLength(3);
+    } finally {
+      Object.defineProperty(window, "innerHeight", { value: origHeight, configurable: true });
+    }
+  });
 });

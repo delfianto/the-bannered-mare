@@ -192,4 +192,71 @@ describe("character persistence over HTTP", () => {
       expect(form.data.name).toBe("Draft");
     },
   );
+
+  it("round-trips standard gender, avatar files, macro dialogues, and freeform dialogues", async () => {
+    let captured: FormData | undefined;
+    server.use(
+      http.post("/api/characters", async ({ request }) => {
+        captured = await request.formData();
+        return HttpResponse.json({ ...characters[0], id: "saved" });
+      }),
+      http.get("/api/lorebooks", () => HttpResponse.json({ items: [] })),
+      http.get("/api/characters/loaded", () =>
+        HttpResponse.json({
+          ...characters[0],
+          id: "loaded",
+          gender: null,
+          custom_gender: null,
+          example_dialogues: [
+            "<START>\n{{user}}: Hail!\n{{char}}: Well met.",
+            "<START>\nFreeform narration without markers.",
+          ],
+        }),
+      ),
+    );
+    const form = useCharacterForm();
+    form.loadCharacter({
+      ...form.data,
+      name: "Bree",
+      gender: "Female",
+      avatarFile: new File(["png"], "avatar.png", { type: "image/png" }),
+    });
+    await form.saveCharacter();
+    expect(captured?.get("gender")).toBe("female");
+    expect(captured?.get("custom_gender")).toBeNull();
+    expect((captured?.get("avatar") as File)?.name).toBe("avatar.png");
+
+    await form.loadFromApi("loaded");
+    expect(form.data.gender).toBe("");
+    expect(form.data.exampleDialogues).toEqual([
+      expect.objectContaining({ userMessage: "Hail!", characterReply: "Well met." }),
+      expect.objectContaining({
+        userMessage: "",
+        characterReply: "Freeform narration without markers.",
+      }),
+    ]);
+  });
+
+  it("surfaces lorebook fetch errors during save and load", async () => {
+    server.use(
+      http.post("/api/characters", () => HttpResponse.json({ ...characters[0], id: "saved" })),
+      http.get("/api/lorebooks", () =>
+        HttpResponse.json({ detail: "Lore index down" }, { status: 503 }),
+      ),
+      http.get("/api/characters/c", () => HttpResponse.json({ ...characters[0], id: "c" })),
+    );
+    const form = useCharacterForm({ name: "Draft" });
+    await expect(form.saveCharacter()).rejects.toThrow("Lore index down");
+    await expect(form.loadFromApi("c")).rejects.toThrow("Lore index down");
+
+    server.use(
+      http.get("/api/lorebooks", () => HttpResponse.json({ items: [{ id: "book" }] })),
+      http.get("/api/lorebooks/book", () =>
+        HttpResponse.json({ detail: "Entries down" }, { status: 503 }),
+      ),
+    );
+    await expect(form.loadFromApi("c")).rejects.toThrow("Entries down");
+    const retryForm = useCharacterForm({ name: "Draft" });
+    await expect(retryForm.saveCharacter()).rejects.toThrow("Entries down");
+  });
 });

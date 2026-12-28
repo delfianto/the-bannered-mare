@@ -133,3 +133,18 @@ it("keeps a modeless side panel outside the layout and preserves its contents wh
   expect(document.activeElement).toBe(launcher);
   launcher.remove();
 });
+
+it("respects closeOnBackdrop and guards Escape while closing", async () => {
+  const nonDismiss = setup({ closeOnBackdrop: false });
+  await nextTick();
+  const backdrop = document.querySelector<HTMLElement>(".fixed.inset-0.transition-opacity")!;
+  backdrop.click();
+  expect(nonDismiss.emitted("close")).toBeUndefined();
+  nonDismiss.unmount();
+
+  const dismiss = setup({ closeOnBackdrop: true });
+  await nextTick();
+  const backdrop2 = document.querySelector<HTMLElement>(".fixed.inset-0.transition-opacity")!;
+  backdrop2.click();
+  expect(dismiss.emitted("close")).toHaveLength(1);
+});

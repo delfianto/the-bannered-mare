@@ -74,4 +74,29 @@ describe("session ambience", () => {
     expect(playback.playing.value).toBe(false);
     scope.stop();
   });
+
+  it("clamps volume, falls back on unknown track, ignores empty chat, and stops when hidden", async () => {
+    vi.stubGlobal("Audio", FakeAudio);
+    localStorage.setItem("ambient-track", "thunder");
+    const id = ref("");
+    const scope = effectScope();
+    const playback = scope.run(() => useAmbientSound(() => id.value))!;
+    await playback.play();
+    expect(FakeAudio.instances).toHaveLength(0);
+
+    id.value = "chat-1";
+    playback.volume.value = 250;
+    await playback.play();
+    const audio = FakeAudio.instances[0]!;
+    expect(audio.src).toContain("rain.mp3");
+    expect(audio.volume).toBe(1);
+    playback.volume.value = -20;
+    expect(audio.volume).toBe(0);
+
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(playback.playing.value).toBe(false);
+    hidden.mockRestore();
+    scope.stop();
+  });
 });

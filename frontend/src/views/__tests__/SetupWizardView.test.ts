@@ -226,4 +226,38 @@ describe("first-run setup journey", () => {
     );
     expect(useToastState().value.at(-1)?.type).toBe("success");
   });
+
+  it("handles inline persona errors, manual create failure, and backing out of finishing an unfinished profile", async () => {
+    const { wrapper } = await setup(true, true);
+    expect(wrapper.text()).toContain(t("setup.unfinishedProfile"));
+    server.use(
+      http.post("/api/personas/", () =>
+        HttpResponse.json({ detail: "Bad persona" }, { status: 500 }),
+      ),
+      http.post("/api/profiles/", () =>
+        HttpResponse.json({ detail: "Save failed" }, { status: 500 }),
+      ),
+    );
+    await button(wrapper, t("setup.finishSetup")).trigger("click");
+    await wrapper
+      .get(`input[placeholder="${t("setup.personaNamePlaceholder")}"]`)
+      .setValue("Failing Persona");
+    await button(wrapper, t("setup.create")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(t("setup.toast.personaFailed")),
+    );
+    await button(wrapper, t("common.back")).trigger("click");
+    await wrapper
+      .findAll("button")
+      .find((b) => b.text().includes(t("setup.createManually")))!
+      .trigger("click");
+    const form = wrapper.getComponent(ProfileForm);
+    await form.get("input[type=text]").setValue("Will Fail");
+    await pickOption(form.findAllComponents(SelectMenu)[3].get("button"), "Usable model");
+    await button(form, t("profiles.form.create")).trigger("click");
+    await vi.waitFor(() =>
+      expect(useToastState().value.at(-1)?.title).toBe(t("setup.toast.profileFailed")),
+    );
+    expect(wrapper.findComponent(ProfileForm).exists()).toBe(true);
+  });
 });

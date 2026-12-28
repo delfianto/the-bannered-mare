@@ -139,3 +139,78 @@ it("filters families by provider type, searches, paginates and opens details", a
     expect(router.currentRoute.value.path).toContain("/settings/model-families/"),
   );
 });
+
+it("opens the create-model modal from ModelsTab, handles rejection, retries, and resets page query", async () => {
+  const { db } = installAppApi();
+  let reject = true;
+  server.use(
+    http.post("/api/models", async ({ request }) => {
+      if (reject) return HttpResponse.json({ detail: "Duplicate" }, { status: 409 });
+      const body = (await request.json()) as Record<string, unknown>;
+      const created = {
+        ...db.models[0],
+        id: "new-model",
+        display_name: body.display_name as string,
+      };
+      db.models.unshift(created);
+      return HttpResponse.json(created, { status: 201 });
+    }),
+  );
+  const { wrapper, router } = await mountView(
+    ConnectionsView,
+    "/connections?tab=models&status=enabled&page=2",
+    "/connections",
+  );
+  await vi.waitFor(() => expect(button(wrapper, t("connections.newModel")).exists()).toBe(true));
+  await button(wrapper, t("connections.newModel")).trigger("click");
+  await dialog().get("input[type=text]").setValue("Fresh model");
+  await dialog()
+    .get(`input[placeholder="${t("connections.model.identifierPlaceholder")}"]`)
+    .setValue("fresh-id");
+  const menus = dialog().findAll('[aria-haspopup="listbox"]');
+  await vi.waitFor(async () => {
+    await menus[0]!.trigger("click");
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (el) => el.textContent?.trim() === db.families[0].name,
+    );
+    if (!option) await menus[0]!.trigger("click");
+    expect(option).toBeDefined();
+    option?.click();
+  });
+  await pickOption(
+    menus[1]!,
+    db.providers.find((p) => (db.families[0].provider_types ?? []).includes(p.provider_type))!.name,
+  );
+  await button(dialog(), t("connections.model.createModel")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.at(-1)?.title).toBe(t("connections.model.toast.createFailed")),
+  );
+  expect(dialog().attributes("aria-hidden")).toBeUndefined();
+  reject = false;
+  await button(dialog(), t("connections.model.createModel")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.at(-1)?.title).toBe(t("connections.model.toast.created")),
+  );
+  await vi.waitFor(() => expect(router.currentRoute.value.query.page).toBeUndefined());
+});
+
+it("shows empty and error states in ModelsTab", async () => {
+  installAppApi();
+  server.use(
+    http.get("/api/models", () => HttpResponse.json({ detail: "Models offline" }, { status: 503 })),
+  );
+  const failed = await mountView(
+    ConnectionsView,
+    "/connections?tab=models&status=disabled",
+    "/connections",
+  );
+  await vi.waitFor(() => expect(failed.wrapper.text()).toContain("Models offline"));
+
+  server.use(
+    http.get("/api/models", () =>
+      HttpResponse.json({ items: [], meta: { page: 1, total: 0, has_more: false } }),
+    ),
+  );
+  const empty = await mountView(ConnectionsView, "/connections?tab=models", "/connections");
+  await vi.waitFor(() => expect(empty.wrapper.text()).toContain(t("connections.noModels")));
+});

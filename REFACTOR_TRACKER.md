@@ -61,3 +61,35 @@ The generated reports are available locally at `frontend/coverage/index.html`, `
 The suite now covers **95.32% of lines, 86.92% of branches, 93.66% of statements, and 92.05% of functions**. All 514 unit and component tests and 78 desktop and mobile Chromium cases passed. A manual Chromium smoke check on the mock dev server also confirmed a successful API response served by the MSW service worker.
 
 The most useful remaining tests cover partial lorebook writes, unconfirmed sends that persist after reconciliation, and a real frontend-to-backend smoke workflow. Browser verification still uses Chromium.
+
+### Second coverage pass (functional regression sweep)
+
+| Area | Before | After | Key behavior verified |
+| --- | ---: | ---: | --- |
+| Chat composer | 93.33% L / 72.09% B | 100.00% L / 97.67% B | Per-session draft persistence, clearing suggestions on generation or opt-out, single-shot auto-generated tones, stale reply cancellation, and empty-response error toasts |
+| Chat session list | 82.60% L / 48.00% B | 100.00% L / 96.00% B | Empty loading state, title/character filtering, untitled fallback, active marker, and disabled pagination while loading |
+| Reading viewport | 98.33% L / 83.67% B | 100.00% L / 93.87% B | Stopping pagination when no earlier rows arrive, cancelling superseded jumps, scroll-delta anchoring on prepend, and focus-exchange toggling |
+| Chat message state | 97.91% L / 86.51% B | 100.00% L / 91.57% B | Dangling-turn regeneration recovery, unconfirmed-send persistence across reconciliation failures, stale alternative lookup cancellation, and safe swipe handling |
+| Chat sessions & chapters | 83.33% L / 71.87% B (`useChatSessions`), 92.85% L / 65.00% B (`useChapters`) | 96.29% L / 81.25% B, 100.00% L / 90.00% B | Cursor deduplication, reactive character filtering, chapter load/save cancellation across chat switches, chronological sorting, and network errors |
+| World tab & download helper | 67.56% L / 86.84% B (`WorldTab`), 0.00% L (`download`) | 100.00% L / 100.00% B, 100.00% L / 100.00% B | Valid/invalid/unnamed JSON character import handling, lorebook toggle, export trigger, Blob download, and object URL revocation |
+| Lorebook screen | 86.87% L / 72.07% B | 97.50% L / 81.08% B | Sidebar create/cancel, confirmed delete selecting the next book, empty-state create rejection recovery, and failed entry-edit draft preservation |
+| Library & character detail | 87.50% L / 74.13% B (`CharactersView`), 95.74% L / 82.35% B (`CharacterDetailView`) | 94.53% L / 81.03% B, 100.00% L / 96.07% B | Background loading of remaining pages on filter activation, partial bulk-delete failure, context-menu Start Tale, cold back-navigation fallback, previous-tales pagination, and 404 vs. 500 error distinction |
+| Settings, models & setup | 90.72% L / 73.11% B (`TemplateView`), 92.39% L / 78.87% B (`SetupProfileStep`), 53.33% L (`ModelCreateModal`) | 96.90% L / 87.09% B, 96.73% L / 91.54% B, 93.33% L / 100.00% B | Load error states and Go Back, rejected save/delete/detach/set-default feedback, model creation rejection and retry from `ModelsTab`, fragment badge colors, and inline persona failures during setup |
+| Chat view | 92.60% L / 77.68% B | 94.55% L / 80.47% B | Auto-selecting the first tale from `/chats`, Zen mode toggle, auto-titling after first exchange, Enter rename, suggestion Back/Replace Draft, missing deep-linked sessions, and bookmark load failure |
+
+Real bug fixed: [`useCharacterOverview`](frontend/src/composables/useCharacterOverview.ts) now sets `failed = true` for non-404 API errors instead of displaying "Character not found" when the server returns an error such as HTTP 500 (since `openapi-fetch` resolves `{ error, response }` rather than throwing).
+
+Aggregate Vitest coverage across all 217 product files (567 unit/component tests across 78 files):
+
+| Metric | After first pass | After second pass |
+| --- | ---: | ---: |
+| Statements | 93.66% (6,936 / 7,405) | **96.04%** (7,114 / 7,407) |
+| Branches | 86.92% (4,726 / 5,437) | **89.66%** (4,875 / 5,437) |
+| Functions | 92.05% (1,843 / 2,002) | **95.00%** (1,902 / 2,002) |
+| Lines | 95.32% (6,280 / 6,588) | **97.42%** (6,420 / 6,590) |
+
+### Unused files and remaining notes
+
+- Five product files have zero callers in `src/` and were left untouched pending a keep/remove decision: `useOverlayTransition.ts` (21 lines / 18 branches), `MessageActions.vue` (7 lines / 6 branches), `PersonaView.vue` (1 line / 2 branches; `/persona` redirects to `/loadouts?tab=personas`), `pinnedCharacters.ts` (1 line), and `placeholders.ts` (1 line). Removing them would reclaim 31 uncovered lines and 26 uncovered branches of dead code without altering runtime behavior.
+- In `PresetView.vue` and `TemplateView.vue`, the "no changes" save toast branch is currently unreachable because `updates.parameters` / `updates.component_order` / `updates.components_enabled` are always assigned before checking `Object.keys(updates).length === 0`.
+- Remaining unexecuted paths are largely error-logging `instanceof Error` ternaries (e.g., `useLorebooks.ts`), browser-layout-dependent measurements (e.g., `ChatView.vue` dock breakpoint resize observers), and the separate Playwright / full-stack smoke gap noted above.

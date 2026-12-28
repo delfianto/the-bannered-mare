@@ -166,3 +166,58 @@ it("shows available card details and a scoped history failure", async () => {
   expect(wrapper.text()).toContain(t("characters.detail.exampleDialogues"));
   expect(wrapper.text()).toContain(t("characters.form.systemPrompt"));
 });
+
+it("falls back to the library on cold back navigation and loads more previous tales", async () => {
+  const { db } = installAppApi();
+  const character = db.characters[0];
+  const firstTale = { ...db.chats[0], id: "tale-1", title: "Tale One" };
+  firstTale.character.id = character.id;
+  const secondTale = { ...db.chats[0], id: "tale-2", title: "Tale Two" };
+  secondTale.character.id = character.id;
+  server.use(
+    http.get("/api/chats", ({ request }) => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      return HttpResponse.json({
+        items: [cursor ? secondTale : firstTale],
+        meta: { has_more: !cursor, cursor: cursor ? null : "page-2" },
+      });
+    }),
+  );
+  window.history.replaceState(null, "");
+  const { wrapper, router } = await mountView(
+    CharacterDetailView,
+    `/characters/${character.id}`,
+    "/characters/:id",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Tale One"));
+  await button(wrapper, t("chat.loadEarlier")).trigger("click");
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Tale Two"));
+
+  await button(wrapper, t("common.back")).trigger("click");
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/characters"));
+});
+
+it("shows a missing-character fallback when loading fails and navigates back to the library", async () => {
+  installAppApi();
+  server.use(
+    http.get("/api/characters/:id", () =>
+      HttpResponse.json({ detail: "Not found" }, { status: 404 }),
+    ),
+  );
+  const { wrapper, router } = await mountView(
+    CharacterDetailView,
+    "/characters/missing",
+    "/characters/:id",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain(t("characters.notFound")));
+  await button(wrapper, t("characters.detail.backToLibrary")).trigger("click");
+  await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/characters"));
+
+  server.use(
+    http.get("/api/characters/:id", () =>
+      HttpResponse.json({ detail: "Server error" }, { status: 500 }),
+    ),
+  );
+  const failed = await mountView(CharacterDetailView, "/characters/broken", "/characters/:id");
+  await vi.waitFor(() => expect(failed.wrapper.text()).toContain(t("characters.failedLoad")));
+});

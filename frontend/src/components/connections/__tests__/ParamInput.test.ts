@@ -177,4 +177,59 @@ describe("ParamInput value contracts", () => {
     ]);
     expect(value[0].category).toBe("safe");
   });
+
+  it("humanizes enum options, supports vertical string textareas, and resets invalid JSON on external updates", async () => {
+    const enumWrapper = mount(ParamInput, {
+      attachTo: document.body,
+      props: {
+        paramKey: "resolution",
+        schema: {
+          type: "enum",
+          str_values: ["MEDIA_RESOLUTION_HIGH", "xhigh"],
+          default: "MEDIA_RESOLUTION_HIGH",
+        },
+        modelValue: null,
+        layout: "vertical",
+      },
+    });
+    expect(enumWrapper.text()).toContain("High");
+    await enumWrapper.get('[aria-haspopup="listbox"]').trigger("click");
+    const option = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (el) => el.textContent?.trim() === "Extra High",
+    )!;
+    option.click();
+    expect(enumWrapper.emitted("update:modelValue")?.at(-1)).toEqual(["xhigh"]);
+    enumWrapper.unmount();
+
+    const textWrapper = mount(ParamInput, {
+      props: {
+        paramKey: "notes",
+        schema: { type: "string" },
+        modelValue: "initial",
+        layout: "vertical",
+      },
+    });
+    await textWrapper.get("textarea").setValue("revised");
+    expect(textWrapper.emitted("update:modelValue")?.at(-1)).toEqual(["revised"]);
+
+    const jsonWrapper = mount(ParamInput, {
+      props: {
+        paramKey: "schema",
+        schema: { type: "json" },
+        modelValue: { a: 1 },
+        layout: "vertical",
+      },
+    });
+    const textarea = jsonWrapper.get("textarea");
+    await textarea.setValue('{"a":1}');
+    // Echoing an equivalent object preserves the user's compact formatting.
+    await jsonWrapper.setProps({ modelValue: { a: 1 } });
+    expect((textarea.element as HTMLTextAreaElement).value).toBe('{"a":1}');
+    // Invalid draft is replaced when a new external value arrives.
+    await textarea.setValue("{broken");
+    expect(jsonWrapper.find('[role="alert"]').exists()).toBe(true);
+    await jsonWrapper.setProps({ modelValue: { b: 2 } });
+    expect(jsonWrapper.find('[role="alert"]').exists()).toBe(false);
+    expect(JSON.parse((textarea.element as HTMLTextAreaElement).value)).toEqual({ b: 2 });
+  });
 });

@@ -177,4 +177,45 @@ describe("lorebook and entry persistence", () => {
     expect(api.currentLorebook.value).toEqual(book);
     expect(api.lorebooks.value).toEqual([book]);
   });
+
+  it("ignores stale detail responses when a newer book finishes first", async () => {
+    const { api, book } = setup();
+    const second = { ...book, id: "second", name: "Second Book" };
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => (releaseFirst = resolve));
+    server.use(
+      http.get("/api/lorebooks/:id", async ({ params }) => {
+        if (params.id === book.id) {
+          await firstGate;
+          return HttpResponse.json(book);
+        }
+        return HttpResponse.json(second);
+      }),
+    );
+    const p1 = api.fetchLorebook(book.id);
+    const p2 = api.fetchLorebook(second.id);
+    expect(await p2).toEqual(second);
+    releaseFirst();
+    expect(await p1).toBeNull();
+    expect(api.currentLorebook.value?.id).toBe(second.id);
+  });
+
+  it("surfaces network failures across read and write calls", async () => {
+    const { api, book, entry } = setup();
+    server.use(
+      http.all("/api/lorebooks", () => HttpResponse.error()),
+      http.all("/api/lorebooks/*", () => HttpResponse.error()),
+    );
+    await api.fetchLorebooks();
+    expect(api.error.value).toBeInstanceOf(Error);
+    await api.fetchForChat("c");
+    expect(api.error.value).toBeInstanceOf(Error);
+    expect(await api.fetchLorebook(book.id)).toBeNull();
+    expect(await api.createLorebook({ name: "X", is_global: false })).toBeNull();
+    expect(await api.updateLorebook(book.id, { name: "X" })).toBeNull();
+    expect(await api.deleteLorebook(book.id)).toBe(false);
+    expect(await api.createEntry(book.id, entry)).toBeNull();
+    expect(await api.updateEntry(book.id, entry.id, { content: "X" })).toBeNull();
+    expect(await api.deleteEntry(book.id, entry.id)).toBe(false);
+  });
 });

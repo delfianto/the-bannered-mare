@@ -183,4 +183,35 @@ describe("MessageBubble", () => {
     await wrapper.get(`button[aria-label="${t("chat.swipe.next")}"]`).trigger("click");
     expect(wrapper.emitted("swipe")?.[0]).toEqual(["a2", "right"]);
   });
+
+  it("cancels inline edits on Escape, ignores unchanged saves, and handles non-Error rejections", async () => {
+    const savePassage = vi
+      .fn<(id: string, content: string) => Promise<void>>()
+      .mockRejectedValueOnce("String failure");
+    const wrapper = mount(MessageBubble, {
+      attachTo: document.body,
+      props: { message: makeMessage({ id: "u2", role: "user", content: "old" }), savePassage },
+    });
+    const openEdit = () =>
+      wrapper.get(`button[title="${t("chat.actions.edit")}"]`).trigger("click");
+    const save = () => wrapper.findAll("button").find((b) => b.text() === t("common.save"))!;
+
+    await openEdit();
+    await wrapper.get("textarea").setValue("  old  ");
+    await save().trigger("click");
+    expect(savePassage).not.toHaveBeenCalled();
+    expect(wrapper.find("textarea").exists()).toBe(false);
+
+    await openEdit();
+    await wrapper.get("textarea").setValue("changed");
+    await wrapper.get("textarea").trigger("keydown", { key: "Escape" });
+    expect(savePassage).not.toHaveBeenCalled();
+    expect(wrapper.find("textarea").exists()).toBe(false);
+
+    await openEdit();
+    await wrapper.get("textarea").setValue("retry me");
+    await save().trigger("click");
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toBe("String failure");
+  });
 });

@@ -117,3 +117,42 @@ it("parses edited structured values while preserving unquoted text", async () =>
     parameters: { thinking: { type: "disabled" }, stop: ["User:", "Assistant:"], enabled: false },
   });
 });
+
+it("shows error state on load failure, toggles default, skips blank keys, and surfaces action errors", async () => {
+  server.use(
+    http.get("/api/presets/missing", () =>
+      HttpResponse.json({ detail: "Preset missing" }, { status: 404 }),
+    ),
+  );
+  const missing = await mountView(PresetView, "/presets/missing", "/presets/:id");
+  await vi.waitFor(() => expect(missing.wrapper.text()).toContain("Preset missing"));
+  await button(missing.wrapper, t("common.goBack")).trigger("click");
+
+  const { wrapper, writes } = await setup();
+  server.use(
+    http.post("/api/presets/preset/default", () =>
+      HttpResponse.json({ detail: "Denied" }, { status: 500 }),
+    ),
+    http.delete("/api/presets/preset", () =>
+      HttpResponse.json({ detail: "In use" }, { status: 409 }),
+    ),
+  );
+  await button(wrapper, t("connections.preset.setDefault")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.at(-1)?.title).toBe(
+      t("connections.preset.toast.setDefaultFailed"),
+    ),
+  );
+
+  await wrapper.get(`input[aria-label="${t("connections.preset.isDefault")}"]`).setValue(true);
+  await button(wrapper, t("connections.preset.addParam")).trigger("click");
+  await button(wrapper, t("common.save")).trigger("click");
+  await vi.waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]).toMatchObject({ is_default: true, parameters: { temperature: 0.8 } });
+
+  await button(wrapper, t("common.delete")).trigger("click");
+  await button(wrapper, t("common.deleteConfirm")).trigger("click");
+  await vi.waitFor(() =>
+    expect(useToastState().value.at(-1)?.title).toBe(t("connections.preset.toast.deleteFailed")),
+  );
+});
