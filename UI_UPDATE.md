@@ -41,6 +41,7 @@ The audit and concept are complete. **All 13 items have implementation and verif
 - [x] **UI-01 / UI-09 follow-up** — On a wide screen, Tales opens on the left with the title, character, recency and active state for each session. Collapse it with **Sessions**. The same search follows the list into its drawer at smaller widths and larger text sizes.
 - [x] **UI-09 follow-up** — **Scene tools** starts closed. **Story** brings together chapters, bookmarks, ambience, character details, memories and lorebook entries. **Setup** holds the persona, models, loadout and session settings. **Inspect prompt and logs** provides diagnostic access within Setup. The tool panel docks when space allows and becomes a dialog at narrower widths.
 - [x] **UI-03 / UI-11 follow-up** — Keep the reading view selector in the session header. **Zen** hides navigation and the side panels while keeping the story, composer and generation feedback accessible. **Exit Zen** restores the open panels and selected tool tab. The reading view, draft and reading position survive both actions.
+- [x] **UI-01 / UI-08 follow-up** — Keep the same global destinations, icons, ordering and active state in the session as in the library and Workshop. On desktop the session uses the compact sidebar with the full labeled menu behind the flame button. Smaller screens use the same branded menu button throughout the app. Active Tales now has a 306px desktop rail at the default text size, taller rows and two-line titles.
 
 ## What the review found
 
@@ -408,6 +409,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-13 | Codex | Verified | Ambience commit | Rain and hearth are original environmental sounds generated with Sound for this project. Bundled MP3s use a crossfaded loop and load only on request. Includes volume, mute, and stop. Playback stops on tale changes, navigation, backgrounding, or interruption. 58 browser tests passed. |
 | 2026-12-28 | UI-08 follow-up | Codex | Verified | Direct navigation commit | Loadouts, Prompts, Presets and Connections open their lists from the sidebar and mobile menu. Prompts keeps Templates and Fragments together. The existing Workshop URL still opens the original index. |
 | 2026-12-28 | Session layout follow-up | Codex | Verified | Session workspace commit | Frontend checks and build, 492 unit tests with coverage, and 62 desktop and mobile Chromium workflows. Verified responsive rails, keyboard focus, saved passage jumps, and preservation of draft, reading mode and scroll when toggling Zen. |
+| 2026-12-28 | Navigation follow-up | Codex | Verified | Compact session navigation commit | Production build, frontend checks, 492 unit tests with coverage and 64 Chromium workflows. Verified identical destinations and order in the library and session, the active route marker, and opening the menu across viewport sizes. |
 
 ## Research and references
 

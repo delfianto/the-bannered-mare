@@ -6,15 +6,16 @@ import { APP_INFO } from "@/constants/appInfo";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useBookmarks } from "@/composables/useBookmarks";
+import AppMenuButton from "./AppMenuButton.vue";
 import AppTooltip from "@/components/shared/AppTooltip.vue";
 
 const { t } = useI18n();
 const route = useRoute();
 const { isDark, toggleTheme } = useTheme();
-const props = defineProps<{ drawer?: boolean }>();
-const emit = defineEmits<{ navigate: [] }>();
+const props = defineProps<{ drawer?: boolean; compact?: boolean }>();
+const emit = defineEmits<{ navigate: []; openMenu: [] }>();
 const { collapsed: preference, toggle: toggleSidebar } = useSidebar();
-const collapsed = computed(() => !props.drawer && preference.value);
+const collapsed = computed(() => !props.drawer && (props.compact || preference.value));
 const { sessions } = useBookmarks();
 
 const groups = [
@@ -128,15 +129,12 @@ const favorites = computed(() => {
         class="flex items-center"
         :class="collapsed ? 'justify-center' : 'justify-between gap-3'"
       >
-        <button
+        <AppMenuButton
           v-if="!drawer"
-          class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary transition-all hover:scale-105 hover:opacity-90"
-          :title="$t(collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
-          :aria-label="$t(collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
-          @click="toggleSidebar"
-        >
-          <AppIcon name="i-lucide-flame" class="size-5 text-primary-content" />
-        </button>
+          :label="t(compact ? 'nav.menu' : collapsed ? 'nav.expandSidebar' : 'nav.collapseSidebar')"
+          :opens-dialog="compact"
+          @click="compact ? emit('openMenu') : toggleSidebar()"
+        />
         <h1
           v-if="!collapsed"
           class="overflow-hidden font-medieval text-xl whitespace-nowrap text-foreground"

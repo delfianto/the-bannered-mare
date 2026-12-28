@@ -209,6 +209,43 @@ test("keeps the reading layout and restores focus after closing Tales", async ({
   await expect(page).toHaveURL("/");
 });
 
+test("uses the same global navigation in a tale and the library", async ({ page, api }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tale = api.db.chats[0];
+  await page.goto("/characters");
+  const globalLinks = page.locator("aside nav").getByRole("link");
+  await expect(globalLinks.first()).toBeVisible();
+  const libraryDestinations = await globalLinks.evaluateAll((links) =>
+    links.map((link) => link.getAttribute("href")),
+  );
+
+  await page.goto(`/chats/${tale.id}`);
+  await expect(globalLinks.first()).toBeVisible();
+  expect(
+    await globalLinks.evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+  ).toEqual(libraryDestinations);
+  await expect(page.getByRole("link", { name: "My tales", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  const rail = page.getByRole("complementary", { name: "Active Tales" });
+  const current = rail.locator('[aria-current="true"]');
+  await expect(current).toBeVisible();
+  expect((await rail.boundingBox())!.width).toBeGreaterThanOrEqual(300);
+  expect((await current.boundingBox())!.height).toBeGreaterThanOrEqual(70);
+
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  await menu.click();
+  const drawer = page.getByRole("dialog", { name: "Menu" });
+  await expect(drawer.getByRole("link", { name: /Home/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await menu.click();
+  await expect(drawer.getByRole("link", { name: /Home/ })).toBeVisible();
+});
+
 test("reflows Scene tools and restores both rails and the draft after Zen", async ({
   page,
   api,

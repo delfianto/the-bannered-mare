@@ -709,10 +709,10 @@ async function handleEditMessage(messageId: string, content: string) {
   <div v-else ref="readingPane" class="flex h-full overflow-hidden">
     <aside
       v-if="showPinnedTales"
-      class="flex w-60 shrink-0 flex-col border-e bg-base-100/50"
+      class="flex w-68 shrink-0 flex-col border-e bg-base-100/50"
       :aria-label="t('chat.activeTales')"
     >
-      <h2 class="border-b px-4 py-3 font-story text-xl">{{ t("chat.activeTales") }}</h2>
+      <h2 class="border-b px-5 py-4 font-story text-2xl">{{ t("chat.activeTales") }}</h2>
       <ChatSessionList
         v-model:search="taleSearch"
         :sessions="chatSessions"

@@ -3,6 +3,7 @@ import { computed, onErrorCaptured, provide, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
+import AppMenuButton from "./AppMenuButton.vue";
 import AppSidebar from "./AppSidebar.vue";
 import ServerStatusBanner from "./ServerStatusBanner.vue";
 import WorkspacePanel from "./WorkspacePanel.vue";
@@ -52,17 +53,11 @@ function reload() {
         class="absolute right-[-12%] bottom-[-28%] size-160 rounded-full bg-primary/8 blur-3xl dark:bg-primary/6"
       />
     </div>
-    <AppSidebar v-if="!reading" />
+    <AppSidebar v-if="!reading || !zen" :compact="reading" @open-menu="navigation?.open()" />
     <main class="relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden">
       <ServerStatusBanner />
-      <div
-        v-if="!reading || !zen"
-        class="flex shrink-0 items-center px-3"
-        :class="reading ? '' : 'lg:hidden'"
-      >
-        <button class="btn btn-ghost min-h-11" aria-haspopup="dialog" @click="navigation?.open()">
-          {{ t("nav.menu") }}
-        </button>
+      <div v-if="!reading || !zen" class="flex shrink-0 items-center px-2 py-1 lg:hidden">
+        <AppMenuButton :label="t('nav.menu')" show-label opens-dialog @click="navigation?.open()" />
       </div>
       <NavigationDrawer ref="navigation" :label="t('nav.menu')">
         <AppSidebar drawer @navigate="navigation?.close()" />
