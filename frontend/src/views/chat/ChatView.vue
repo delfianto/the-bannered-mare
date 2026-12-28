@@ -228,6 +228,11 @@ const cinematicPortrait = computed(
     activeSession.value?.character.avatar ||
     undefined,
 );
+const cinematicPortraitWidth = computed(() => {
+  const margin = (readingColumnWidth.value - proseWidth.value) / 2;
+  const available = margin - 2.5 * fontSize.value;
+  return available >= 8.5 * fontSize.value ? Math.min(available, 18 * fontSize.value) : 0;
+});
 const cinematicHistory = ref(false);
 const focusExchange = computed(() => cinematic.value && !cinematicHistory.value);
 const visibleMessages = computed(() =>
@@ -738,7 +743,7 @@ async function handleEditMessage(messageId: string, content: string) {
     <div
       v-if="activeSession"
       ref="readingColumn"
-      class="flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25"
+      class="relative isolate flex min-w-0 flex-1 flex-col overflow-hidden bg-base-100/25"
       :style="readingStyle"
     >
       <ChatHeader
@@ -826,6 +831,7 @@ async function handleEditMessage(messageId: string, content: string) {
         v-if="cinematic"
         :artwork="sceneSrc"
         :portrait="cinematicPortrait"
+        :portrait-width="cinematicPortraitWidth"
         :character-name="activeSession.character.name"
         :title="activeSession.title || t('chat.untitled')"
         :history-open="cinematicHistory"

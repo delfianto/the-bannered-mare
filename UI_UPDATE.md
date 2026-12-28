@@ -414,6 +414,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | Scene tools overlay | Codex | Verified | Scene tools overlay commit | Frontend checks and production build, 492 unit tests with coverage and 66 Chromium workflows. Compared individual lines and composer positions before, during and after opening and switching tabs at 390, 1440 and 2200px. Verified that the wide-screen panel leaves the composer clickable. |
 | 2026-12-28 | Reading measure follow-up | Codex | Verified | Reading measure commit | Measured the Nerys mock fixture at 82 median characters per full line with the old Cozy width and 69 at 32rem. Checked the same default width across presentations and Zen, larger text and saved presets. The production build, 492 unit tests with coverage and 68 browser tests passed. |
 | 2026-12-28 | Turn presentation follow-up | Codex | Verified | Chronicle and Chat Style commit | Production build, 493 unit tests with coverage and 70 Chromium workflows. Verified style selection in both directions, passage menu geometry and keyboard focus, player attribution after changing persona, regeneration and bookmarks. |
+| 2026-12-28 | Artwork-led Cinematic follow-up | Codex | Verified | Cinematic stage commit | Production build, 493 unit tests with coverage and 70 Chromium workflows. Verified the full-height backdrop and margin portrait at 1440px, the compact portrait and composer at 390px, history controls and missing-image fallback. |
 
 ## Turn presentation follow-up
 
@@ -433,6 +434,23 @@ The Chronicle revision removes the repeated visible character labels from replie
 - [x] **Contextual controls.** The latest eligible reply shows **Regenerate** and any available alternatives. Earlier passages keep their actions and alternatives in a compact menu that works with keyboard and touch. Escape closes the menu and returns focus. Opening the menu leaves the passage in place.
 - [x] **Preserve authorship.** Keep **Writing as** in the composer and **You** on past player turns. The message contract stores a role and content. Historical persona names would need a per-turn snapshot. SillyTavern retains the original attribution when a persona changes mid-chat. [Message contract](backend/src/chat_message/schemas.py) · [SillyTavern Personas](https://docs.sillytavern.app/usage/core-concepts/personas/)
 - [x] **Chat Style setting.** Offer Chronicle, Dialogue and Cinematic in Settings → Interface with a short description of each. The session and settings read and write the same saved preference.
+
+## Artwork-led Cinematic follow-up
+
+- [x] **UI-11 follow-up** — Use the selected scene artwork as a full-height backdrop. On wide layouts, place the main character portrait in the spare margin beside the reading column. On narrow layouts, show a compact illustrated header. Keep the same reading width, composer, and on-demand full history.
+- [x] **Preview the artwork with a representative fixture.** The Nerys mock tale uses an original [Nerys portrait](frontend/public/mock/nerys-portrait.webp) with the existing archive scene. Live tales continue to use their character art and scene artwork selection. Without a scene image, the stage uses the current theme.
+- [ ] **Default style decision.** Review the artwork-led Cinematic view in wide, narrow and image-free tales before changing the app default. Existing Chat Style choices remain available.
+
+The reference screenshot is from the RPG Companion extension for SillyTavern. Its illustration beside the transcript motivated the stage composition. The extension's RPG stats and dice belong to its own interaction model. [Original post](https://www.reddit.com/r/SillyTavernAI/comments/1o6jhfm/rpg_companion_extension_for_sillytavern/) · [RPG Companion extension](https://github.com/SpicyMarinara/rpg-companion-sillytavern)
+
+<details>
+<summary>Mock portrait prompt</summary>
+
+Generated with the built-in ImageGen tool and exported as a 660 × 880 WebP for the mock fixture.
+
+> Create one original portrait illustration to serve as the portrait for Nerys Dren, a mock character in an immersive fantasy collaborative fiction web app. Vertical portrait around 3:4, designed for both an arched portrait frame and small avatar crops. A young adult female ash-gray elf apprentice scholar, pointed ears, dark black-brown hair pinned into a loose coil, a few strands loose, dark red-brown eyes, thoughtful shy expression and strength, wearing layered charcoal and weathered navy wool robes with restrained hand-stitched gold detailing, carrying one well-worn muted russet book. Face in upper third, centered, chest and arms visible, portrait framed from waist up, clean silhouette, eye contact just off camera. On the edge of an old snowy collegiate archive, soft cool daylight and a touch of amber reflected candlelight, blurred deep blue-gray carved stone behind her, believable textures. Fantasy illustrated realism, softly painterly book-cover quality with legible details at small size. Design an original character appearance and costume. No game screenshots, no replicas of existing characters, no iconography, no text, no UI, no logo, no border. The subject should have enough space above head and beside shoulders to work within an arch.
+
+</details>
 
 ## Research and references
 

@@ -3,6 +3,8 @@ import { dateMock } from "@/mocks/utils";
 
 type Character = components["schemas"]["CharacterResponse"];
 
+export const nerysPortrait = "/mock/nerys-portrait.webp";
+
 export const characters: Character[] = [
   {
     version: 1,
@@ -437,11 +439,8 @@ export const characters: Character[] = [
     gender: "female",
     creator: "The Bannered Mare",
     ...dateMock.datePair(7, 3),
-    avatar:
-      "https://images.unsplash.com/photo-1557862921-37829c790f19?w=400&h=560&fit=crop&crop=face",
-    avatar_large:
-      "https://images.unsplash.com/photo-1557862921-37829c790f19?w=512&h=720&fit=crop&crop=face",
-    avatar_thumbnail:
-      "https://images.unsplash.com/photo-1557862921-37829c790f19?w=200&h=200&fit=crop&crop=face",
+    avatar: nerysPortrait,
+    avatar_large: nerysPortrait,
+    avatar_thumbnail: nerysPortrait,
   },
 ];

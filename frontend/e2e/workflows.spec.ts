@@ -682,6 +682,10 @@ test("anchors a chapter, returns through its index and skips the return recap", 
 
 test("focuses Cinematic on the latest exchange and exposes full history", async ({ page, api }) => {
   const tale = api.db.chats[0];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript((id) => {
+    localStorage.setItem("scene-artwork", JSON.stringify({ [id]: "archive" }));
+  }, tale.id);
   const history = api.history(tale.id);
   history.push(
     { ...history[0], id: "latest-user", role: "user", content: "I look out of the window." },
@@ -692,7 +696,21 @@ test("focuses Cinematic on the latest exchange and exposes full history", async 
   await composer.fill("A cinematic draft.");
   await page.getByLabel("Reading view").selectOption("cinematic");
   await expect(composer).toHaveValue("A cinematic draft.");
-  await expect(page.getByText("Snow falls over the courtyard.")).toBeVisible();
+  const latest = page.getByText("Snow falls over the courtyard.");
+  await expect(latest).toBeVisible();
+  const stage = page.getByRole("region", { name: tale.title!, exact: true });
+  const backdrop = stage.locator('img[src*="scene-archive"]').first();
+  const portrait = stage.locator('img:not([src*="scene-archive"])');
+  await expect(backdrop).toBeVisible();
+  await expect(portrait).toBeVisible();
+  expect((await backdrop.boundingBox())!.height).toBeGreaterThan(600);
+  const widePortrait = (await portrait.boundingBox())!;
+  expect(widePortrait.width).toBeGreaterThan(150);
+  expect(widePortrait.x + widePortrait.width).toBeLessThan((await latest.boundingBox())!.x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(async () => (await portrait.boundingBox())!.width).toBeLessThan(120);
+  await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
+  await expect(composer).toHaveValue("A cinematic draft.");
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
   await page.getByRole("button", { name: "Show history" }).click();
   await expect(page.getByText("Welcome, traveler.")).toBeVisible();

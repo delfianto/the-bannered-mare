@@ -1,4 +1,5 @@
 import type { components } from "@/api/schema";
+import { nerysPortrait } from "./characters";
 import { dateMock } from "@/mocks/utils";
 
 type Chat = components["schemas"]["ChatResponse"];
@@ -394,10 +395,8 @@ export const chats: Chat[] = [
     character: {
       id: "5770-nerys-dren",
       name: "Nerys Dren",
-      avatar:
-        "https://images.unsplash.com/photo-1557862921-37829c790f19?w=400&h=560&fit=crop&crop=face",
-      avatar_thumbnail:
-        "https://images.unsplash.com/photo-1557862921-37829c790f19?w=200&h=200&fit=crop&crop=face",
+      avatar: nerysPortrait,
+      avatar_thumbnail: nerysPortrait,
     },
     model: {
       id: "gpt-4o",
