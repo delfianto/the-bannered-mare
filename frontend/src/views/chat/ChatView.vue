@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEFAULT_PERSONA_PORTRAIT, fallbackAvatarUrl } from "@/utils/avatar";
+import { DEFAULT_PERSONA_PORTRAIT } from "@/utils/avatar";
 import { routeParam } from "@/utils/route";
 import { ref, computed, inject, nextTick, onBeforeUnmount, watch } from "vue";
 import { useElementBounding, useElementSize, useLocalStorage } from "@vueuse/core";
@@ -191,7 +191,7 @@ watch([activeSessionId, sessionsLoading], async ([id, loading], _, onCleanup) =>
 const characterAvatar = computed(() => {
   const char = activeSession.value?.character;
   if (!char) return "";
-  return char.avatar_thumbnail || char.avatar || fallbackAvatarUrl(char.name, 80);
+  return char.avatar_thumbnail || char.avatar || undefined;
 });
 
 const { replySuggestionsEnabled, autoGenerateTones } = useSuggestionSettings();

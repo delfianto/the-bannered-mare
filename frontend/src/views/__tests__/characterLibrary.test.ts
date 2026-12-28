@@ -103,7 +103,8 @@ it("restores gallery position and saves it when entering a character", async () 
     await vi.waitFor(() => expect(panel.scrollTop).toBe(300));
     const card = wrapper.findComponent(CharacterCard);
     await card.get("img").trigger("error");
-    expect((card.get("img").element as HTMLImageElement).style.display).toBe("none");
+    expect(card.find("img").exists()).toBe(false);
+    expect(card.getComponent({ name: "CharacterAvatar" }).text()).toMatch(/^[\p{L}]{1,2}$/u);
     panel.scrollTop = 420;
     await card.get("button").trigger("click");
     await vi.waitFor(() => expect(router.currentRoute.value.params.id).toBe(db.characters[0].id));

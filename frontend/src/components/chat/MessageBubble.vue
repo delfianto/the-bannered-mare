@@ -2,6 +2,7 @@
 import { ref, computed, nextTick, useId } from "vue";
 import { recoverPersonaPortrait } from "@/utils/avatar";
 import type { Message } from "@/types/chat";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import NarrativeText from "./NarrativeText.vue";
 import QuillTypingIndicator from "./QuillTypingIndicator.vue";
 
@@ -147,11 +148,11 @@ function handleEditKeydown(e: KeyboardEvent) {
         : ['mx-auto flex gap-3', isUser && 'flex-row-reverse']
     "
   >
-    <img
-      v-if="!chronicle && !isUser && characterAvatar && !turnPortrait"
+    <CharacterAvatar
+      v-if="!chronicle && !isUser && characterName && !turnPortrait"
       :src="characterAvatar"
-      alt=""
-      class="mt-1 hidden size-9 shrink-0 rounded-full object-cover sm:block"
+      :name="characterName"
+      class="mt-1 size-9 shrink-0 rounded-full max-sm:hidden"
     />
 
     <div

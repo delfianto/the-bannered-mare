@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { watch } from "vue";
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import { useCharacter } from "@/composables/useCharacter";
 import CollapsibleField from "@/components/discover/CollapsibleField.vue";
 
@@ -17,14 +17,6 @@ watch(
   },
   { immediate: true },
 );
-
-function portraitSrc(): string {
-  const c = fullCharacter.value;
-  if (!c) return "";
-  // Large tier (<=512px): the drawer portrait renders a few hundred px wide, so
-  // the large avatar stays sharp while far lighter than the original.
-  return c.avatar_large || c.avatar || fallbackAvatarUrl(c.name, 400);
-}
 
 function genderLabel(): string {
   const c = fullCharacter.value;
@@ -43,10 +35,11 @@ function genderLabel(): string {
     <div v-else-if="fullCharacter" class="space-y-4">
       <!-- Portrait -->
       <div class="overflow-hidden rounded-xl border bg-base-100/50">
-        <img
-          :src="portraitSrc()"
-          :alt="fullCharacter.name"
-          class="aspect-3/4 w-full object-cover object-top"
+        <CharacterAvatar
+          :src="fullCharacter.avatar_large || fullCharacter.avatar"
+          :name="fullCharacter.name"
+          class="aspect-3/4 w-full text-5xl"
+          image-class="object-top"
         />
       </div>
 

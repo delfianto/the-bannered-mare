@@ -86,7 +86,8 @@ it.each(["others", null])(
     await flushPromises();
     expect(wrapper.text()).toContain(char.name);
     if (gender) expect(wrapper.text()).toContain("Nonbinary");
-    expect(wrapper.get("img").attributes("src")).toBeTruthy();
+    expect(wrapper.find("img").exists()).toBe(false);
+    expect(wrapper.getComponent({ name: "CharacterAvatar" }).text()).toMatch(/^[\p{L}]{1,2}$/u);
   },
 );
 

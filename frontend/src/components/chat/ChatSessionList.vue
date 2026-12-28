@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { Chat } from "@/types/chat";
@@ -31,14 +31,6 @@ const filtered = computed(() => {
 
 function timeAgo(dateStr: string): string {
   return timeAgoUtil(dateStr, t);
-}
-
-function avatarSrc(chat: Chat): string {
-  return (
-    chat.character.avatar_thumbnail ||
-    chat.character.avatar ||
-    fallbackAvatarUrl(chat.character.name, 80)
-  );
 }
 </script>
 
@@ -82,9 +74,9 @@ function avatarSrc(chat: Chat): string {
 
         <!-- Avatar -->
         <div class="relative mt-0.5 shrink-0">
-          <img
-            :src="avatarSrc(session)"
-            alt=""
+          <CharacterAvatar
+            :src="session.character.avatar_thumbnail || session.character.avatar"
+            :name="session.character.name"
             class="size-9 rounded-full object-cover ring-1 ring-border"
           />
         </div>

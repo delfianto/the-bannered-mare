@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import { previewText } from "@/utils/characterPreview";
 import { useRouter } from "vue-router";
 import type { Character } from "@/types/discover";
@@ -25,16 +25,6 @@ function handleClick() {
     router.push(`/characters/${props.character.id}`);
   }
 }
-
-function avatarSrc(): string {
-  // Large tier: full 3:4 portrait shown at ~card width. The large avatar keeps
-  // it sharp while being far lighter than serving the original to a whole grid.
-  return (
-    props.character.avatar_large ||
-    props.character.avatar ||
-    fallbackAvatarUrl(props.character.name, 400)
-  );
-}
 </script>
 
 <template>
@@ -47,12 +37,11 @@ function avatarSrc(): string {
       @click="handleClick"
     >
       <span class="relative block aspect-3/4 overflow-hidden rounded-t-sm bg-primary/10">
-        <img
-          :src="avatarSrc()"
-          alt=""
-          loading="lazy"
-          class="size-full object-cover object-top motion-safe:transition-transform group-hover:scale-105"
-          @error="($event.currentTarget as HTMLImageElement).style.display = 'none'"
+        <CharacterAvatar
+          :src="character.avatar_large || character.avatar"
+          :name="character.name"
+          class="size-full text-5xl"
+          image-class="object-top motion-safe:transition-transform group-hover:scale-105"
         />
         <span
           v-if="selectMode"

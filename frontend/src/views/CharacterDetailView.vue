@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import { formatDate as fmtDate } from "@/utils/date";
 import { routeParam } from "@/utils/route";
 import { ref, watch, computed } from "vue";
@@ -37,17 +37,6 @@ const greetings = computed(() =>
 const greetingIndex = ref(0);
 const greeting = computed(() => greetings.value[greetingIndex.value]);
 watch(characterId, () => (greetingIndex.value = 0));
-
-function portraitSrc(): string {
-  if (!character.value) return "";
-  // Large tier: the contained portrait card renders at a few hundred px, so the
-  // <=512px large avatar is sharp while staying far lighter than the original.
-  return (
-    character.value.avatar_large ||
-    character.value.avatar ||
-    fallbackAvatarUrl(character.value.name, 600)
-  );
-}
 
 function goBack() {
   // Retrace to wherever the user came from; fall back to the library on a cold
@@ -108,10 +97,11 @@ async function startTale() {
     </nav>
 
     <article class="grid gap-5 sm:grid-cols-[minmax(9rem,1fr)_2fr] sm:items-center">
-      <img
-        :src="portraitSrc()"
-        alt=""
-        class="aspect-3/4 w-full max-w-56 rounded-sm bg-base-200 object-cover object-top"
+      <CharacterAvatar
+        :src="character.avatar_large || character.avatar"
+        :name="character.name"
+        class="aspect-3/4 w-full max-w-56 rounded-sm bg-base-200 text-5xl"
+        image-class="object-top"
       />
       <div class="min-w-0">
         <h1 class="font-story text-4xl wrap-anywhere sm:text-5xl">{{ character.name }}</h1>

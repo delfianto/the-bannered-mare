@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { fallbackAvatarUrl } from "@/utils/avatar";
+import CharacterAvatar from "@/components/shared/CharacterAvatar.vue";
 import { previewText } from "@/utils/characterPreview";
 import { useRouter } from "vue-router";
 import type { Character } from "@/types/discover";
@@ -25,14 +25,6 @@ function handleClick() {
   } else {
     router.push(`/characters/${props.character.id}`);
   }
-}
-
-function avatarSrc(): string {
-  return (
-    props.character.avatar_thumbnail ||
-    props.character.avatar ||
-    fallbackAvatarUrl(props.character.name, 200)
-  );
 }
 
 function timeAgo(dateStr: string): string {
@@ -65,7 +57,11 @@ function timeAgo(dateStr: string): string {
 
     <!-- Thumbnail -->
     <div class="h-20 w-15 shrink-0 overflow-hidden rounded-lg">
-      <img :src="avatarSrc()" :alt="character.name" class="size-full object-cover" />
+      <CharacterAvatar
+        :src="character.avatar_thumbnail || character.avatar"
+        :name="character.name"
+        class="size-full object-cover"
+      />
     </div>
 
     <!-- Info -->
