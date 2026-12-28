@@ -9,6 +9,7 @@ operation instead of orchestrating persist-then-index itself.
 
 from src.core.config import settings
 from src.core.logging.logger_config import get_logger
+from src.rag.indexing import active_embedding_config
 from src.rag.models import DataBankEntry
 from src.rag.retrieval_service import RetrievalService
 from src.rag.service import DataBankService
@@ -74,14 +75,17 @@ class DataBankWriteService:
         """
         if self.retrieval is None:
             return
+        config_key, model_name, dimensions = active_embedding_config()
         try:
             await self.retrieval.vectorize_data_bank_entry(
                 entry_id=entry.id,
                 content=entry.content,
-                model_name=settings.rag.embedding.model,
-                dimensions=settings.rag.embedding.dimensions,
+                model_name=model_name,
+                dimensions=dimensions,
                 chunk_size=settings.rag.chunk_size,
                 chunk_overlap=settings.rag.chunk_overlap,
+                source_revision=entry.content_revision,
+                config_key=config_key,
             )
         except Exception:
             logger.warning("data_bank_vectorize_failed", entry_id=entry.id, exc_info=True)

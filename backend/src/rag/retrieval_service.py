@@ -9,6 +9,7 @@ from src.core.logging.logger_config import get_logger
 from src.core.persistence import AsyncUnitOfWork, gen_id
 from src.rag.chunker import chunk_text
 from src.rag.embedding_service import EmbeddingService
+from src.rag.indexing import active_embedding_config, embedding_config_key
 from src.rag.models import DataBankEntry, Embedding
 from src.rag.repository import DataBankRepository
 from src.rag.repository_async import AsyncEmbeddingRepository
@@ -101,6 +102,7 @@ class RetrievalService:
             search_limit = max_results
             search_threshold = threshold
 
+        default_key, default_model, default_dims = active_embedding_config()
         try:
             rows = await self.embedding_repo.search_similar(
                 query_embedding=query_vec,
@@ -110,6 +112,9 @@ class RetrievalService:
                 threshold=search_threshold,
                 epsilon=settings.rag.vchordrq_epsilon,
                 max_scan_tuples=settings.rag.vchordrq_max_scan_tuples,
+                model_name=default_model,
+                dimensions=default_dims,
+                config_key=default_key,
             )
             chunks = [
                 RetrievedChunk(
@@ -161,6 +166,39 @@ class RetrievalService:
             if score >= score_threshold
         ]
 
+    def _resolve_target_config(
+        self, model_name: str, dimensions: int, config_key: str | None
+    ) -> str:
+        if config_key is not None:
+            return config_key
+        return embedding_config_key(settings.rag.embedding.provider, model_name, dimensions)
+
+    async def _record_message_failure(
+        self, message_id: str, target_revision: int | None, error: Exception
+    ) -> None:
+        source = await self.embedding_repo.lock_message_source(message_id)
+        if source is not None and (
+            target_revision is None or source.content_revision == target_revision
+        ):
+            source.embedding_status = "failed"
+            source.embedding_error = str(error)[:500]
+            await self.uow.commit()
+        else:
+            await self.uow.rollback()
+
+    async def _record_data_bank_failure(
+        self, entry_id: str, target_revision: int | None, error: Exception
+    ) -> None:
+        source = await self.embedding_repo.lock_data_bank_source(entry_id)
+        if source is not None and (
+            target_revision is None or source.content_revision == target_revision
+        ):
+            source.embedding_status = "failed"
+            source.embedding_error = str(error)[:500]
+            await self.uow.commit()
+        else:
+            await self.uow.rollback()
+
     async def vectorize_message(
         self,
         message_id: str,
@@ -168,35 +206,58 @@ class RetrievalService:
         content: str,
         model_name: str,
         dimensions: int,
-    ) -> None:
-        """Embed and store a single message, replacing any prior embedding for it.
+        *,
+        source_revision: int | None = None,
+        config_key: str | None = None,
+    ) -> bool:
+        """Compute message vector outside the DB write txn and publish via CAS.
 
-        Delete-then-insert (mirroring ``vectorize_data_bank_entry``) gives edit and
-        regenerate correct replace semantics: a stale pre-edit vector must never
-        linger and resurface as retrieved history. The insert is skipped when
-        identical content is already embedded elsewhere in the same chat (dedup is
-        chat-scoped), but the delete still runs so this message's old vector is
-        always cleared."""
-        await self.embedding_repo.delete_by_source("message", message_id)
-
-        content_hash = _content_hash(content)
-        if not await self.embedding_repo.exists_by_hash(content_hash, "message", chat_id=chat_id):
+        Returns ``True`` when this revision was published, or ``False`` when a
+        newer revision or changed embedding config superseded it before commit.
+        """
+        target_key = self._resolve_target_config(model_name, dimensions, config_key)
+        # Compute outside any write lock or transaction so slow embeddings never
+        # hold row locks or delete the prior index on failure.
+        try:
             embeddings = await self.embedding_service.embed_documents([content])
-            entity = Embedding(
-                id=gen_id(),
-                source_type="message",
-                source_id=message_id,
-                chat_id=chat_id,
-                content_hash=content_hash,
-                content=content,
-                chunk_index=0,
-                model_name=model_name,
-                dimensions=dimensions,
-                embedding=embeddings[0],
-            )
-            await self.embedding_repo.create(entity)
+        except Exception as exc:
+            await self._record_message_failure(message_id, source_revision, exc)
+            raise
 
+        source = await self.embedding_repo.lock_message_source(message_id)
+        if source is None:
+            await self.uow.rollback()
+            return False
+
+        expected_revision = source.content_revision if source_revision is None else source_revision
+        active_key, _, _ = active_embedding_config()
+        if source.content_revision != expected_revision or (
+            config_key is not None and active_key != target_key
+        ):
+            await self.uow.rollback()
+            return False
+
+        await self.embedding_repo.delete_by_source("message", message_id)
+        entity = Embedding(
+            id=gen_id(),
+            source_type="message",
+            source_id=message_id,
+            chat_id=chat_id,
+            content_hash=_content_hash(content),
+            content=content,
+            chunk_index=0,
+            model_name=model_name,
+            dimensions=dimensions,
+            source_revision=expected_revision,
+            embedding_config_key=target_key,
+            embedding=embeddings[0],
+        )
+        await self.embedding_repo.create(entity)
+        source.embedding_status = "indexed"
+        source.embedding_error = None
+        source.embedding_config_key = target_key
         await self.uow.commit()
+        return True
 
     async def vectorize_data_bank_entry(
         self,
@@ -206,16 +267,35 @@ class RetrievalService:
         dimensions: int,
         chunk_size: int = 500,
         chunk_overlap: int = 50,
-    ) -> None:
-        """Chunk, embed, and store a data bank entry."""
-        await self.embedding_repo.delete_by_source("data_bank", entry_id)
-
+        *,
+        source_revision: int | None = None,
+        config_key: str | None = None,
+    ) -> bool:
+        """Chunk and embed outside the write transaction, then publish via CAS."""
+        target_key = self._resolve_target_config(model_name, dimensions, config_key)
         chunks = chunk_text(content, max_size=chunk_size, overlap=chunk_overlap)
-        if not chunks:
-            return
+        embeddings: list[list[float]] = []
+        if chunks:
+            try:
+                embeddings = await self.embedding_service.embed_documents(chunks)
+            except Exception as exc:
+                await self._record_data_bank_failure(entry_id, source_revision, exc)
+                raise
 
-        embeddings = await self.embedding_service.embed_documents(chunks)
+        source = await self.embedding_repo.lock_data_bank_source(entry_id)
+        if source is None:
+            await self.uow.rollback()
+            return False
 
+        expected_revision = source.content_revision if source_revision is None else source_revision
+        active_key, _, _ = active_embedding_config()
+        if source.content_revision != expected_revision or (
+            config_key is not None and active_key != target_key
+        ):
+            await self.uow.rollback()
+            return False
+
+        await self.embedding_repo.delete_by_source("data_bank", entry_id)
         for idx, (chunk, vec) in enumerate(zip(chunks, embeddings, strict=True)):
             entity = Embedding(
                 id=gen_id(),
@@ -227,11 +307,87 @@ class RetrievalService:
                 chunk_index=idx,
                 model_name=model_name,
                 dimensions=dimensions,
+                source_revision=expected_revision,
+                embedding_config_key=target_key,
                 embedding=vec,
             )
             await self.embedding_repo.create(entity)
 
+        source.embedding_status = "indexed"
+        source.embedding_error = None
+        source.embedding_config_key = target_key
         await self.uow.commit()
+        return True
+
+    async def reindex_pending_and_stale(self, *, limit_per_type: int = 200) -> dict[str, int]:
+        """Retry pending/failed rows and rebuild rows from older embedding configs."""
+        config_key, model_name, dimensions = active_embedding_config()
+        messages = await self.embedding_repo.list_messages_needing_index(
+            config_key, limit=limit_per_type
+        )
+        entries = await self.embedding_repo.list_data_bank_needing_index(
+            config_key, limit=limit_per_type
+        )
+        # Snapshot scalar fields before releasing the read transaction so later
+        # iterations never touch expired ORM attributes.
+        message_items = [(m.id, m.chat_id, m.content, m.content_revision) for m in messages]
+        entry_items = [(e.id, e.content, e.content_revision) for e in entries]
+        await self.uow.release_read()
+
+        counts = {"messages_indexed": 0, "data_bank_indexed": 0, "skipped_stale": 0, "failed": 0}
+        for msg_id, chat_id, content, content_revision in message_items:
+            try:
+                published = await self.vectorize_message(
+                    message_id=msg_id,
+                    chat_id=chat_id,
+                    content=content,
+                    model_name=model_name,
+                    dimensions=dimensions,
+                    source_revision=content_revision,
+                    config_key=config_key,
+                )
+                if published:
+                    counts["messages_indexed"] += 1
+                else:
+                    counts["skipped_stale"] += 1
+            except Exception:
+                logger.warning("message_reindex_failed", message_id=msg_id, exc_info=True)
+                counts["failed"] += 1
+
+        for entry_id, content, content_revision in entry_items:
+            try:
+                published = await self.vectorize_data_bank_entry(
+                    entry_id=entry_id,
+                    content=content,
+                    model_name=model_name,
+                    dimensions=dimensions,
+                    chunk_size=settings.rag.chunk_size,
+                    chunk_overlap=settings.rag.chunk_overlap,
+                    source_revision=content_revision,
+                    config_key=config_key,
+                )
+                if published:
+                    counts["data_bank_indexed"] += 1
+                else:
+                    counts["skipped_stale"] += 1
+            except Exception:
+                logger.warning("data_bank_reindex_failed", entry_id=entry_id, exc_info=True)
+                counts["failed"] += 1
+
+        return counts
+
+    def with_async_session(self, session: object) -> RetrievalService:
+        """Return a sibling RetrievalService bound to a fresh background AsyncSession."""
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        assert isinstance(session, AsyncSession)
+        return RetrievalService(
+            embedding_service=self.embedding_service,
+            embedding_repo=AsyncEmbeddingRepository(session),
+            data_bank_repo=self.data_bank_repo,
+            rerank_service=self.rerank_service,
+            release_read_transactions=self._release_read_transactions,
+        )
 
     async def remove_embeddings(self, source_type: str, source_id: str) -> None:
         """Delete all stored embeddings for a source (e.g. a removed data-bank entry)."""

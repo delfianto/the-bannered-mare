@@ -73,6 +73,10 @@ class AlternativesService:
             )
         )
 
+        if target.content != new_content:
+            target.content_revision += 1
+            target.embedding_status = "pending"
+            target.embedding_error = None
         target.content = new_content
         target.token_count = token_count
         target.token_count_tokenizer = tokenizer_name
@@ -87,6 +91,9 @@ class AlternativesService:
             message.token_count_hash = target.token_count_hash
             message.reasoning_content = target.reasoning_content
             message.active_index = target.active_index
+            message.content_revision = target.content_revision
+            message.embedding_status = target.embedding_status
+            message.embedding_error = target.embedding_error
         if commit:
             await self.uow.commit()
 
@@ -112,6 +119,10 @@ class AlternativesService:
             raise NotFoundError(
                 f"Alternative '{alternative_id}' not found for message '{message_id}'"
             )
+        if message.content != alt.content:
+            message.content_revision += 1
+            message.embedding_status = "pending"
+            message.embedding_error = None
         message.content = alt.content
         message.token_count = alt.token_count
         # Invalidate tokenizer metadata so prompt budgeting recounts for the active model.

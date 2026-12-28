@@ -35,6 +35,7 @@ from src.core.schemas import PaginatedResponse, PaginationMeta
 from src.core.tokenization import Tokenizer, get_tokenizer, narrative_digest
 from src.lore.service import LoreService
 from src.prompt_template.prompt_builder import PromptBuilder
+from src.rag.indexing import active_embedding_config, schedule_index_task
 from src.rag.retrieval_service import RetrievalService
 
 logger = get_logger(__name__)
@@ -93,35 +94,59 @@ class ChatMessageService:
             async_session_factory=async_session_factory,
         )
 
-    async def _vectorize(self, message: Message) -> None:
-        """Embed and store a message for RAG (best-effort)."""
-        if self.retrieval_service is None or not settings.rag.vectorize_messages:
-            return
-        try:
-            await self.retrieval_service.vectorize_message(
-                message_id=message.id,
-                chat_id=message.chat_id,
-                content=message.content,
-                model_name=settings.rag.embedding.model,
-                dimensions=settings.rag.embedding.dimensions,
-            )
-        except Exception:
-            logger.warning("message_vectorize_failed", message_id=message.id, exc_info=True)
+    def _build_index_session_factory(self) -> async_sessionmaker[AsyncSession] | None:
+        return self.coordinator._build_session_factory()  # pyright: ignore[reportPrivateUsage]
 
-    async def _vectorize_snapshot(self, message_id: str, chat_id: str, content: str) -> None:
-        """Embed and store a user turn from its detached snapshot."""
-        if self.retrieval_service is None or not settings.rag.vectorize_messages:
+    def _schedule_vectorize(
+        self, message_id: str, chat_id: str, content: str, content_revision: int
+    ) -> None:
+        """Schedule message embedding off the foreground completion/SSE path."""
+        retrieval = self.retrieval_service
+        if retrieval is None or not settings.rag.vectorize_messages:
             return
-        try:
-            await self.retrieval_service.vectorize_message(
-                message_id=message_id,
-                chat_id=chat_id,
-                content=content,
-                model_name=settings.rag.embedding.model,
-                dimensions=settings.rag.embedding.dimensions,
-            )
-        except Exception:
-            logger.warning("message_vectorize_failed", message_id=message_id, exc_info=True)
+        config_key, model_name, dimensions = active_embedding_config()
+        session_factory = self._build_index_session_factory()
+
+        async def _run() -> None:
+            try:
+                if session_factory is not None and isinstance(retrieval, RetrievalService):
+                    async with session_factory() as bg_session:
+                        bg_service = retrieval.with_async_session(bg_session)
+                        await bg_service.vectorize_message(
+                            message_id=message_id,
+                            chat_id=chat_id,
+                            content=content,
+                            model_name=model_name,
+                            dimensions=dimensions,
+                            source_revision=content_revision,
+                            config_key=config_key,
+                        )
+                else:
+                    await retrieval.vectorize_message(
+                        message_id=message_id,
+                        chat_id=chat_id,
+                        content=content,
+                        model_name=model_name,
+                        dimensions=dimensions,
+                        source_revision=content_revision,
+                        config_key=config_key,
+                    )
+            except Exception:
+                logger.warning("message_vectorize_failed", message_id=message_id, exc_info=True)
+
+        schedule_index_task(_run())
+
+    async def _vectorize(self, message: Message) -> None:
+        """Schedule indexing for a message without delaying foreground completion."""
+        self._schedule_vectorize(
+            message.id, message.chat_id, message.content, message.content_revision
+        )
+
+    async def _vectorize_snapshot(
+        self, message_id: str, chat_id: str, content: str, content_revision: int = 1
+    ) -> None:
+        """Schedule indexing for a user turn from its detached snapshot."""
+        self._schedule_vectorize(message_id, chat_id, content, content_revision)
 
     async def _get_chat_by_id(self, chat_id: str) -> Chat:
         """Get a chat with all relations or raise 404."""
@@ -303,6 +328,10 @@ class ChatMessageService:
             raise NotFoundError(f"Message '{message_id}' not found in chat '{chat_id}'")
 
         tokenizer = await to_thread.run_sync(self._tokenizer, chat)
+        if message.content != content:
+            message.content_revision += 1
+            message.embedding_status = "pending"
+            message.embedding_error = None
         message.content = content
         message.token_count = tokenizer.count(content)
         message.token_count_tokenizer = tokenizer.name
@@ -336,7 +365,10 @@ class ChatMessageService:
 
         if plan.user_message_snapshot is not None:
             await self._vectorize_snapshot(
-                plan.user_message_snapshot.id, plan.chat_id, plan.user_message_snapshot.content
+                plan.user_message_snapshot.id,
+                plan.chat_id,
+                plan.user_message_snapshot.content,
+                plan.user_message_snapshot.content_revision,
             )
         return created
 
@@ -370,7 +402,10 @@ class ChatMessageService:
 
         if plan.user_message_snapshot is not None:
             await self._vectorize_snapshot(
-                plan.user_message_snapshot.id, plan.chat_id, plan.user_message_snapshot.content
+                plan.user_message_snapshot.id,
+                plan.chat_id,
+                plan.user_message_snapshot.content,
+                plan.user_message_snapshot.content_revision,
             )
 
     async def regenerate(self, chat_id: str) -> Message:

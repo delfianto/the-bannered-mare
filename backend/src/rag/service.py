@@ -55,8 +55,14 @@ class DataBankService(BaseCrudService[DataBankEntry, DataBankRepository]):
     ) -> DataBankEntry:
         """Update an existing data bank entry (skip-on-None: only provided fields change)."""
         entry = self.get_by_id(entry_id)
+        content_changed = content is not None and content != entry.content
         patch = {"name": name, "content": content, "scope": scope}
         apply_update(entry, {k: v for k, v in patch.items() if v is not None}, _EDITABLE)
+        if content_changed:
+            # Bump revision before committing so superseded embeddings become ineligible immediately.
+            entry.content_revision += 1
+            entry.embedding_status = "pending"
+            entry.embedding_error = None
         updated = self.repo.update(entry)
         self.uow.commit()
         return updated

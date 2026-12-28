@@ -5944,6 +5944,28 @@
         }
       }
     },
+    "/api/rag/reindex": {
+      "post": {
+        "tags": [
+          "rag"
+        ],
+        "summary": "Reindex",
+        "description": "Retry pending/failed embeddings and rebuild rows from older model configs.",
+        "operationId": "reindex_api_rag_reindex_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReindexResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rag/status": {
       "get": {
         "tags": [
@@ -11567,6 +11589,35 @@
         ],
         "title": "RagStatusResponse",
         "description": "RAG system status and embedding/rerank configuration."
+      },
+      "ReindexResponse": {
+        "properties": {
+          "messages_indexed": {
+            "type": "integer",
+            "title": "Messages Indexed"
+          },
+          "data_bank_indexed": {
+            "type": "integer",
+            "title": "Data Bank Indexed"
+          },
+          "skipped_stale": {
+            "type": "integer",
+            "title": "Skipped Stale"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "messages_indexed",
+          "data_bank_indexed",
+          "skipped_stale",
+          "failed"
+        ],
+        "title": "ReindexResponse",
+        "description": "Summary of a recoverable RAG reindex / model-switch rebuild run."
       },
       "RerankStatus": {
         "properties": {

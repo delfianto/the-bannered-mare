@@ -17,16 +17,19 @@ import pytest
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session
+from src.core.persistence.enums import MessageRole
 from src.core.persistence.models import (
     Character,
     Chat,
     Embedding,
+    Message,
     ModelFamily,
     PromptTemplate,
     Provider,
 )
 from src.fixtures.service import seed_database
 from src.rag.embedding_service import EmbeddingService
+from src.rag.indexing import active_embedding_config
 from src.rag.models import DataBankEntry
 from src.rag.repository import DataBankRepository
 from src.rag.repository_async import AsyncEmbeddingRepository
@@ -46,16 +49,24 @@ def _pad(prefix: list[float]) -> list[float]:
 
 
 def _embedding(
-    source_id: str, vec: list[float], content: str, source_type: str = "message"
+    source_id: str,
+    vec: list[float],
+    content: str,
+    source_type: str = "message",
+    *,
+    source_revision: int = 1,
 ) -> Embedding:
+    cfg_key, model_name, dims = active_embedding_config()
     return Embedding(
         source_type=source_type,
         source_id=source_id,
         content_hash=abs(hash(content)) % (10**15),
         content=content,
         chunk_index=0,
-        model_name="test-model",
-        dimensions=len(vec),
+        model_name=model_name,
+        dimensions=dims,
+        source_revision=source_revision,
+        embedding_config_key=cfg_key,
         embedding=vec,
     )
 
@@ -94,13 +105,13 @@ def test_vectorchord_extension_and_schema(pg_sync_session: Session) -> None:
 
 @pytest.mark.asyncio
 async def test_pgvector_search_ranking(pg_async_session: AsyncSession) -> None:
-    """Real VectorChord cosine search ranks by closeness and honours the threshold.
-
-    Uses data-bank embeddings (scoped by ``source_id``) so no chat/message FK rows
-    are needed — the cosine ranking under test is source-type agnostic.
-    """
+    """Real VectorChord cosine search ranks by closeness and honours the threshold."""
     repo = AsyncEmbeddingRepository(pg_async_session)
     entry_id = "itdbrank1"
+    pg_async_session.add(
+        DataBankEntry(id=entry_id, name="rank", content="near", scope="global", content_revision=1)
+    )
+    await pg_async_session.flush()
     await repo.create(_embedding(entry_id, _pad([1.0, 0.0, 0.0, 0.0]), "near", "data_bank"))
     await repo.create(_embedding(entry_id, _pad([0.8, 0.2, 0.0, 0.0]), "mid", "data_bank"))
     await repo.create(_embedding(entry_id, _pad([0.0, 0.0, 0.0, 1.0]), "far", "data_bank"))
@@ -128,9 +139,11 @@ async def test_retrieval_service_mocked_embeddings(
     global data-bank entry (resolved by scope, matched by source_id)."""
     repo = AsyncEmbeddingRepository(pg_async_session)
     data_bank_repo = DataBankRepository(pg_sync_session)
-    entry = data_bank_repo.create(
-        DataBankEntry(name="keep-lore", content="the dragon guards the keep", scope="global")
+    entry = DataBankEntry(
+        name="keep-lore", content="the dragon guards the keep", scope="global", content_revision=1
     )
+    pg_async_session.add(entry)
+    await pg_async_session.flush()
     await repo.create(
         _embedding(entry.id, _pad([1.0, 0.0, 0.0, 0.0]), "the dragon guards the keep", "data_bank")
     )
@@ -138,6 +151,7 @@ async def test_retrieval_service_mocked_embeddings(
 
     mock_embed = EmbeddingService.__new__(EmbeddingService)
     mock_embed.embed_query = AsyncMock(return_value=_pad([1.0, 0.0, 0.0, 0.0]))
+    data_bank_repo.find_by_scope = lambda scope, **kw: [entry] if scope == "global" else []  # type: ignore[method-assign]
 
     service = RetrievalService(mock_embed, repo, data_bank_repo)
     results = await service.retrieve(
@@ -194,10 +208,15 @@ async def test_message_embeddings_scoped_by_chat(pg_async_session: AsyncSession)
     pg_async_session.add_all([chat_a, chat_b])
     await pg_async_session.flush()
 
+    msg_a = Message(chat_id=chat_a.id, role=MessageRole.USER, content="alpha history")
+    msg_b = Message(chat_id=chat_b.id, role=MessageRole.USER, content="beta history")
+    pg_async_session.add_all([msg_a, msg_b])
+    await pg_async_session.flush()
+
     repo = AsyncEmbeddingRepository(pg_async_session)
-    emb_a = _embedding("msg-a", _pad([1.0, 0.0, 0.0, 0.0]), "alpha history", "message")
+    emb_a = _embedding(msg_a.id, _pad([1.0, 0.0, 0.0, 0.0]), "alpha history", "message")
     emb_a.chat_id = chat_a.id
-    emb_b = _embedding("msg-b", _pad([1.0, 0.0, 0.0, 0.0]), "beta history", "message")
+    emb_b = _embedding(msg_b.id, _pad([1.0, 0.0, 0.0, 0.0]), "beta history", "message")
     emb_b.chat_id = chat_b.id
     await repo.create(emb_a)
     await repo.create(emb_b)
@@ -221,6 +240,10 @@ async def test_search_threshold_equality_edge(pg_async_session: AsyncSession) ->
     """A hit whose similarity exactly equals the threshold is kept (the `>=` boundary)."""
     repo = AsyncEmbeddingRepository(pg_async_session)
     entry_id = "itedge1"
+    pg_async_session.add(
+        DataBankEntry(id=entry_id, name="edge", content="identical", scope="global")
+    )
+    await pg_async_session.flush()
     await repo.create(_embedding(entry_id, _pad([1.0, 0.0, 0.0, 0.0]), "identical", "data_bank"))
     await repo.create(_embedding(entry_id, _pad([0.0, 1.0, 0.0, 0.0]), "orthogonal", "data_bank"))
     await pg_async_session.flush()

@@ -182,6 +182,9 @@ class TestChatMessageService:
             mock_gateway_class.return_value = mock_client
             await service.send_message(chat.id, "Hello")
 
+        from src.rag.indexing import flush_index_tasks
+
+        await flush_index_tasks()
         assert retrieval.vectorize_message.await_count == 2
         indexed = {call.kwargs["content"] for call in retrieval.vectorize_message.await_args_list}
         assert indexed == {"Hello", "A reply."}

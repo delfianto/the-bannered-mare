@@ -1,10 +1,12 @@
 """Async data access layer for Embedding entities (vector queries)"""
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.logging.logger_config import get_logger
 from src.core.persistence import AsyncBaseRepository
+from src.core.persistence.models import DataBankEntry, Message
+from src.rag.indexing import active_embedding_config
 from src.rag.models import Embedding
 
 logger = get_logger(__name__)
@@ -66,6 +68,68 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         await self.db.execute(stmt)
         await self.db.flush()
 
+    async def lock_message_source(self, message_id: str) -> Message | None:
+        """Lock a message row on PostgreSQL for compare-and-swap embedding publication."""
+        stmt = (
+            select(Message)
+            .where(Message.id == message_id)
+            .execution_options(populate_existing=True)
+        )
+        if self.db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def lock_data_bank_source(self, entry_id: str) -> DataBankEntry | None:
+        """Lock a data-bank entry row on PostgreSQL for compare-and-swap publication."""
+        stmt = (
+            select(DataBankEntry)
+            .where(DataBankEntry.id == entry_id)
+            .execution_options(populate_existing=True)
+        )
+        if self.db.get_bind().dialect.name == "postgresql":
+            stmt = stmt.with_for_update()
+        result = await self.db.execute(stmt)
+        return result.scalars().first()
+
+    async def list_messages_needing_index(
+        self, config_key: str, *, limit: int = 200
+    ) -> list[Message]:
+        """Messages that are pending, failed, or indexed under a different embedding config."""
+        stmt = (
+            select(Message)
+            .where(
+                or_(
+                    Message.embedding_status.in_(("pending", "failed")),
+                    Message.embedding_config_key.is_(None),
+                    Message.embedding_config_key != config_key,
+                )
+            )
+            .order_by(Message.created_at.asc())
+            .limit(limit)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list_data_bank_needing_index(
+        self, config_key: str, *, limit: int = 200
+    ) -> list[DataBankEntry]:
+        """Data-bank entries that are pending, failed, or indexed under a different config."""
+        stmt = (
+            select(DataBankEntry)
+            .where(
+                or_(
+                    DataBankEntry.embedding_status.in_(("pending", "failed")),
+                    DataBankEntry.embedding_config_key.is_(None),
+                    DataBankEntry.embedding_config_key != config_key,
+                )
+            )
+            .order_by(DataBankEntry.created_at.asc())
+            .limit(limit)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def search_similar(
         self,
         query_embedding: list[float],
@@ -75,41 +139,48 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         threshold: float,
         epsilon: float | None = None,
         max_scan_tuples: int | None = None,
+        *,
+        model_name: str | None = None,
+        dimensions: int | None = None,
+        config_key: str | None = None,
     ) -> list[dict]:
-        """Semantic similarity search over the VectorChord vchordrq cosine index.
-
-        Ranks by the `<=>` cosine distance (`ORDER BY ... LIMIT`), the shape the
-        vchordrq index accelerates, and keeps only hits at or above `threshold`.
-        The two source types are scoped differently: message embeddings by
-        ``chat_id`` (conversation history), data-bank embeddings by their entry
-        ``source_id`` (the caller resolves the in-scope entry ids).
-
-        Args:
-            query_embedding: The query vector.
-            chat_id: Scope for message embeddings (conversation history).
-            data_bank_ids: In-scope data-bank entry ids (may be empty).
-            limit: Maximum number of results.
-            threshold: Minimum similarity score (0-1).
-            epsilon: Optional vchordrq RaBitQ recall bound (SET LOCAL).
-            max_scan_tuples: Optional vchordrq pre-filter scan cap (SET LOCAL).
-
-        Returns:
-            List of dicts with id, content, source_type, source_id, chunk_index, score.
-        """
+        """Semantic similarity search over current-revision, config-compatible vectors only."""
         await self._apply_vchordrq_tuning(epsilon, max_scan_tuples)
+
+        default_key, default_model, default_dims = active_embedding_config()
+        resolved_key = default_key if config_key is None else config_key
+        resolved_model = default_model if model_name is None else model_name
+        resolved_dims = default_dims if dimensions is None else dimensions
 
         query_vec_str = "[" + ",".join(str(v) for v in query_embedding) + "]"
 
         stmt = text("""
-            SELECT id, content, source_type, source_id, chunk_index,
-                   1 - (embedding <=> :query_vec) as score
-            FROM embeddings
+            SELECT e.id, e.content, e.source_type, e.source_id, e.chunk_index,
+                   1 - (e.embedding <=> :query_vec) AS score
+            FROM embeddings e
+            LEFT JOIN messages m
+              ON e.source_type = 'message' AND m.id = e.source_id
+            LEFT JOIN data_bank_entries d
+              ON e.source_type = 'data_bank' AND d.id = e.source_id
             WHERE (
-                (source_type = 'message' AND chat_id = :chat_id)
-                OR (source_type = 'data_bank' AND source_id = ANY(:data_bank_ids))
+                (
+                    e.source_type = 'message'
+                    AND e.chat_id = :chat_id
+                    AND m.id IS NOT NULL
+                    AND e.source_revision = m.content_revision
+                )
+                OR (
+                    e.source_type = 'data_bank'
+                    AND e.source_id = ANY(:data_bank_ids)
+                    AND d.id IS NOT NULL
+                    AND e.source_revision = d.content_revision
+                )
             )
-            AND 1 - (embedding <=> :query_vec) >= :threshold
-            ORDER BY embedding <=> :query_vec
+            AND e.embedding_config_key = :config_key
+            AND e.model_name = :model_name
+            AND e.dimensions = :dimensions
+            AND 1 - (e.embedding <=> :query_vec) >= :threshold
+            ORDER BY e.embedding <=> :query_vec
             LIMIT :limit
         """)
 
@@ -119,6 +190,9 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
                 "query_vec": query_vec_str,
                 "chat_id": chat_id,
                 "data_bank_ids": data_bank_ids,
+                "config_key": resolved_key,
+                "model_name": resolved_model,
+                "dimensions": resolved_dims,
                 "threshold": threshold,
                 "limit": limit,
             },

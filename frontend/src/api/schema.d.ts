@@ -1717,6 +1717,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/rag/reindex": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reindex
+     * @description Retry pending/failed embeddings and rebuild rows from older model configs.
+     */
+    post: operations["reindex_api_rag_reindex_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/rag/status": {
     parameters: {
       query?: never;
@@ -4104,6 +4124,20 @@ export interface components {
       /** Max Results */
       max_results: number;
       rerank: components["schemas"]["RerankStatus"];
+    };
+    /**
+     * ReindexResponse
+     * @description Summary of a recoverable RAG reindex / model-switch rebuild run.
+     */
+    ReindexResponse: {
+      /** Messages Indexed */
+      messages_indexed: number;
+      /** Data Bank Indexed */
+      data_bank_indexed: number;
+      /** Skipped Stale */
+      skipped_stale: number;
+      /** Failed */
+      failed: number;
     };
     /**
      * RerankStatus
@@ -8061,6 +8095,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reindex_api_rag_reindex_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ReindexResponse"];
         };
       };
     };

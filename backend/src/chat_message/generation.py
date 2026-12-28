@@ -224,6 +224,7 @@ class GenerationCoordinator:
                 reasoning_content=created_user.reasoning_content,
                 token_count_tokenizer=created_user.token_count_tokenizer,
                 token_count_hash=created_user.token_count_hash,
+                content_revision=created_user.content_revision,
             )
             expected_revision = chat.transcript_revision
             await self.uow.commit()
@@ -378,6 +379,10 @@ class GenerationCoordinator:
                     )
                     stored = existing
                 else:
+                    if existing.content != content:
+                        existing.content_revision += 1
+                        existing.embedding_status = "pending"
+                        existing.embedding_error = None
                     existing.content = content
                     existing.token_count = token_count
                     existing.token_count_tokenizer = plan.tokenizer.name

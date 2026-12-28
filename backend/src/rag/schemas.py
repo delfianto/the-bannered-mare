@@ -74,3 +74,12 @@ class RagStatusResponse(BaseModel):
     similarity_threshold: float
     max_results: int
     rerank: RerankStatus
+
+
+class ReindexResponse(BaseModel):
+    """Summary of a recoverable RAG reindex / model-switch rebuild run."""
+
+    messages_indexed: int
+    data_bank_indexed: int
+    skipped_stale: int
+    failed: int

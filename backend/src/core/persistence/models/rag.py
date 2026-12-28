@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import final
 
-from sqlalchemy import BigInteger, Column, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Column, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.core.persistence.models._base import BaseModel
@@ -22,6 +22,15 @@ class Embedding(BaseModel):
     """Vector embedding for semantic search (chat messages + data bank entries)"""
 
     __tablename__ = "embeddings"
+    __table_args__ = (
+        Index(
+            "ix_embeddings_source_config",
+            "source_type",
+            "source_id",
+            "embedding_config_key",
+            "source_revision",
+        ),
+    )
 
     source_type: Mapped[str] = mapped_column(
         String(20), nullable=False, index=True, comment="Source: message, data_bank"
@@ -57,6 +66,20 @@ class Embedding(BaseModel):
         String(100), nullable=False, comment="Embedding model that produced this vector"
     )
     dimensions: Mapped[int] = mapped_column(Integer, nullable=False, comment="Vector dimensions")
+    source_revision: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+        comment="Source content_revision that produced this vector",
+    )
+    embedding_config_key: Mapped[str] = mapped_column(
+        String(160),
+        nullable=False,
+        default="",
+        server_default="",
+        comment="Provider/model/dimension configuration key for compatibility filtering",
+    )
 
     # The vector column — defined conditionally based on pgvector availability.
     # Dimension is pinned (matches EmbeddingSettings.dimensions / nomic-embed-text)
@@ -93,4 +116,26 @@ class DataBankEntry(BaseModel):
         nullable=True,
         index=True,
         comment="For chat-scoped entries",
+    )
+    content_revision: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+        comment="Monotonic counter incremented when entry content changes",
+    )
+    embedding_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default="pending",
+        comment="Indexing status: pending, indexed, failed",
+    )
+    embedding_error: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="Last indexing failure message for retry diagnostics"
+    )
+    embedding_config_key: Mapped[str | None] = mapped_column(
+        String(160),
+        nullable=True,
+        comment="Embedding configuration key of the currently indexed revision",
     )

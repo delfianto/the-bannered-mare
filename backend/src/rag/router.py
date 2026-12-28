@@ -16,6 +16,7 @@ from src.rag.schemas import (
     DataBankUpdate,
     RAGSearchRequest,
     RagStatusResponse,
+    ReindexResponse,
     RerankStatus,
     RetrievedChunk,
 )
@@ -94,6 +95,14 @@ async def search(
         max_results=body.max_results,
         threshold=body.threshold,
     )
+
+
+@rag_router.post("/reindex", response_model=ReindexResponse)
+async def reindex(retrieval: RetrievalServiceDep):
+    """Retry pending/failed embeddings and rebuild rows from older model configs."""
+    if retrieval is None:
+        raise ConflictError("RAG is disabled. Set RAG__ENABLED=true to reindex.")
+    return await retrieval.reindex_pending_and_stale()
 
 
 @rag_router.get("/status", response_model=RagStatusResponse)

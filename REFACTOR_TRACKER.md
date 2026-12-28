@@ -39,13 +39,13 @@ Use `[ ]` for open work and change it to `[x]` once the fix and its verification
 
 ## Derived data and persistence
 
-- [ ] **BE-05 — Keep stale embeddings out of retrieval and make indexing recoverable**
+- [x] **BE-05 — Keep stale embeddings out of retrieval and make indexing recoverable**
 
   **Issue.** The data-bank write commits the new source text before reindexing. A PostgreSQL probe confirmed that when embedding failed, the saved entry contained `new text` but retrieval still returned `old text`. Edits and alternative switches also commit message text before vector replacement. Assistant indexing is awaited before SSE `done`, so embedding latency can delay completion after the reply is saved. Search can mix vectors from different embedding models with the same dimensions because it does not filter by model. [Data-bank writes](backend/src/rag/write_service.py#L46) · [Vector replacement](backend/src/rag/retrieval_service.py#L154) · [Vector search](backend/src/rag/repository_async.py#L103) · [Reply indexing](backend/src/chat_message/service.py#L404)
 
-  - [ ] Record source revision and embedding configuration on indexed rows. Make older revisions ineligible for retrieval as soon as the source changes. Exclude incompatible vectors when the embedding configuration changes and give existing rows a rebuild path.
-  - [ ] Compute vectors outside the database write transaction. Publish a complete replacement only if its source revision and configuration still match. Persist enough indexing state to retry after provider failure or restart and to rebuild after a model switch. Keep background indexing off the foreground reply-completion path.
-  - [ ] With PostgreSQL and VectorChord, verify that a failed reindex never retrieves superseded text, retries make the current text searchable, an older job cannot overwrite a newer revision, and a same-dimension model switch excludes old vectors. Include message edits, alternative activation, and the data-bank write path.
+  - [x] Record source revision and embedding configuration on indexed rows. Make older revisions ineligible for retrieval as soon as the source changes. Exclude incompatible vectors when the embedding configuration changes and give existing rows a rebuild path.
+  - [x] Compute vectors outside the database write transaction. Publish a complete replacement only if its source revision and configuration still match. Persist enough indexing state to retry after provider failure or restart and to rebuild after a model switch. Keep background indexing off the foreground reply-completion path.
+  - [x] With PostgreSQL and VectorChord, verify that a failed reindex never retrieves superseded text, retries make the current text searchable, an older job cannot overwrite a newer revision, and a same-dimension model switch excludes old vectors. Include message edits, alternative activation, and the data-bank write path.
 
 - [ ] **BE-06 — Make avatar replacement and deletion consistent with database commits**
 

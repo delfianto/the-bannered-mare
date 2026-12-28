@@ -90,6 +90,29 @@ class Message(BaseModel):
     chapter_location: Mapped[str | None] = mapped_column(String(120))
     chapter_time: Mapped[str | None] = mapped_column(String(120))
 
+    content_revision: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=1,
+        server_default="1",
+        comment="Monotonic counter incremented whenever visible message content changes",
+    )
+    embedding_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default="pending",
+        comment="Indexing status: pending, indexed, failed",
+    )
+    embedding_error: Mapped[str | None] = mapped_column(
+        Text, nullable=True, comment="Last indexing failure message for retry diagnostics"
+    )
+    embedding_config_key: Mapped[str | None] = mapped_column(
+        String(160),
+        nullable=True,
+        comment="Embedding configuration key of the currently indexed revision",
+    )
+
     chat: Mapped[Chat] = relationship(back_populates="messages")
     alternatives: Mapped[list[MessageAlternative]] = relationship(
         back_populates="message",
