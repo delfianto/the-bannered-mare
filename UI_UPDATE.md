@@ -439,7 +439,7 @@ The Chronicle revision removes the repeated visible character labels from replie
 
 - [x] **UI-11 follow-up** — Use the selected scene artwork as a full-height backdrop. On wide layouts, place the main character portrait in the spare margin beside the reading column. On narrow layouts, show a compact illustrated header. Keep the same reading width, composer, and on-demand full history.
 - [x] **Preview the artwork with a representative fixture.** The Nerys mock tale uses an original [Nerys portrait](frontend/public/mock/nerys-portrait.webp) with the existing archive scene. Live tales continue to use their character art and scene artwork selection. Without a scene image, the stage uses the current theme.
-- [ ] **Default style decision.** Review the artwork-led Cinematic view in wide, narrow and image-free tales before changing the app default. Existing Chat Style choices remain available.
+- [ ] **Default style decision.** Review the artwork layer and preference migration in the [illustrated turns proposal](#illustrated-turns-proposal) before choosing a new default.
 
 The reference screenshot is from the RPG Companion extension for SillyTavern. Its illustration beside the transcript motivated the stage composition. The extension's RPG stats and dice belong to its own interaction model. [Original post](https://www.reddit.com/r/SillyTavernAI/comments/1o6jhfm/rpg_companion_extension_for_sillytavern/) · [RPG Companion extension](https://github.com/SpicyMarinara/rpg-companion-sillytavern)
 
@@ -451,6 +451,23 @@ Generated with the built-in ImageGen tool and exported as a 660 × 880 WebP for 
 > Create one original portrait illustration to serve as the portrait for Nerys Dren, a mock character in an immersive fantasy collaborative fiction web app. Vertical portrait around 3:4, designed for both an arched portrait frame and small avatar crops. A young adult female ash-gray elf apprentice scholar, pointed ears, dark black-brown hair pinned into a loose coil, a few strands loose, dark red-brown eyes, thoughtful shy expression and strength, wearing layered charcoal and weathered navy wool robes with restrained hand-stitched gold detailing, carrying one well-worn muted russet book. Face in upper third, centered, chest and arms visible, portrait framed from waist up, clean silhouette, eye contact just off camera. On the edge of an old snowy collegiate archive, soft cool daylight and a touch of amber reflected candlelight, blurred deep blue-gray carved stone behind her, believable textures. Fantasy illustrated realism, softly painterly book-cover quality with legible details at small size. Design an original character appearance and costume. No game screenshots, no replicas of existing characters, no iconography, no text, no UI, no logo, no border. The subject should have enough space above head and beside shoulders to work within an arch.
 
 </details>
+
+## Illustrated turns proposal
+
+**Proposed · UI-03 / UI-11 follow-up.** Keep **Chronicle** and **Dialogue** as the reading styles. Make **Scene art** an independent on/off control beside the quick style selector, with the saved value also available in Settings → Interface. The toggle controls the backdrop and portrait treatment together. The scene artwork picker in Scene tools still chooses the image. **Focus exchange** and **Show history** control the transcript independently of artwork.
+
+SillyTavern exposes Visual Novel Mode as a toggle. Ren'Py's side images can represent the speaking character or the player character and its NVL mode supports a continuous text presentation. Use the relationship between portrait and turn without copying either interface. [SillyTavern Visual Novel Mode](https://docs.sillytavern.app/usage/user-settings/visual-novel/) · [Ren'Py side images](https://www.renpy.org/doc/html/side_image.html) · [Ren'Py dialogue and narration](https://www.renpy.org/doc/html/dialogue.html)
+
+| Reading style | Scene art off | Scene art on |
+| --- | --- | --- |
+| Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels on the latest exchange. The character portrait joins its panel at the leading edge and the player's persona portrait joins theirs at the trailing edge. Let each portrait share the corner and border of its panel with a short fade into the surface. Older turns keep compact styling. |
+| Chronicle | The continuous prose layout and its quiet player-turn markers. | Keep portrait art in the scene margin or the opening scene header. Avoid repeating large portraits on each paragraph or turn. Leave both authors' text on the same column. |
+
+### Proposed delivery checklist
+
+- [ ] **Keep text width stable.** Prototype a 42–44rem maximum outer width for illustrated Dialogue on roomy desktops, beginning with the current 32rem Cozy text measure. Use the extra width for the portrait and its frame. Reserve the illustrated card's geometry before loading its image so streaming and image decode do not rewrap the text. At narrow sizes, use a compact portrait in the speaker row with single-column prose. [WCAG reflow](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)
+- [ ] **Keep portraits readable and honest.** Blend art into the border before it reaches text, and use a solid theme surface behind the words. Verify a 4.5:1 contrast ratio for ordinary text with both light and dark art in light and dark themes. Keep names and actions legible with broken or missing art. The active character and player persona can appear in the current scene. Historical player turns retain **You** unless the original persona has been recorded for that turn. [WCAG contrast technique G18](https://www.w3.org/WAI/WCAG21/Techniques/general/G18)
+- [ ] **Preserve choices.** When retiring Cinematic as a reading style, migrate an existing Cinematic choice to Chronicle with Scene art on and the latest exchange initially in focus. Preserve existing explicit Dialogue and Chronicle preferences. Keep the focus/history control reachable with either art state. Test fresh preferences, migrated values, resize, high text size and opening tools while reading.
 
 ## Research and references
 
