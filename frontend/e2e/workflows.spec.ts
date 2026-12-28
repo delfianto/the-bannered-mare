@@ -791,7 +791,7 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
     [player, "left"],
     [reply, "right"],
   ] as const) {
-    await expect(turn.locator("img")).toHaveCSS("width", "99px");
+    await expect(turn.locator("img")).toHaveCSS("width", "135px");
     const wrapped = await turn.locator(".font-chat").evaluate((content, side) => {
       const portrait = content.querySelector("img")!.getBoundingClientRect();
       const range = document.createRange();
@@ -808,8 +808,8 @@ test("migrates Cinematic and keeps scene art, illustrated turns and history inde
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(reply.locator("img")).toHaveCSS("width", "63px");
-  await expect(player.locator("img")).toHaveCSS("width", "63px");
+  await expect(reply.locator("img")).toHaveCSS("width", "94.5px");
+  await expect(player.locator("img")).toHaveCSS("width", "94.5px");
   await expect(page.getByRole("button", { name: "Send message" })).toBeInViewport();
   await expect(composer).toHaveValue("A draft in the scene.");
   await art.click();

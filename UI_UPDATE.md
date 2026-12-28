@@ -463,7 +463,7 @@ SillyTavern exposes Visual Novel Mode as a toggle. Ren'Py's side images can repr
 
 | Reading style | Scene art off | Scene art on |
 | --- | --- | --- |
-| Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels throughout the visible transcript. A small player persona portrait sits inside the leading edge and the character portrait inside the trailing edge. The prose wraps beside each inset and returns to the full text width below it. Portraits load as their turns approach the viewport. At the default text size, each inset is 99px wide on larger screens and 63px on phones. |
+| Dialogue | Compact bubbles with the existing speaker labels. | Illustrated panels throughout the visible transcript. A small player persona portrait sits inside the leading edge and the character portrait inside the trailing edge. The prose wraps beside each inset and returns to the full text width below it. Portraits load as their turns approach the viewport. At the default text size, each inset can reach 135px on desktop and 94.5px on phones. It uses at most 30% of the prose column so narrow screens still have room for text. |
 | Chronicle | The continuous prose layout and its quiet player-turn markers. | Keep portrait art in the scene margin or the opening scene header. Avoid repeating large portraits on each paragraph or turn. Leave both authors' text on the same column. |
 
 ### Delivery checklist
