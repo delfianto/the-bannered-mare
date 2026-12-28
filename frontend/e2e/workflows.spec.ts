@@ -330,6 +330,9 @@ test("opens configuration lists directly from desktop and mobile navigation", as
   }
 
   await page.goto("/loadouts?tab=templates");
+  await expect(
+    page.getByRole("button", { name: /^(Personas|Loadouts|Templates|Fragments|Presets)$/ }),
+  ).toHaveText(["Personas", "Loadouts", "Templates", "Fragments", "Presets"]);
   await page.getByRole("button", { name: "Fragments", exact: true }).click();
   await expect(page).toHaveURL("/loadouts?tab=fragments");
   await revealNavigation();
