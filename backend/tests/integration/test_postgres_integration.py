@@ -253,3 +253,28 @@ async def test_search_returns_empty_when_no_matches(pg_async_session: AsyncSessi
     )
 
     assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_removing_source_keeps_independent_branch(pg_async_session: AsyncSession) -> None:
+    from sqlalchemy import delete
+
+    character = Character(name="Archivist")
+    pg_async_session.add(character)
+    await pg_async_session.flush()
+    source = Chat(character_id=character.id, title="Source")
+    pg_async_session.add(source)
+    await pg_async_session.flush()
+    branch = Chat(
+        character_id=character.id,
+        title="Branch",
+        parent_chat_id=source.id,
+        branch_from_message_id="source-turn",
+    )
+    pg_async_session.add(branch)
+    await pg_async_session.flush()
+    await pg_async_session.execute(delete(Chat).where(Chat.id == source.id))
+    await pg_async_session.refresh(branch)
+    assert branch.parent_chat_id is None
+    assert branch.branch_from_message_id == "source-turn"
+    assert branch.title == "Branch"

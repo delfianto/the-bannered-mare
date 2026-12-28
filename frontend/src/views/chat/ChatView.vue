@@ -24,6 +24,9 @@ import ParchmentInput from "@/components/chat/ParchmentInput.vue";
 import type { MoodChip } from "@/types/chat";
 import { useChapters, type ChapterUpdate } from "@/composables/useChapters";
 import CinematicStage from "@/components/chat/CinematicStage.vue";
+import { useTaleBranches } from "@/composables/useTaleBranches";
+import type { components } from "@/api/schema";
+import BranchEditor from "@/components/chat/BranchEditor.vue";
 import ChapterEditor from "@/components/chat/ChapterEditor.vue";
 import SceneNotes from "@/components/chat/SceneNotes.vue";
 import { listSavedPassages } from "@/composables/useBookmarks";
@@ -60,6 +63,11 @@ const notes = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 const notesOpen = ref(false);
 const chaptersEditor = ref<InstanceType<typeof NavigationDrawer> | null>(null);
 const chapterTarget = ref("");
+const branchEditor = ref<InstanceType<typeof NavigationDrawer> | null>(null);
+const branchAnchor = ref<Message>();
+const branchAlternatives = ref<components["schemas"]["AlternativeResponse"][]>([]);
+const { creating: creatingBranch, createBranch } = useTaleBranches();
+
 const {
   chapters,
   error: chaptersError,
@@ -347,6 +355,7 @@ watch(activeSessionId, () => {
   jumpRevision++;
   closeNotes();
   chaptersEditor.value?.close();
+  branchEditor.value?.close();
 });
 watch(
   [() => route.query.passage, messagesLoading, activeSession],
@@ -371,6 +380,32 @@ async function updateChapter(update: ChapterUpdate) {
   }
 }
 
+async function openBranch(id: string) {
+  const passage = messages.value.find((item) => item.id === id);
+  if (!passage) return;
+  branchAnchor.value = passage;
+  branchAlternatives.value = [];
+  branchEditor.value?.open();
+  if (passage.role === "assistant") {
+    const alternatives = await loadAlternatives(id);
+    if (branchAnchor.value === passage) branchAlternatives.value = alternatives;
+  }
+}
+
+async function submitBranch(body: components["schemas"]["ChatBranchCreate"]) {
+  const sourceId = activeSessionId.value;
+  try {
+    const branch = await createBranch(sourceId, body);
+    if (!branch) return;
+    chatSessions.value.unshift(branch);
+    if (activeSessionId.value !== sourceId) return;
+    branchEditor.value?.close();
+    selectSession(branch.id);
+  } catch {
+    toast.error(t("chat.branchFailed"));
+  }
+}
+
 async function handlePassageAction(id: string, action: string) {
   if (action === "regen") {
     if (messages.value.at(-1)?.id === id) await regenerate();
@@ -383,6 +418,8 @@ async function handlePassageAction(id: string, action: string) {
     } catch {
       toast.error(t("chat.copyFailed"));
     }
+  } else if (action === "branch") {
+    await openBranch(id);
   } else if (action === "chapter") {
     chapterTarget.value = id;
     chaptersEditor.value?.open();
@@ -696,6 +733,42 @@ async function handleEditMessage(messageId: string, content: string) {
         />
       </NavigationDrawer>
 
+      <NavigationDrawer
+        ref="branchEditor"
+        end
+        :label="t('chat.branchFromHere')"
+        @close="branchAnchor = undefined"
+      >
+        <BranchEditor
+          v-if="branchAnchor"
+          :key="branchAnchor.id"
+          :source-title="activeSession.title || t('chat.untitled')"
+          :passage="branchAnchor"
+          :alternatives="branchAlternatives"
+          :creating="creatingBranch"
+          @create="submitBranch"
+        />
+      </NavigationDrawer>
+
+      <div
+        v-if="activeSession.branch_from_message_id"
+        class="flex shrink-0 flex-wrap justify-between gap-2 border-b px-3 py-2 text-xs"
+      >
+        <span
+          >{{ t("chat.branchTimeline") }} · {{ activeSession.title || t("chat.untitled") }}</span
+        >
+        <RouterLink
+          v-if="activeSession.parent_chat_id"
+          :to="{
+            name: 'chat',
+            params: { chatId: activeSession.parent_chat_id },
+            query: { passage: activeSession.branch_from_message_id },
+          }"
+          class="text-primary hover:underline"
+          >{{ t("chat.sourceTimeline") }}</RouterLink
+        >
+      </div>
+
       <ChatDrawer
         :show="drawerOpen"
         :character="activeSession.character"
@@ -833,6 +906,7 @@ async function handleEditMessage(messageId: string, content: string) {
               :message="msg"
               :chronicle="chronicle || cinematic"
               :can-chapter="!isGenerating"
+              :can-branch="!isGenerating"
               :has-chapter="chaptersById.has(msg.id)"
               :can-bookmark="!isGenerating"
               :bookmark-pending="bookmarkPending.has(msg.id)"

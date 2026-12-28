@@ -112,6 +112,12 @@ class Chat(BaseModel):
         index=True,
         comment="Unique identifier of the character being roleplayed",
     )
+    parent_chat_id: Mapped[str | None] = mapped_column(
+        String(12),
+        ForeignKey("chats.id", ondelete="SET NULL", name="chats_parent_chat_id_fkey"),
+        index=True,
+    )
+    branch_from_message_id: Mapped[str | None] = mapped_column(String(12))
     is_bookmarked: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

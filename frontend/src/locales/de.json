@@ -297,6 +297,14 @@
     "cancelSelection": "Auswahl aufheben"
   },
   "chat": {
+    "branchFromHere": "Hier verzweigen",
+    "branchTitle": "Neuen Handlungsstrang benennen",
+    "createBranch": "Handlungsstrang erstellen",
+    "activePassage": "Aktuelle Passage",
+    "alternativeNumber": "Alternative {number}",
+    "branchFailed": "Handlungsstrang konnte nicht erstellt werden",
+    "branchTimeline": "Verzweigter Handlungsstrang",
+    "sourceTimeline": "Ursprünglichen Handlungsstrang öffnen",
     "cinematic": "Filmisch",
     "showHistory": "Verlauf anzeigen",
     "focusExchange": "Aktuellen Austausch anzeigen",

@@ -55,9 +55,20 @@ type Profile = components["schemas"]["ProfileResponse"];
 
 type TemplateFragmentResponse = components["schemas"]["TemplateFragmentResponse"];
 
+type MockBranch = { tale: Chat; messages: MockMessage[] };
+const branchKey = "mock-tale-branches";
+const storedBranches = globalThis.localStorage?.getItem(branchKey);
+const mockBranches: MockBranch[] = storedBranches
+  ? (JSON.parse(storedBranches) as MockBranch[])
+  : [];
+
+function persistMockBranches() {
+  globalThis.localStorage?.setItem(branchKey, JSON.stringify(mockBranches));
+}
+
 const db = {
   characters,
-  chats,
+  chats: [...mockBranches.map(({ tale }) => tale), ...chats],
   providers,
   allModelsMock,
   personas,
@@ -71,6 +82,31 @@ const db = {
   lorebooks,
   llmLogs,
 };
+
+function mockAlternatives(id: string) {
+  return [
+    {
+      id: `alt-1-${id}`,
+      message_id: id,
+      content:
+        "[Alternative 1] The ancient tome reveals a different path — one shrouded in mystery, where the shadows speak louder than the light.",
+      token_count: 42,
+      ordinal: 0,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    {
+      id: `alt-2-${id}`,
+      message_id: id,
+      content:
+        '[Alternative 2] She pauses, reconsidering her words. "Perhaps there is another way to interpret the runes — one the scholars overlooked."',
+      token_count: 38,
+      ordinal: 1,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+  ];
+}
 
 export const handlers = [
   // Health check
@@ -318,6 +354,12 @@ export const handlers = [
     const idx = db.chats.findIndex((c) => c.id === params.chatId);
     if (idx === -1) return new HttpResponse(null, { status: 404 });
     db.chats.splice(idx, 1);
+    const branchIndex = mockBranches.findIndex(({ tale }) => tale.id === params.chatId);
+    if (branchIndex >= 0) mockBranches.splice(branchIndex, 1);
+    for (const branch of mockBranches) {
+      if (branch.tale.parent_chat_id === params.chatId) branch.tale.parent_chat_id = null;
+    }
+    persistMockBranches();
     await delay(100);
     return new HttpResponse(null, { status: 204 });
   }),
@@ -411,6 +453,57 @@ export const handlers = [
     return HttpResponse.json(result);
   }),
 
+  http.post("/api/chats/:chatId/branches", async ({ params, request }) => {
+    const source = db.chats.find((tale) => tale.id === params.chatId);
+    if (!source) return HttpResponse.json({ detail: "Tale not found" }, { status: 404 });
+    const body = (await request.json()) as components["schemas"]["ChatBranchCreate"];
+    const existing = mockBranches.find(({ tale }) => tale.id === source.id);
+    const history =
+      existing?.messages ??
+      (await conversationCache.get(source.id)) ??
+      [...seenMessages.values()].filter((item) => item.chat_id === source.id);
+    const end = history.findIndex((message) => message.id === body.message_id);
+    if (end < 0) return HttpResponse.json({ detail: "Passage not found" }, { status: 404 });
+    const alternative = body.alternative_id
+      ? mockAlternatives(body.message_id).find((item) => item.id === body.alternative_id)
+      : undefined;
+    if (body.alternative_id && !alternative)
+      return HttpResponse.json({ detail: "Alternative not found" }, { status: 404 });
+    const id = crypto.randomUUID().slice(0, 12);
+    const timestamp = new Date().toISOString();
+    const messages = history.slice(0, end + 1).map((message, index) => ({
+      ...message,
+      id: crypto.randomUUID().slice(0, 12),
+      chat_id: id,
+      content: index === end && alternative ? alternative.content : message.content,
+      active_index: 0,
+      is_bookmarked: false,
+    }));
+    const tale: Chat = {
+      ...source,
+      id,
+      title: body.title,
+      preview: messages.at(-1)?.content.slice(0, 50),
+      created_at: timestamp,
+      updated_at: timestamp,
+      is_bookmarked: false,
+      parent_chat_id: source.id,
+      branch_from_message_id: body.message_id,
+    };
+    const existingChapters = getMockChapters();
+    const copiedChapters = existingChapters.flatMap((chapter) => {
+      const index = history.findIndex((message) => message.id === chapter.id);
+      const copy = messages[index];
+      return copy ? [{ ...chapter, id: copy.id, chat_id: id }] : [];
+    });
+    mockChapters = [...existingChapters, ...copiedChapters];
+    globalThis.localStorage?.setItem(chapterKey, JSON.stringify(mockChapters));
+    mockBranches.unshift({ tale, messages });
+    db.chats.unshift(tale);
+    persistMockBranches();
+    return HttpResponse.json(tale, { status: 201 });
+  }),
+
   // Messages endpoint with lazy loading and cursor-based pagination
   http.get("/api/chats/:chatId/messages", async ({ params, request }) => {
     const chatId = params.chatId as string;
@@ -418,6 +511,18 @@ export const handlers = [
 
     const limit = parseInt(url.searchParams.get("limit") || "10", 10);
     const cursor = url.searchParams.get("cursor") || undefined;
+
+    const branch = mockBranches.find(({ tale }) => tale.id === chatId);
+    if (branch) {
+      const reverse = [...branch.messages].reverse();
+      const from = cursor ? reverse.findIndex((message) => message.id === cursor) + 1 : 0;
+      const page = reverse.slice(from, from + limit);
+      const hasMore = from + limit < reverse.length;
+      return HttpResponse.json({
+        items: withMockBookmarks(page),
+        meta: { limit, has_more: hasMore, cursor: hasMore ? page.at(-1)?.id : null },
+      });
+    }
 
     if (!conversationCache.has(chatId)) {
       const chatExists = db.chats.find((c) => c.id === chatId);
@@ -509,7 +614,8 @@ export const handlers = [
           const send = (obj: Record<string, unknown>) =>
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
 
-          send({ type: "start", message_id: `msg-${Date.now()}` });
+          const replyId = `msg-${Date.now()}`;
+          send({ type: "start", message_id: replyId });
 
           // Simulate backend latency (retrieval + prompt build + first token) so
           // the composing animation is visible before text streams in.
@@ -535,6 +641,33 @@ export const handlers = [
             await new Promise((r) => setTimeout(r, 50));
           }
 
+          const branch = mockBranches.find(({ tale }) => tale.id === chatId);
+          if (branch) {
+            const createdAt = new Date().toISOString();
+            const reply: MockMessage = {
+              id: replyId,
+              chat_id: chatId,
+              content: text,
+              role: "assistant",
+              active_index: 0,
+              is_bookmarked: false,
+              created_at: createdAt,
+            };
+            if (regenerate && branch.messages.at(-1)?.role === "assistant") {
+              branch.messages[branch.messages.length - 1].content = text;
+            } else {
+              if (typeof body?.content === "string")
+                branch.messages.push({
+                  ...reply,
+                  id: crypto.randomUUID().slice(0, 12),
+                  content: body.content,
+                  role: "user",
+                });
+              branch.messages.push(reply);
+            }
+            branch.tale.preview = text.slice(0, 50);
+            persistMockBranches();
+          }
           send({ type: "done", finish_reason: "stop" });
           controller.close();
         },
@@ -629,28 +762,7 @@ export const handlers = [
   http.get("/api/chats/:chatId/messages/:messageId/alternatives", async ({ params }) => {
     await delay(100);
     // Return 2 mock alternatives for any message
-    return HttpResponse.json([
-      {
-        id: `alt-1-${params.messageId}`,
-        message_id: params.messageId as string,
-        content:
-          "[Alternative 1] The ancient tome reveals a different path — one shrouded in mystery, where the shadows speak louder than the light.",
-        token_count: 42,
-        ordinal: 0,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      {
-        id: `alt-2-${params.messageId}`,
-        message_id: params.messageId as string,
-        content:
-          '[Alternative 2] She pauses, reconsidering her words. "Perhaps there is another way to interpret the runes — one the scholars overlooked."',
-        token_count: 38,
-        ordinal: 1,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-    ]);
+    return HttpResponse.json(mockAlternatives(String(params.messageId)));
   }),
 
   // Activate a message alternative

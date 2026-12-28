@@ -16,6 +16,7 @@ const props = defineProps<{
   canBookmark?: boolean;
   bookmarkPending?: boolean;
   canChapter?: boolean;
+  canBranch?: boolean;
   hasChapter?: boolean;
 }>();
 
@@ -215,6 +216,13 @@ function handleEditKeydown(e: KeyboardEvent) {
                 @click="handleAction('chapter')"
               >
                 {{ $t(hasChapter ? "chat.editChapter" : "chat.addChapter") }}
+              </button>
+              <button
+                v-if="canBranch"
+                class="btn btn-ghost justify-start"
+                @click="handleAction('branch')"
+              >
+                {{ $t("chat.branchFromHere") }}
               </button>
               <time class="px-3 py-2 text-xs text-muted-foreground" :datetime="message.created_at">
                 {{ formattedTime }}

@@ -297,6 +297,14 @@
     "cancelSelection": "Cancel selection"
   },
   "chat": {
+    "branchFromHere": "Branch from here",
+    "branchTitle": "Name the new timeline",
+    "createBranch": "Create timeline",
+    "activePassage": "Current passage",
+    "alternativeNumber": "Alternative {number}",
+    "branchFailed": "Could not create timeline",
+    "branchTimeline": "Branch timeline",
+    "sourceTimeline": "Open source timeline",
     "cinematic": "Cinematic",
     "showHistory": "Show history",
     "focusExchange": "Focus on exchange",

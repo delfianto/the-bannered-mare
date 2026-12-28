@@ -132,3 +132,24 @@ class AsyncMessageRepository(AsyncBaseRepository[Message]):
         )
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
+
+    async def find_through(self, anchor: Message) -> list[Message]:
+        """Return the transcript prefix in stable chronological order."""
+        stmt = (
+            select(Message)
+            .where(
+                Message.chat_id == anchor.chat_id,
+                or_(
+                    Message.created_at < anchor.created_at,
+                    and_(Message.created_at == anchor.created_at, Message.id <= anchor.id),
+                ),
+            )
+            .order_by(Message.created_at, Message.id)
+        )
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def create_batch(self, messages: list[Message]) -> None:
+        """Add an independent transcript in a single flush."""
+        self.db.add_all(messages)
+        await self.db.flush()

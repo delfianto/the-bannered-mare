@@ -3241,6 +3241,59 @@
         }
       }
     },
+    "/api/chats/{chat_id}/branches": {
+      "post": {
+        "tags": [
+          "chats"
+        ],
+        "summary": "Branch Chat",
+        "description": "Create a new tale from a passage in the source timeline.",
+        "operationId": "branch_chat_api_chats__chat_id__branches_post",
+        "parameters": [
+          {
+            "name": "chat_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Chat Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatBranchCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chats/{chat_id}/chapters": {
       "get": {
         "tags": [
@@ -6843,6 +6896,41 @@
         "title": "ChatApplyProfile",
         "description": "Body for applying a profile (loadout) to an existing chat"
       },
+      "ChatBranchCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "message_id": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 1,
+            "title": "Message Id"
+          },
+          "alternative_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 12
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alternative Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "message_id"
+        ],
+        "title": "ChatBranchCreate",
+        "description": "Create an independent history up to and including a source turn."
+      },
       "ChatCharacterResponse": {
         "properties": {
           "id": {
@@ -7143,6 +7231,28 @@
               }
             ],
             "title": "Task Model Id"
+          },
+          "parent_chat_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Chat Id"
+          },
+          "branch_from_message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch From Message Id"
           },
           "initial_profile_name": {
             "anyOf": [

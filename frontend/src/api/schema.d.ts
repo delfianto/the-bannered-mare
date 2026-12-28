@@ -941,6 +941,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/chats/{chat_id}/branches": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Branch Chat
+     * @description Create a new tale from a passage in the source timeline.
+     */
+    post: operations["branch_chat_api_chats__chat_id__branches_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/chats/{chat_id}/chapters": {
     parameters: {
       query?: never;
@@ -2094,6 +2114,18 @@ export interface components {
       profile_id: string;
     };
     /**
+     * ChatBranchCreate
+     * @description Create an independent history up to and including a source turn.
+     */
+    ChatBranchCreate: {
+      /** Title */
+      title: string;
+      /** Message Id */
+      message_id: string;
+      /** Alternative Id */
+      alternative_id?: string | null;
+    };
+    /**
      * ChatCharacterResponse
      * @description Nested character info in chat response
      */
@@ -2202,6 +2234,10 @@ export interface components {
       persona_id?: string | null;
       /** Task Model Id */
       task_model_id?: string | null;
+      /** Parent Chat Id */
+      parent_chat_id?: string | null;
+      /** Branch From Message Id */
+      branch_from_message_id?: string | null;
       /** Initial Profile Name */
       initial_profile_name?: string | null;
       /** Last Profile Name */
@@ -6181,6 +6217,41 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ChatPromptPreviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  branch_chat_api_chats__chat_id__branches_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatBranchCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ChatResponse"];
         };
       };
       /** @description Validation Error */

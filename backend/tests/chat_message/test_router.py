@@ -497,3 +497,76 @@ async def test_chapter_anchors_and_scope(async_db_session: AsyncSession, async_t
         assert (await client.put(endpoint, json={"chapter_title": None})).status_code == 200
         assert (await client.get(chapters)).json() == []
         assert message.content == "Original words."
+
+
+@pytest.mark.asyncio
+async def test_branch_copies_prefix_and_selected_alternative_without_mutating_source(
+    async_db_session: AsyncSession, async_test_chat_id: str
+):
+    from datetime import UTC, datetime
+
+    timestamp = datetime(2026, 1, 1, tzinfo=UTC)
+    first = await _add_message(
+        async_db_session,
+        async_test_chat_id,
+        MessageRole.USER,
+        "First",
+        id="branch-one",
+        created_at=timestamp,
+    )
+    anchor = await _add_message(
+        async_db_session,
+        async_test_chat_id,
+        MessageRole.ASSISTANT,
+        "Source response",
+        id="branch-two",
+        created_at=timestamp,
+        chapter_title="A door",
+        is_bookmarked=True,
+    )
+    await _add_message(
+        async_db_session,
+        async_test_chat_id,
+        MessageRole.USER,
+        "Later source turn",
+        id="branch-z",
+        created_at=timestamp,
+    )
+    alternative = MessageAlternative(message_id=anchor.id, content="Alternate response", ordinal=1)
+    other = MessageAlternative(message_id=first.id, content="Wrong passage", ordinal=1)
+    async_db_session.add_all([alternative, other])
+    await async_db_session.commit()
+    endpoint = f"/api/chats/{async_test_chat_id}/branches"
+
+    async with _asgi_client() as client:
+        request = {"title": "New timeline", "message_id": anchor.id}
+        assert (
+            await client.post(endpoint, json={**request, "alternative_id": other.id})
+        ).status_code == 404
+        result = await client.post(endpoint, json={**request, "alternative_id": alternative.id})
+        assert result.status_code == 201
+        branch = result.json()
+        assert branch["parent_chat_id"] == async_test_chat_id
+        assert branch["branch_from_message_id"] == anchor.id
+        branch_id = branch["id"]
+        branch_path = f"/api/chats/{branch_id}"
+        original = (await client.get(f"/api/chats/{async_test_chat_id}/messages")).json()["items"]
+        assert [message["content"] for message in original] == [
+            "Later source turn",
+            "Source response",
+            "First",
+        ]
+        copied = (await client.get(f"{branch_path}/messages")).json()["items"]
+        assert [message["content"] for message in copied] == ["Alternate response", "First"]
+        assert all(not message["is_bookmarked"] for message in copied)
+        assert copied[0]["id"] != anchor.id
+        chapters = (await client.get(f"{branch_path}/chapters")).json()
+        assert chapters[0]["id"] == copied[0]["id"]
+        assert chapters[0]["chapter_title"] == "A door"
+
+        update = await client.put(
+            f"{branch_path}/messages/{copied[1]['id']}", json={"content": "A separate edit"}
+        )
+        assert update.status_code == 200
+        assert first.content == "First"
+        assert anchor.content == "Source response"

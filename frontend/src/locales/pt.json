@@ -297,6 +297,14 @@
     "cancelSelection": "Cancelar seleção"
   },
   "chat": {
+    "branchFromHere": "Criar ramo a partir daqui",
+    "branchTitle": "Nomear a nova linha do tempo",
+    "createBranch": "Criar linha do tempo",
+    "activePassage": "Trecho atual",
+    "alternativeNumber": "Alternativa {number}",
+    "branchFailed": "Não foi possível criar a linha do tempo",
+    "branchTimeline": "Ramo da história",
+    "sourceTimeline": "Abrir linha do tempo de origem",
     "cinematic": "Cinemático",
     "showHistory": "Mostrar histórico",
     "focusExchange": "Mostrar a troca atual",

@@ -15,8 +15,8 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 | P0 | Read, navigate and write comfortably on desktop and mobile | 4/4 |
 | P1 | Resume a tale, discover characters and find tools | 4/4 |
 | P2 | Consult the world and navigate longer stories | 3/3 |
-| P3 | Explore alternate histories and optional sound | 0/2 |
-| Total | All proposed work | 11/13 |
+| P3 | Explore alternate histories and optional sound | 1/2 |
+| Total | All proposed work | 12/13 |
 
 ### Delivery checklist
 
@@ -31,7 +31,7 @@ The audit and concept are complete. **P0 has been verified in the automated brow
 - [x] [UI-09](#ui-09) **P2 · M · Verified** — Scene drawer, references and saved passages. Depends on UI-03 and UI-08.
 - [x] [UI-10](#ui-10) **P2 · L · Verified** — Chapters, navigation and recaps. Depends on UI-06 and a persistence decision.
 - [x] [UI-11](#ui-11) **P2 · L · Verified** — Cinematic mode. Depends on UI-03 and UI-06.
-- [ ] [UI-12](#ui-12) **P3 · L · Discovery** — Persistent timeline branches. Requires a backend design.
+- [x] [UI-12](#ui-12) **P3 · L · Verified** — Persistent timeline branches. Requires a backend design.
 - [ ] [UI-13](#ui-13) **P3 · M · Discovery** — Optional ambience. Depends on UI-06 and cleared audio assets.
 
 **Maintenance.** S means a localized change, M spans several components or states, and L involves substantial interaction or data design. These are relative sizes. Ready work can start now. Planned work has sequencing constraints. Discovery needs a feasibility decision. Change the status to In progress when starting, or Blocked with the reason and next action. Record the owner, commit and evidence in the [delivery log](#delivery-log). Mark Verified, check the box and update the counts only after the acceptance criteria and relevant checks pass. Keep IDs stable. Record deferrals explicitly and leave unfinished items unchecked.
@@ -389,6 +389,7 @@ Append a row per change or verification pass. A milestone closes when all its de
 | 2026-12-28 | UI-09 | Codex | Verified | Saved passages commit | Added durable message bookmarks and the scene notes drawer. Browser tests verify save, reload, source jump and removal. PostgreSQL migration and drift check passed. Passage deletion remains intentionally unavailable and no location is inferred. |
 | 2026-12-28 | UI-10 | Codex | Verified | Chapter anchors commit | One chapter label per passage, ordered by the passage timeline. Chapter edits leave text intact. Returning after at least 24 hours can show the existing saved preview without new generation. Chapter browser workflow, 487 frontend tests, 1,171 backend tests and migration checks passed. |
 | 2026-12-28 | UI-11 | Codex | Verified | Cinematic view commit | Shows the latest two turns with an optional scene illustration and portrait. Full history is available on demand and opens automatically for passage links. The draft and message state are shared. 488 unit tests and 54 browser tests passed. |
+| 2026-12-28 | UI-12 | Codex | Verified | Tale branches commit | Transactionally copies the transcript and chapter labels through the chosen turn, optionally substituting a selected alternative. Preserves chapter order and model axes. Bookmarks, chat-scoped memories and subsequent turns are independent. PostgreSQL verifies parent deletion preserves the branch. Branch browser workflow, mock reload, 489 frontend and 1,172 backend unit tests passed. |
 
 ## Research and references
 

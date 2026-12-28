@@ -456,3 +456,59 @@ it("keeps cinematic history on demand and falls back when stage art fails", asyn
   await dialog().get("select").setValue("chronicle");
   localStorage.removeItem("scene-artwork");
 });
+
+it("keeps the branch form after failure and submits a selected alternate without editing the source", async () => {
+  const { db } = chatApi();
+  const source = db.chats[0];
+  const branch = {
+    ...source,
+    id: "new-branch",
+    title: "At the crossroads",
+    parent_chat_id: source.id,
+    branch_from_message_id: "assistant",
+  };
+  let reject = true;
+  const requests: unknown[] = [];
+  server.use(
+    http.get("/api/chats/:id/messages/:messageId/alternatives", () =>
+      HttpResponse.json([
+        { id: "one", ordinal: 0, content: "Welcome, traveler." },
+        { id: "two", ordinal: 1, content: "A different welcome." },
+      ]),
+    ),
+    http.post("/api/chats/:id/branches", async ({ request }) => {
+      requests.push(await request.json());
+      return reject
+        ? HttpResponse.json({ detail: "Unavailable" }, { status: 503 })
+        : HttpResponse.json(branch, { status: 201 });
+    }),
+  );
+  const { wrapper, router } = await mountView(
+    ChatView,
+    `/chats/${source.id}`,
+    "/chats/:chatId",
+    "chat",
+  );
+  await vi.waitFor(() => expect(wrapper.text()).toContain("Welcome, traveler."));
+  const drawer = new DOMWrapper(
+    document.querySelector<HTMLDialogElement>(`dialog[aria-label="${t("chat.branchFromHere")}"]`)!,
+  );
+  await button(wrapper, t("chat.branchFromHere")).trigger("click");
+  await vi.waitFor(() => expect(drawer.find("select").exists()).toBe(true));
+  await drawer.get("select").setValue("two");
+  expect(drawer.text()).toContain("A different welcome.");
+  const title = drawer.get("input");
+  await title.setValue("At the crossroads");
+  await drawer.get("form").trigger("submit");
+  await vi.waitFor(() =>
+    expect(useToastState().value.some((toast) => toast.title === t("chat.branchFailed"))).toBe(
+      true,
+    ),
+  );
+  expect(title.element.value).toBe("At the crossroads");
+  reject = false;
+  await drawer.get("form").trigger("submit");
+  await vi.waitFor(() => expect(router.currentRoute.value.params.chatId).toBe(branch.id));
+  expect(requests.at(-1)).toMatchObject({ message_id: "assistant", alternative_id: "two" });
+  expect(wrapper.text()).toContain(t("chat.branchTimeline"));
+});

@@ -392,3 +392,28 @@ test("focuses Cinematic on the latest exchange and exposes full history", async 
   await expect(page.getByText("Welcome, traveler.")).toHaveCount(0);
   expect(api.writes).toHaveLength(0);
 });
+
+test("branches from an alternative while preserving the source timeline", async ({ page, api }) => {
+  const source = api.db.chats[0];
+  const history = api.history(source.id);
+  history.push({
+    ...history[0],
+    id: "source-future",
+    role: "user",
+    content: "Only the original goes there.",
+  });
+  await page.goto(`/chats/${source.id}`);
+  await page.getByLabel("Passage actions", { exact: true }).first().click();
+  await page.getByRole("button", { name: "Branch from here" }).click();
+  await page.getByLabel("Name the new timeline").fill("The other door");
+  await page.getByRole("combobox", { name: "Alternatives", exact: true }).selectOption("alt-other");
+  await page.getByRole("button", { name: "Create timeline" }).click();
+  await expect(page.getByText("Branch timeline · The other door")).toBeVisible();
+  await expect(page.getByText("A different outcome.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Only the original goes there.")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("A different outcome.", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open source timeline" }).click();
+  await expect(page.getByText("Only the original goes there.")).toBeVisible();
+  await expect(page.getByText("Welcome, traveler.", { exact: true })).toBeVisible();
+});

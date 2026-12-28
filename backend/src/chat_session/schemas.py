@@ -1,9 +1,9 @@
 """Pydantic schemas for Chat API validation"""
 
 from datetime import datetime
-from typing import Any, ClassVar
+from typing import Annotated, Any, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from src.core.schemas import AvatarUrlMixin, BaseFilterParams
 
@@ -33,6 +33,14 @@ class ChatCreate(ChatBase):
     """Schema for creating a new chat"""
 
     pass
+
+
+class ChatBranchCreate(BaseModel):
+    """Create an independent history up to and including a source turn."""
+
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    message_id: str = Field(min_length=1, max_length=12)
+    alternative_id: str | None = Field(default=None, max_length=12)
 
 
 class ChatUpdate(BaseModel):
@@ -97,6 +105,8 @@ class ChatResponse(BaseModel):
     preset_id: str | None = None
     persona_id: str | None = None
     task_model_id: str | None = None
+    parent_chat_id: str | None = None
+    branch_from_message_id: str | None = None
     initial_profile_name: str | None = None
     last_profile_name: str | None = None
 
@@ -135,6 +145,8 @@ class ChatResponse(BaseModel):
             "preset_id": data.preset_id,
             "persona_id": data.persona_id,
             "task_model_id": data.task_model_id,
+            "parent_chat_id": data.parent_chat_id,
+            "branch_from_message_id": data.branch_from_message_id,
             "initial_profile_name": data.initial_profile_name,
             "last_profile_name": data.last_profile_name,
         }

@@ -189,6 +189,32 @@ export const test = base.extend<{ api: BrowserApi }>({
             });
           const char = api.db.characters.find((c) => path === `/api/characters/${c.id}`);
           if (char) return json(char);
+          const alternatives = path.match(
+            /^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/alternatives$/,
+          );
+          if (alternatives) {
+            const message = api
+              .history(alternatives[1])
+              .find((item) => item.id === alternatives[2]);
+            return json(
+              message
+                ? [
+                    {
+                      id: "alt-current",
+                      content: message.content,
+                      message_id: message.id,
+                      ordinal: 0,
+                    },
+                    {
+                      id: "alt-other",
+                      content: "A different outcome.",
+                      message_id: message.id,
+                      ordinal: 1,
+                    },
+                  ]
+                : [],
+            );
+          }
           const chapterList = path.match(/^\/api\/chats\/([^/]+)\/chapters$/);
           if (chapterList) return json(api.chapters.get(chapterList[1]) ?? []);
           const chatMessages = path.match(/^\/api\/chats\/([^/]+)\/messages$/);
@@ -288,6 +314,36 @@ export const test = base.extend<{ api: BrowserApi }>({
         }
         if (method === "POST" && /^\/api\/chats\/[^/]+\/messages\/suggestions$/.test(path)) {
           return json({ suggestions: ["Where does this path lead?"] });
+        }
+        const branch = path.match(/^\/api\/chats\/([^/]+)\/branches$/);
+        if (method === "POST" && branch) {
+          const source = api.db.chats.find((tale) => tale.id === branch[1]);
+          if (!source) return json({ detail: "Tale not found" }, 404);
+          const history = api.history(source.id);
+          const index = history.findIndex((message) => message.id === body.message_id);
+          if (index < 0) return json({ detail: "Passage not found" }, 404);
+          const copy = {
+            ...source,
+            id: api.nextId(),
+            title: String(body.title),
+            parent_chat_id: source.id,
+            branch_from_message_id: history[index].id,
+          };
+          api.db.chats.unshift(copy);
+          api.history(copy.id).splice(
+            0,
+            1,
+            ...history.slice(0, index + 1).map((item, i) => ({
+              ...item,
+              id: api.nextId(),
+              chat_id: copy.id,
+              content:
+                i === index && body.alternative_id === "alt-other"
+                  ? "A different outcome."
+                  : item.content,
+            })),
+          );
+          return json(copy, 201);
         }
         const chapter = path.match(/^\/api\/chats\/([^/]+)\/messages\/([^/]+)\/chapter$/);
         if (method === "PUT" && chapter) {

@@ -2,7 +2,7 @@
 
 import json
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, status
 from fastapi.responses import StreamingResponse
 
 from src.chat_message.dependencies import ChatMessageServiceDep
@@ -23,6 +23,7 @@ from src.chat_message.schemas import (
     stream_event_to_dict,
 )
 from src.chat_message.service import ChatMessageService
+from src.chat_session.schemas import ChatBranchCreate, ChatResponse
 from src.core.exceptions import ProviderException, ValidationError
 from src.core.logging.logger_config import get_logger
 from src.core.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
@@ -42,6 +43,12 @@ async def get_prompt_preview(chat_id: str, service: ChatMessageServiceDep):
     Read-only, no LLM call — powers the chat drawer's Session-info tab.
     """
     return await service.preview_prompt(chat_id)
+
+
+@preview_router.post("/branches", response_model=ChatResponse, status_code=status.HTTP_201_CREATED)
+async def branch_chat(chat_id: str, body: ChatBranchCreate, service: ChatMessageServiceDep):
+    """Create a new tale from a passage in the source timeline."""
+    return await service.branch_chat(chat_id, body)
 
 
 @preview_router.get("/chapters", response_model=list[ChapterResponse])

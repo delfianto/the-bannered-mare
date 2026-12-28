@@ -2,7 +2,7 @@
 
 import time
 from collections.abc import AsyncIterator
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
@@ -22,6 +22,7 @@ from src.chat_message.repository_async import (
 from src.chat_message.schemas import ChapterUpdate, MessageResponse, StreamEvent, SuggestionMode
 from src.chat_session.models import Chat
 from src.chat_session.repository_async import AsyncChatRepository
+from src.chat_session.schemas import ChatBranchCreate
 from src.core.config import settings
 from src.core.exceptions import NotFoundError, ProviderException, ValidationError
 from src.core.logging.logger_config import get_logger
@@ -241,6 +242,64 @@ class ChatMessageService:
                 {"role": m.get("role", ""), "content": m.get("content", "")} for m in api_messages
             ],
         }
+
+    async def branch_chat(self, chat_id: str, branch: ChatBranchCreate) -> Chat:
+        """Copy a transcript prefix without changing the source or its active alternative."""
+        source = await self._get_chat_by_id(chat_id)
+        anchor = await self.message_repo.find_by_id_in_chat(branch.message_id, chat_id)
+        if anchor is None:
+            raise NotFoundError("Branch point not found in this tale")
+
+        alternative = None
+        if branch.alternative_id:
+            alternative = (
+                await self.alt_repo.find_by_id(branch.alternative_id) if self.alt_repo else None
+            )
+            if alternative is None or alternative.message_id != anchor.id:
+                raise NotFoundError("Alternative not found for this passage")
+
+        history = await self.message_repo.find_through(anchor)
+        chat = await self.chat_repo.create(
+            Chat(
+                title=branch.title,
+                parent_chat_id=source.id,
+                branch_from_message_id=anchor.id,
+                character_id=source.character_id,
+                model_id=source.model_id,
+                model_name=source.model_name,
+                task_model_id=source.task_model_id,
+                persona_id=source.persona_id,
+                template_id=source.template_id,
+                preset_id=source.preset_id,
+                initial_profile_name=source.initial_profile_name,
+                last_profile_name=source.last_profile_name,
+                preview=(alternative.content if alternative else anchor.content)[:50],
+            )
+        )
+
+        copies: list[Message] = []
+        for passage in history:
+            selected = alternative if passage.id == anchor.id else None
+            timestamp = passage.created_at
+            # Source IDs break timestamp ties. New IDs would scramble those ties.
+            if copies and timestamp <= copies[-1].created_at:
+                timestamp = copies[-1].created_at + timedelta(microseconds=1)
+            copies.append(
+                Message(
+                    chat_id=chat.id,
+                    role=passage.role,
+                    content=selected.content if selected else passage.content,
+                    token_count=selected.token_count if selected else passage.token_count,
+                    reasoning_content=None if selected else passage.reasoning_content,
+                    chapter_title=passage.chapter_title,
+                    chapter_location=passage.chapter_location,
+                    chapter_time=passage.chapter_time,
+                    created_at=timestamp,
+                )
+            )
+        await self.message_repo.create_batch(copies)
+        await self.uow.commit()
+        return await self._get_chat_by_id(chat.id)
 
     async def list_chapters(self, chat_id: str) -> list[Message]:
         """List chapter anchors for an existing tale."""
