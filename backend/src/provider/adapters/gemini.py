@@ -38,6 +38,118 @@ _GENERATION_CONFIG_MAP: dict[str, str] = {
 _ROLE_MAP: dict[str, str] = {"assistant": "model", "user": "user"}
 
 
+def _partition_messages(
+    messages: list[dict[str, Any]],
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Split system instructions from Gemini contents entries."""
+    system_parts: list[str] = []
+    contents: list[dict[str, Any]] = []
+    for msg in messages:
+        role = msg.get("role", "user")
+        content = msg.get("content", "")
+        if role == "system":
+            system_parts.append(content)
+            continue
+        contents.append({"role": _ROLE_MAP.get(role, role), "parts": [{"text": content}]})
+    return system_parts, contents
+
+
+def _build_thinking_config(
+    model: str, parameters: dict[str, Any], minimize_reasoning: bool
+) -> dict[str, Any]:
+    """Build Gemini's mutually exclusive thinkingBudget / thinkingLevel config.
+
+    2.5 uses thinkingBudget (int tokens) and 3.x uses thinkingLevel (enum);
+    auxiliary calls minimize thinking via whichever control the family declares.
+    """
+    if minimize_reasoning:
+        if "thinking_budget" in parameters:
+            return {"thinkingBudget": 0}
+        if model.startswith(("gemini-3.8", "gemini-4")):
+            # These generations reject minimal; low is their lowest valid tier.
+            return {"thinkingLevel": "low"}
+        return {"thinkingLevel": "minimal"}
+
+    thinking_config: dict[str, Any] = {}
+    thinking_budget = parameters.get("thinking_budget")
+    if thinking_budget is not None:
+        thinking_config["thinkingBudget"] = thinking_budget
+    thinking_level = parameters.get("thinking_level")
+    if thinking_level is not None:
+        thinking_config["thinkingLevel"] = thinking_level
+    return thinking_config
+
+
+def _build_generation_config(
+    model: str, parameters: dict[str, Any], minimize_reasoning: bool
+) -> dict[str, Any]:
+    """Map provider parameters into Gemini's generationConfig payload."""
+    generation_config: dict[str, Any] = {}
+    for param_key, config_key in _GENERATION_CONFIG_MAP.items():
+        value = parameters.get(param_key)
+        if value is not None:
+            generation_config[config_key] = value
+
+    # max_tokens → maxOutputTokens fallback
+    if "maxOutputTokens" not in generation_config and "max_tokens" in parameters:
+        generation_config["maxOutputTokens"] = parameters["max_tokens"]
+
+    thinking_config = _build_thinking_config(model, parameters, minimize_reasoning)
+    if thinking_config:
+        generation_config["thinkingConfig"] = thinking_config
+
+    media_resolution = parameters.get("media_resolution")
+    if media_resolution is not None:
+        generation_config["mediaResolution"] = media_resolution
+
+    return generation_config
+
+
+def _extract_candidate_parts(parts: list[dict[str, Any]]) -> tuple[str, str]:
+    """Separate normal text and thought parts from a Gemini candidate payload."""
+    text_parts = [p.get("text", "") for p in parts if "text" in p and not p.get("thought")]
+    # Gemini 2.5+ marks thinking parts with thought: true
+    thought_parts = [p.get("text", "") for p in parts if p.get("thought")]
+    return "".join(text_parts), "".join(thought_parts)
+
+
+def _extract_usage(usage_data: dict[str, Any]) -> TokenUsage:
+    """Convert Gemini usageMetadata into normalized TokenUsage."""
+    return TokenUsage(
+        input_tokens=usage_data.get("promptTokenCount", 0),
+        output_tokens=usage_data.get("candidatesTokenCount", 0),
+        total_tokens=usage_data.get("totalTokenCount", 0),
+        cache_read_tokens=usage_data.get("cachedContentTokenCount", 0),
+    )
+
+
+def _parse_candidate_chunk(data: dict[str, Any], candidate: dict[str, Any]) -> StreamChunk | None:
+    """Parse one streaming Gemini candidate frame into a StreamChunk."""
+    parts = candidate.get("content", {}).get("parts", [])
+    raw_content, raw_reasoning = _extract_candidate_parts(parts)
+    content = raw_content or None
+    reasoning = raw_reasoning or None
+
+    raw_reason = candidate.get("finishReason")
+    finish_reason = _FINISH_REASON_MAP.get(raw_reason, raw_reason.lower()) if raw_reason else None
+    # Gemini completes in a single frame carrying finishReason + usageMetadata.
+    is_terminal = bool(raw_reason)
+
+    usage_data = data.get("usageMetadata")
+    usage = _extract_usage(usage_data) if usage_data else None
+
+    if content is None and reasoning is None and finish_reason is None and usage is None:
+        return None
+
+    return StreamChunk(
+        content=content,
+        reasoning=reasoning,
+        finish_reason=finish_reason,
+        usage=usage,
+        is_terminal=is_terminal,
+    )
+
+
 class GeminiAdapter(ProviderAdapter):
     """Adapter for the Google Gemini generateContent API."""
 
@@ -76,62 +188,13 @@ class GeminiAdapter(ProviderAdapter):
         parameters: dict[str, Any],
         minimize_reasoning: bool = False,
     ) -> dict[str, Any]:
-        system_parts: list[str] = []
-        contents: list[dict[str, Any]] = []
-
-        for msg in messages:
-            role = msg.get("role", "user")
-            content = msg.get("content", "")
-
-            if role == "system":
-                system_parts.append(content)
-                continue
-
-            gemini_role = _ROLE_MAP.get(role, role)
-            contents.append({"role": gemini_role, "parts": [{"text": content}]})
-
+        system_parts, contents = _partition_messages(messages)
         payload: dict[str, Any] = {"contents": contents}
 
         if system_parts:
             payload["systemInstruction"] = {"parts": [{"text": "\n\n".join(system_parts)}]}
 
-        generation_config: dict[str, Any] = {}
-        for param_key, config_key in _GENERATION_CONFIG_MAP.items():
-            value = parameters.get(param_key)
-            if value is not None:
-                generation_config[config_key] = value
-
-        # max_tokens → maxOutputTokens fallback
-        if "maxOutputTokens" not in generation_config and "max_tokens" in parameters:
-            generation_config["maxOutputTokens"] = parameters["max_tokens"]
-
-        # Thinking controls: 2.5 uses thinkingBudget (int tokens), 3.x uses
-        # thinkingLevel (enum). They are mutually exclusive (sending both 400s), and
-        # a family declares only one, so at most one is present.
-        thinking_config: dict[str, Any] = {}
-        thinking_budget = parameters.get("thinking_budget")
-        if thinking_budget is not None:
-            thinking_config["thinkingBudget"] = thinking_budget
-        thinking_level = parameters.get("thinking_level")
-        if thinking_level is not None:
-            thinking_config["thinkingLevel"] = thinking_level
-        # Auxiliary calls minimize thinking, expressed in whichever control the
-        # family declares (2.5: budget 0 disables; 3.x: the lowest "minimal" tier).
-        if minimize_reasoning:
-            if "thinking_budget" in parameters:
-                thinking_config = {"thinkingBudget": 0}
-            elif model.startswith(("gemini-3.8", "gemini-4")):
-                # These generations reject minimal; low is their lowest valid tier.
-                thinking_config = {"thinkingLevel": "low"}
-            else:
-                thinking_config = {"thinkingLevel": "minimal"}
-        if thinking_config:
-            generation_config["thinkingConfig"] = thinking_config
-
-        media_resolution = parameters.get("media_resolution")
-        if media_resolution is not None:
-            generation_config["mediaResolution"] = media_resolution
-
+        generation_config = _build_generation_config(model, parameters, minimize_reasoning)
         if generation_config:
             payload["generationConfig"] = generation_config
 
@@ -146,12 +209,8 @@ class GeminiAdapter(ProviderAdapter):
         candidate = candidates[0] if candidates else {}
 
         parts = candidate.get("content", {}).get("parts", [])
-        text_parts = [p.get("text", "") for p in parts if "text" in p and not p.get("thought")]
-        content = "".join(text_parts)
-
-        # Gemini 2.5+ marks thinking parts with thought: true
-        thought_parts = [p.get("text", "") for p in parts if p.get("thought")]
-        reasoning = "".join(thought_parts) or None
+        content, raw_reasoning = _extract_candidate_parts(parts)
+        reasoning = raw_reasoning or None
 
         # A prompt-level block yields no candidate at all — the reason lives under
         # promptFeedback.blockReason. Surface it as a filter terminal so it isn't
@@ -163,17 +222,10 @@ class GeminiAdapter(ProviderAdapter):
             raw_reason: str = candidate.get("finishReason") or "STOP"
             finish_reason = _FINISH_REASON_MAP.get(raw_reason, raw_reason.lower())
 
-        usage_data = data.get("usageMetadata", {})
-
         return CompletionResponse(
             content=content,
             finish_reason=finish_reason,
-            usage=TokenUsage(
-                input_tokens=usage_data.get("promptTokenCount", 0),
-                output_tokens=usage_data.get("candidatesTokenCount", 0),
-                total_tokens=usage_data.get("totalTokenCount", 0),
-                cache_read_tokens=usage_data.get("cachedContentTokenCount", 0),
-            ),
+            usage=_extract_usage(data.get("usageMetadata", {})),
             reasoning=reasoning,
             raw=data,
         )
@@ -190,42 +242,7 @@ class GeminiAdapter(ProviderAdapter):
                 return StreamChunk(finish_reason="content_filter", is_terminal=True)
             return None
 
-        candidate = candidates[0]
-        parts = candidate.get("content", {}).get("parts", [])
-        text_parts = [p.get("text", "") for p in parts if "text" in p and not p.get("thought")]
-        content = "".join(text_parts) if text_parts else None
-
-        thought_parts = [p.get("text", "") for p in parts if p.get("thought")]
-        reasoning = "".join(thought_parts) if thought_parts else None
-
-        raw_reason = candidate.get("finishReason")
-        finish_reason = None
-        is_terminal = False
-        if raw_reason:
-            finish_reason = _FINISH_REASON_MAP.get(raw_reason, raw_reason.lower())
-            # Gemini completes in a single frame carrying finishReason + usageMetadata.
-            is_terminal = True
-
-        usage = None
-        usage_data = data.get("usageMetadata")
-        if usage_data:
-            usage = TokenUsage(
-                input_tokens=usage_data.get("promptTokenCount", 0),
-                output_tokens=usage_data.get("candidatesTokenCount", 0),
-                total_tokens=usage_data.get("totalTokenCount", 0),
-                cache_read_tokens=usage_data.get("cachedContentTokenCount", 0),
-            )
-
-        if content is None and reasoning is None and finish_reason is None and usage is None:
-            return None
-
-        return StreamChunk(
-            content=content,
-            reasoning=reasoning,
-            finish_reason=finish_reason,
-            usage=usage,
-            is_terminal=is_terminal,
-        )
+        return _parse_candidate_chunk(data, candidates[0])
 
     def get_timeout(self, model: str) -> float:
         # Argon reasoning requests can take several minutes, even without long decode.
