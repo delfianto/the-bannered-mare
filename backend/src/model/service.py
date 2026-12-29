@@ -74,6 +74,60 @@ class ModelService(BaseCrudService[ModelRegistry, ModelRepository]):
             )
         return provider
 
+    def _resolve_create_identity(
+        self,
+        slug: str | None,
+        original_identifier: str | None,
+        routes: list[dict[str, Any]],
+    ) -> tuple[str, str]:
+        """Derive slug and original_identifier from the first route when omitted."""
+        first_identifier = routes[0]["model_identifier"] if routes else None
+        if not original_identifier:
+            original_identifier = first_identifier
+        if not slug and first_identifier:
+            slug = normalize_slug(first_identifier)
+        if not slug:
+            raise ValidationError("A slug or at least one route is required to create a model.")
+        if not original_identifier:
+            original_identifier = slug
+        if self.repo.find_by_slug(slug):
+            raise ConflictError(f"A model with slug '{slug}' already exists.")
+        return slug, original_identifier
+
+    def _validate_create_routes(self, routes: list[dict[str, Any]], family: ModelFamily) -> None:
+        """Validate every route up front so creation never leaves partial state."""
+        seen_providers: set[str] = set()
+        for route in routes:
+            if route["provider_id"] in seen_providers:
+                raise ValidationError("A model can have at most one route per provider.")
+            seen_providers.add(route["provider_id"])
+            self._validate_route(route["provider_id"], route["model_identifier"], family)
+
+    def _persist_routes(
+        self,
+        registry: ModelRegistry,
+        routes: list[dict[str, Any]],
+        active_provider_id: str | None,
+    ) -> None:
+        """Create initial routes and point active_route_id at the chosen (or first) route."""
+        created_routes = [
+            self.repo.add_route(
+                ModelRoute(
+                    model_registry_id=registry.id,
+                    provider_id=route["provider_id"],
+                    model_identifier=route["model_identifier"],
+                    enabled=route.get("enabled", True),
+                )
+            )
+            for route in routes
+        ]
+        if created_routes:
+            active = next(
+                (r for r in created_routes if r.provider_id == active_provider_id),
+                created_routes[0],
+            )
+            registry.active_route_id = active.id
+
     # ── Registry CRUD ────────────────────────────────────────
     def create(
         self,
@@ -93,61 +147,21 @@ class ModelService(BaseCrudService[ModelRegistry, ModelRepository]):
 
         family = self._get_family(model_family_id)
         parameter_validation.validate_parameters(parameters, family)
+        slug, original_identifier = self._resolve_create_identity(slug, original_identifier, routes)
+        self._validate_create_routes(routes, family)
 
-        # Derive identity from the first route when not given explicitly.
-        first_identifier = routes[0]["model_identifier"] if routes else None
-        if not original_identifier:
-            original_identifier = first_identifier
-        if not slug and first_identifier:
-            slug = normalize_slug(first_identifier)
-        if not slug:
-            raise ValidationError("A slug or at least one route is required to create a model.")
-        if not original_identifier:
-            original_identifier = slug
-
-        if self.repo.find_by_slug(slug):
-            raise ConflictError(f"A model with slug '{slug}' already exists.")
-
-        # Validate every route up front so we never half-create. A model has at
-        # most one route per provider.
-        seen_providers: set[str] = set()
-        for route in routes:
-            if route["provider_id"] in seen_providers:
-                raise ValidationError("A model can have at most one route per provider.")
-            seen_providers.add(route["provider_id"])
-            self._validate_route(route["provider_id"], route["model_identifier"], family)
-
-        registry = ModelRegistry(
-            slug=slug,
-            display_name=display_name,
-            original_identifier=original_identifier,
-            model_family_id=model_family_id,
-            template_id=template_id,
-            parameters=parameters,
-            enabled=enabled,
+        registry = self.repo.create(
+            ModelRegistry(
+                slug=slug,
+                display_name=display_name,
+                original_identifier=original_identifier,
+                model_family_id=model_family_id,
+                template_id=template_id,
+                parameters=parameters,
+                enabled=enabled,
+            )
         )
-        registry = self.repo.create(registry)
-
-        created_routes: list[ModelRoute] = []
-        for route in routes:
-            created_routes.append(
-                self.repo.add_route(
-                    ModelRoute(
-                        model_registry_id=registry.id,
-                        provider_id=route["provider_id"],
-                        model_identifier=route["model_identifier"],
-                        enabled=route.get("enabled", True),
-                    )
-                )
-            )
-
-        if created_routes:
-            active = next(
-                (r for r in created_routes if r.provider_id == active_provider_id),
-                created_routes[0],
-            )
-            registry.active_route_id = active.id
-
+        self._persist_routes(registry, routes, active_provider_id)
         self.uow.commit()
         self.repo.refresh(registry)
         return registry
