@@ -23,6 +23,134 @@ _STOP_REASON_MAP: dict[str, str] = {
 _ANTHROPIC_VERSION = "2023-06-01"
 
 
+def _partition_messages(messages: list[dict[str, Any]]) -> tuple[list[str], list[dict[str, Any]]]:
+    """Split leading system scaffolding from conversational turns.
+
+    Only the *leading run* of system messages goes into the cached system block.
+    A system message after the first user/assistant turn (RAG post-history,
+    post_history_instructions, depth injections) is converted in place to a
+    user turn — Anthropic's messages array only allows user/assistant, and
+    hoisting them into the system block both poisons the cache and silently
+    reorders them.
+    """
+    system_parts: list[str] = []
+    chat_messages: list[dict[str, Any]] = []
+    seen_non_system = False
+    for msg in messages:
+        if msg.get("role") == "system":
+            if not seen_non_system:
+                system_parts.append(msg.get("content", ""))
+            else:
+                chat_messages.append(
+                    {"role": "user", "content": f"[System note]\n{msg.get('content', '')}"}
+                )
+        else:
+            seen_non_system = True
+            chat_messages.append({"role": msg["role"], "content": msg.get("content", "")})
+    return system_parts, chat_messages
+
+
+def _merge_consecutive_roles(chat_messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Merge consecutive same-role messages to satisfy Anthropic's alternation rule.
+
+    The system→user conversion above can place a [System note] user turn right
+    after a user history message.
+    """
+    merged: list[dict[str, Any]] = []
+    for msg in chat_messages:
+        if merged and merged[-1]["role"] == msg["role"]:
+            merged[-1]["content"] = f"{merged[-1]['content']}\n\n{msg['content']}"
+        else:
+            merged.append({"role": msg["role"], "content": msg["content"]})
+    return merged
+
+
+def _apply_cache_breakpoints(
+    payload: dict[str, Any],
+    system_parts: list[str],
+    chat_messages: list[dict[str, Any]],
+) -> None:
+    """Attach ephemeral prompt-cache breakpoints to system scaffolding and last turn.
+
+    Two breakpoints total (system + last message) — well under Anthropic's limit
+    of 4. On the next turn the prior turns are a cache read; with block-chunked
+    eviction the window is stable between evictions.
+    """
+    if system_parts:
+        payload["system"] = [
+            {
+                "type": "text",
+                "text": "\n\n".join(system_parts),
+                "cache_control": {"type": "ephemeral"},
+            }
+        ]
+    if chat_messages:
+        last = chat_messages[-1]
+        chat_messages[-1] = {
+            "role": last["role"],
+            "content": [
+                {
+                    "type": "text",
+                    "text": last["content"],
+                    "cache_control": {"type": "ephemeral"},
+                }
+            ],
+        }
+
+
+def _apply_sampling_params(payload: dict[str, Any], parameters: dict[str, Any]) -> None:
+    """Map Anthropic token/sampling fields onto the request payload."""
+    # max_tokens is required by Anthropic.
+    payload["max_tokens"] = parameters.get("max_tokens", 4096)
+
+    # temperature and top_p are mutually exclusive on Claude 4.x (sending both
+    # 400s). Prefer temperature; only fall back to top_p when temperature is unset.
+    temp = parameters.get("temperature")
+    top_p = parameters.get("top_p")
+    if temp is not None:
+        payload["temperature"] = min(float(temp), 1.0)
+    elif top_p is not None:
+        payload["top_p"] = top_p
+
+    top_k = parameters.get("top_k")
+    if top_k is not None:
+        payload["top_k"] = top_k
+
+    stop_sequences = parameters.get("stop_sequences")
+    if stop_sequences:
+        payload["stop_sequences"] = stop_sequences
+
+
+def _apply_thinking_and_metadata(payload: dict[str, Any], parameters: dict[str, Any]) -> None:
+    """Forward explicit thinking config, adaptive-thinking effort, and metadata."""
+    # Forward any explicit thinking mode (enabled/disabled, and the adaptive
+    # mode used by the newer tiers) — not just "enabled".
+    thinking = parameters.get("thinking")
+    if isinstance(thinking, dict) and thinking.get("type"):
+        payload["thinking"] = thinking
+
+    # Adaptive-thinking effort (Opus 4.5+/Sonnet 5/Fable) rides on
+    # output_config.effort, gated by the effort beta header in build_headers.
+    effort = parameters.get("effort")
+    if effort is not None:
+        payload["output_config"] = {"effort": effort}
+
+    metadata = parameters.get("metadata")
+    if isinstance(metadata, dict) and metadata:
+        payload["metadata"] = metadata
+
+
+def _apply_minimize_reasoning(payload: dict[str, Any], model: str) -> None:
+    """Disable thinking for auxiliary calls, overriding forwarded thinking config."""
+    if model.startswith("claude-sonnet-5-5"):
+        # Sonnet 5.5 rejects disabled; between_tools is its chat-only mode.
+        payload["thinking"] = {"type": "between_tools"}
+        payload["output_config"] = {"effort": "low"}
+    else:
+        payload["thinking"] = {"type": "disabled"}
+        payload.pop("output_config", None)
+
+
 class AnthropicAdapter(ProviderAdapter):
     """Adapter for the Anthropic Messages API."""
 
@@ -53,118 +181,19 @@ class AnthropicAdapter(ProviderAdapter):
         parameters: dict[str, Any],
         minimize_reasoning: bool = False,
     ) -> dict[str, Any]:
-        system_parts: list[str] = []
-        chat_messages: list[dict[str, Any]] = []
-
-        # Only the *leading run* of system messages (the stable scaffolding) goes
-        # into the cached system block. A system message after the first
-        # user/assistant turn (RAG post-history, post_history_instructions, depth
-        # injections) is converted in place to a user turn — Anthropic's messages
-        # array only allows user/assistant, and hoisting them into the system block
-        # both poisons the cache and silently reorders them.
-        seen_non_system = False
-        for msg in messages:
-            if msg.get("role") == "system":
-                if not seen_non_system:
-                    system_parts.append(msg.get("content", ""))
-                else:
-                    chat_messages.append(
-                        {"role": "user", "content": f"[System note]\n{msg.get('content', '')}"}
-                    )
-            else:
-                seen_non_system = True
-                chat_messages.append({"role": msg["role"], "content": msg.get("content", "")})
-
-        # Merge consecutive same-role messages — Anthropic requires alternation,
-        # and the system→user conversion above can place a [System note] user turn
-        # right after a user history message.
-        merged: list[dict[str, Any]] = []
-        for msg in chat_messages:
-            if merged and merged[-1]["role"] == msg["role"]:
-                merged[-1]["content"] = f"{merged[-1]['content']}\n\n{msg['content']}"
-            else:
-                merged.append({"role": msg["role"], "content": msg["content"]})
-        chat_messages = merged
+        system_parts, chat_messages = _partition_messages(messages)
+        chat_messages = _merge_consecutive_roles(chat_messages)
 
         payload: dict[str, Any] = {"model": model, "messages": chat_messages}
-
-        if system_parts:
-            system_text = "\n\n".join(system_parts)
-            payload["system"] = [
-                {
-                    "type": "text",
-                    "text": system_text,
-                    "cache_control": {"type": "ephemeral"},
-                }
-            ]
-
-        # History breakpoint: mark the last message's content as block form with
-        # cache_control. Two breakpoints total (system + last message) — well
-        # under Anthropic's limit of 4. On the next turn the prior turns are a
-        # cache read; with block-chunked eviction the window is stable between
-        # evictions.
-        if chat_messages:
-            last = chat_messages[-1]
-            chat_messages[-1] = {
-                "role": last["role"],
-                "content": [
-                    {
-                        "type": "text",
-                        "text": last["content"],
-                        "cache_control": {"type": "ephemeral"},
-                    }
-                ],
-            }
+        _apply_cache_breakpoints(payload, system_parts, chat_messages)
 
         if stream:
             payload["stream"] = True
 
-        # max_tokens is required by Anthropic
-        payload["max_tokens"] = parameters.get("max_tokens", 4096)
-
-        # temperature and top_p are mutually exclusive on Claude 4.x (sending both
-        # 400s). Prefer temperature; only fall back to top_p when temperature is unset.
-        temp = parameters.get("temperature")
-        top_p = parameters.get("top_p")
-        if temp is not None:
-            payload["temperature"] = min(float(temp), 1.0)
-        elif top_p is not None:
-            payload["top_p"] = top_p
-
-        top_k = parameters.get("top_k")
-        if top_k is not None:
-            payload["top_k"] = top_k
-
-        stop_sequences = parameters.get("stop_sequences")
-        if stop_sequences:
-            payload["stop_sequences"] = stop_sequences
-
-        thinking = parameters.get("thinking")
-        # Forward any explicit thinking mode (enabled/disabled, and the adaptive
-        # mode used by the newer tiers) — not just "enabled".
-        if isinstance(thinking, dict) and thinking.get("type"):
-            payload["thinking"] = thinking
-
-        # Adaptive-thinking effort (Opus 4.5+/Sonnet 5/Fable) rides on
-        # output_config.effort, gated by the effort beta header in build_headers.
-        effort = parameters.get("effort")
-        if effort is not None:
-            payload["output_config"] = {"effort": effort}
-
-        metadata = parameters.get("metadata")
-        if isinstance(metadata, dict) and metadata:
-            payload["metadata"] = metadata
-
-        # Auxiliary calls disable thinking outright — authoritative over both the
-        # forwarded thinking mode and the adaptive-effort output_config above.
+        _apply_sampling_params(payload, parameters)
+        _apply_thinking_and_metadata(payload, parameters)
         if minimize_reasoning:
-            if model.startswith("claude-sonnet-5-5"):
-                # Sonnet 5.5 rejects disabled; between_tools is its chat-only mode.
-                payload["thinking"] = {"type": "between_tools"}
-                payload["output_config"] = {"effort": "low"}
-            else:
-                payload["thinking"] = {"type": "disabled"}
-                payload.pop("output_config", None)
+            _apply_minimize_reasoning(payload, model)
 
         return payload
 
