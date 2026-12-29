@@ -49,9 +49,8 @@ live under `views/settings/`.
 - **Route**: `/connections`
 - **Role**: Hub for model infrastructure. Tabs are selected via the `?tab=` query param.
 - **Tabs**:
-  - **Providers** (`ProvidersTab`): Configure API endpoints and credentials (OpenAI, Anthropic, Google, OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen, OpenCode Go).
-  - **Models** (`ModelsTab`): Manage individual models, their families, and providers.
-  - **Model Families** (`ModelFamiliesTab`): Configure per-family parameters and metadata.
+  - **Providers** (`ProvidersTab`): Configure API endpoints, env-var status, live model sync, and local load/unload (OpenAI, Anthropic, Google, OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen, OpenCode Go, Custom).
+  - **Models** (`ModelsTab`): Manage canonical models, their resolved capability profiles, upstream availability badges, and provider routes.
 - Prompt-side configuration (presets, templates, fragments) now lives on the **Loadouts** page, not here. Editing a row opens a dedicated detail view under `views/settings/` (see §10).
 
 
@@ -93,8 +92,7 @@ live under `views/settings/`.
 - **`SettingsView.vue`** (`/settings`) — App settings with tabs: **Interface**, **Logs**, and **About**. (Persona management moved to the **Loadouts** page — see §6.)
 - **Detail / edit pages** opened from Connections and Loadouts rows:
   - `ProviderView.vue` (`/settings/providers/:id`) — provider credentials, model sync, and load/unload actions (see [LLM Harness](llm-harness.md)).
-  - `ModelView.vue` (`/settings/models/:id`) — edit a model. There is no `/settings/models/create` route; new models are created through the `ModelCreateModal.vue` modal rather than a routed page.
-  - `ModelFamilyView.vue` (`/settings/model-families/:id`) — edit a model family.
+  - `ModelView.vue` (`/settings/models/:id`) — edit a model, its capability summary, routes, and inference parameters. There is no `/settings/models/create` route; new models are created through the `ModelCreateModal.vue` modal rather than a routed page.
   - `TemplateView.vue`, `FragmentView.vue`, `PresetView.vue` (`/settings/templates|fragments|presets/:id`) — edit a prompt template, fragment, or preset.
 
 > The legacy `/persona` route redirects to `/loadouts?tab=personas`.

@@ -24,6 +24,11 @@ documentation before making implementation decisions.
 | [xAI](/providers/xai) | Grok API (Grok 4.10 / 4.20 family) | 2026-04-07 |
 | [OpenRouter](/providers/openrouter) | Unified API (multi-provider routing) | 2026-04-06 |
 
+> **OpenCode Zen / OpenCode Go:** Both use OpenAI-compatible endpoints (`opencode` at
+> `https://opencode.ai/zen/v1` and `opencode_go` at `https://opencode.ai/zen/go/v1`). OpenCode Go
+> uses `OpenCodeGoAdapter` to send the required `x-opencode-session` header automatically. See
+> [Connect Providers & Models](/guide/connecting-providers) for user setup.
+
 ## Local / Self-Hosted
 
 | Provider | Coverage | Created |

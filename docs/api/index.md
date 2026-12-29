@@ -179,6 +179,6 @@ The API's ~110 operations divide into seven areas, mirroring the
 | [Conversations](/api/conversations) | Chats, messages, streaming, swipes, and bookmarks. |
 | [World & Lore](/api/world-and-lore) | Lorebooks and their keyword-triggered entries. |
 | [Knowledge & RAG](/api/knowledge-and-rag) | The data bank and semantic search. |
-| [Providers & Models](/api/providers-and-models) | Provider connections, model definitions, families, and live model management. |
+| [Providers & Models](/api/providers-and-models) | Provider connections, canonical models, routes, capability profiles, and live model discovery. |
 | [Prompt Building](/api/prompt-building) | Profiles (loadouts), presets, templates, and fragments. |
 | [System & Admin](/api/system) | Health, the operational log queries, and the built-ins. |

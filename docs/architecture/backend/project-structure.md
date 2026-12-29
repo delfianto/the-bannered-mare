@@ -39,7 +39,7 @@ backend/
 ```
 
 The current domain slices are: **admin**, **audit**, **bookmarks**, **character**,
-**chat_message**, **chat_session**, **health**, **lore**, **model**, **model_family**,
+**chat_message**, **chat_session**, **health**, **lore**, **model**,
 **persona**, **preset**, **profile**, **prompt_fragment**, **prompt_template**,
 **provider**, **rag**, and **st_import** (SillyTavern import). Not every slice carries the
 full router/service/repository set — the shape follows the need:
@@ -180,9 +180,9 @@ scoped session into the router via FastAPI `Depends`.
 - Includes every domain slice's router.
 - Runs startup tasks in the lifespan handler:
   1. Ensures the local storage directories exist (`ensure_storage_directories`).
-  2. Seeds base metadata if missing — pre-defined `Provider`s, `ModelFamily` records,
-     `Model`s, and the default `PromptTemplate`s. Seeding is best-effort: a failure is
-     logged but does not abort startup.
+  2. Seeds minimal bootstrap metadata if missing — built-in `Provider` rows and default
+     `PromptTemplate`s (models are discovered live instead of seeded). Seeding is best-effort: a
+     failure is logged but does not abort startup.
 
 Schema migrations are applied separately through Alembic (`alembic upgrade head`), not by
 `main.py` at boot.

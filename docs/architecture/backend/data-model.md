@@ -50,15 +50,15 @@ obvious.
   <text x="210" y="138" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-ink-2)">refs</text>
   <text x="410" y="143" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Reference · ON DELETE SET NULL</text>
   <text x="410" y="161" font-size="11.5" fill="var(--tbm-dgm-ink-2)">Delete the target and the link is cleared; the referrer survives with a gap.</text>
-  <!-- protected -->
+  <!-- model route upstream note (formerly protected ModelFamily ref) -->
   <g font-size="12" text-anchor="middle">
     <rect x="30" y="222" width="120" height="38" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="90" y="246" font-size="11" fill="var(--tbm-dgm-ink)">ModelRegistry</text>
-    <rect x="270" y="222" width="120" height="38" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="330" y="246" fill="var(--tbm-dgm-ink)">ModelFamily</text>
+    <rect x="270" y="222" width="120" height="38" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="330" y="246" font-size="11" fill="var(--tbm-dgm-ink)">capabilities JSON</text>
   </g>
   <line x1="150" y1="241" x2="266" y2="241" stroke="var(--tbm-dgm-accent)" stroke-width="2.4" marker-end="url(#tbm-ah-accent)"/>
-  <text x="208" y="232" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-accent)">needs</text>
-  <text x="410" y="237" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Protected reference · ON DELETE RESTRICT</text>
-  <text x="410" y="255" font-size="11.5" fill="var(--tbm-dgm-ink-2)">The target can't be deleted while anything still points at it.</text>
+  <text x="208" y="232" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-accent)">stores</text>
+  <text x="410" y="237" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Embedded JSON · resolved at runtime</text>
+  <text x="410" y="255" font-size="11.5" fill="var(--tbm-dgm-ink-2)">Live/models.dev metadata + overrides layered over 11 contract archetypes.</text>
 </svg>
 <template #caption>
 
@@ -138,7 +138,7 @@ from another.
     <rect x="720" y="78" width="168" height="28" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="804" y="96" fill="var(--tbm-dgm-ink)">Provider</text>
     <rect x="720" y="120" width="168" height="28" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="804" y="138" fill="var(--tbm-dgm-ink)">ModelRoute</text>
     <rect x="720" y="162" width="168" height="28" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="804" y="180" fill="var(--tbm-dgm-ink)">ModelRegistry</text>
-    <rect x="720" y="204" width="168" height="28" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="804" y="222" fill="var(--tbm-dgm-ink)">ModelFamily</text>
+    <rect x="720" y="204" width="168" height="28" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border)" stroke-dasharray="3 2"/><text x="804" y="222" font-size="10.5" fill="var(--tbm-dgm-ink-2)">capabilities JSON</text>
     <rect x="72" y="316" width="168" height="36" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="156" y="339" fill="var(--tbm-dgm-ink)">Lorebook</text>
     <rect x="72" y="374" width="168" height="36" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="156" y="397" fill="var(--tbm-dgm-ink)">LoreEntry</text>
     <rect x="396" y="316" width="168" height="36" rx="8" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="480" y="339" fill="var(--tbm-dgm-ink)">DataBankEntry</text>
@@ -165,7 +165,7 @@ from another.
     <text x="916" y="256" text-anchor="start" font-size="10" fill="var(--tbm-dgm-ink-2)">refs</text>
     <text x="836" y="116" font-size="10" font-weight="700" fill="var(--tbm-dgm-data)">owns</text>
     <text x="836" y="158" font-size="10" font-weight="700" fill="var(--tbm-dgm-data)">owns</text>
-    <text x="836" y="200" font-size="10" fill="var(--tbm-dgm-accent)">needs</text>
+    <text x="836" y="200" font-size="10" fill="var(--tbm-dgm-accent)">embeds</text>
     <text x="522" y="366" font-size="9.5" fill="var(--tbm-dgm-faint)">indexes</text>
   </g>
 </svg>
@@ -179,7 +179,8 @@ that join them. The dashed arrows that cross a boundary are all references — a
 *borrows* a model, template, preset, and persona but owns none of them (plus an optional
 **task model** — a cheaper model for auxiliary calls like titles and suggestions, which
 falls back to the main model when unset). A canonical `ModelRegistry` resolves to a provider
-through its active `ModelRoute`, and *needs* its `ModelFamily` (amber, protected). `Profile`
+through its active `ModelRoute`, and embeds live/`models.dev` capability metadata (plus user
+overrides) resolved against built-in contract archetypes. `Profile`
 is the odd one out: it owns nothing and is owned by nothing — it is a
 pure bundle of loadout references (see §4). Observability is a write-only sink nothing else
 points at.
@@ -297,9 +298,8 @@ column definitions live in the ORM models under
 | Entity | Table | Owns | References | Notes |
 |--------|-------|------|-----------|-------|
 | `Provider` | `providers` | `ModelRoute` | — | An API connection. `provider_type` (enum: openai, anthropic, google, openrouter, xai, ollama, lmstudio, opencode, opencode_go, custom); API keys live in env vars, never the DB. |
-| `ModelRegistry` | `model_registry` | `ModelRoute` | `ModelFamily` (**protected**), `PromptTemplate`, `ModelRoute` (**active_route**) | The canonical model (SKU) a user picks — a provider-independent `slug` + per-model parameter override values. Resolves to a provider through its `active_route`. Chats and profiles bind here. |
-| `ModelRoute` | `model_routing` | — | `ModelRegistry` (owner), `Provider` (owner) | One provider binding: a `provider_id` + that provider's `model_identifier`. `UNIQUE(model_registry_id, provider_id)` and `UNIQUE(provider_id, model_identifier)`. |
-| `ModelFamily` | `model_families` | — | — | Shared capability/parameter schema for a family of models. **Protected**: cannot be deleted while any `ModelRegistry` uses it. |
+| `ModelRegistry` | `model_registry` | `ModelRoute` | `PromptTemplate`, `ModelRoute` (**active_route**) | The canonical model a user picks — a provider-independent `slug`, per-model `parameters` overrides, and `capabilities` JSONB (live/`models.dev` metadata + `overrides`). Resolves to a provider through its `active_route`. Chats and profiles bind here. |
+| `ModelRoute` | `model_routing` | — | `ModelRegistry` (owner), `Provider` (owner) | One provider binding: a `provider_id`, that provider's `model_identifier`, `enabled`, and `upstream_available` (marked `false` on live sync if vanished, never deleted). `UNIQUE(model_registry_id, provider_id)` and `UNIQUE(provider_id, model_identifier)`. |
 
 ### Prompt Building
 

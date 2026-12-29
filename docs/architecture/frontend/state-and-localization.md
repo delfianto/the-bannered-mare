@@ -12,7 +12,7 @@ App-wide state that crosses multiple feature layers is managed using **Pinia** (
 
 - **Role**: Pre-fetches and caches static metadata to prevent redundant API queries.
 - **Key State**:
-  - `parameterDocs`: Stores parameter tooltips and detailed help data fetched from `/api/model-families/parameter-docs`.
+  - `parameterDocs`: Stores parameter tooltips and detailed help data fetched from `/api/models/parameter-docs`.
   - `providers`: Stores the sorted list of active LLM provider connections fetched from `/api/providers`.
 
 

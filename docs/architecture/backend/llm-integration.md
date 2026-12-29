@@ -7,29 +7,29 @@ splits two concerns that are usually tangled together: **what a provider's wire 
 like** (owned by stateless adapters) and **how a call is actually made** (owned by a single
 stateful gateway). Connection configuration lives in the database, separate from both.
 
-## 1. Provider, ModelFamily, ModelRegistry, and ModelRoute
+## 1. Provider, ModelRegistry, ModelRoute, and CapabilityProfile
 
-Four core database models describe LLM connectivity, in three tiers
-(**family → canonical model → route**):
+Three core database models — plus an in-memory resolved capability profile — describe LLM
+connectivity:
 
 1. **Provider** — an API service instance (e.g., "Ollama Local" or "OpenAI Production").
    Holds the base URL, an `enabled` toggle, the `last_synced_at` timestamp, and a curated
    `allowed_models` allow-list. Credentials are read from an environment variable: for most
    provider types the variable name is fixed by static `PROVIDER_CONFIGS` (e.g.
    `OPENAI_API_KEY`), while a `custom` provider names its own via `api_key_env_var`.
-2. **ModelFamily** — a grouping of similar models that defines the parameter *schema* +
-   defaults (temperature, frequency penalty, …), the `provider_types` that can run it, and
-   configuration such as prompt-structure templates.
-3. **ModelRegistry** — the *canonical model* a user picks (e.g. "DeepSeek V4 Pro"). It has a
-   provider-independent identity (`slug` + `original_identifier`), belongs to one ModelFamily,
-   inherits the family's parameter defaults with per-model override *values*, an optional default
-   `template`, and an `active_route_id` pointing at the route it currently resolves to. Chats and
-   profiles bind here.
-4. **ModelRoute** — one provider binding: a `provider_id` + the `model_identifier` that provider
-   uses. A canonical model reachable through several providers (DeepSeek V4 Pro on OpenRouter
-   `deepseek/deepseek-v4-pro` *and* OpenCode Go `deepseek-v4-pro`) is one ModelRegistry with
-   several routes — one route per provider (`UNIQUE(model_registry_id, provider_id)`). The
-   *provider is the route*. See [Route resolution](#route-resolution).
+2. **ModelRegistry** — the *canonical model* a user picks (e.g. "DeepSeek V4 Pro"). It has a
+   provider-independent identity (`slug` + `original_identifier`), per-model `parameters`
+   overrides, a `capabilities` JSONB column (live/`models.dev` metadata plus user overrides under
+   `overrides`), an optional default `template`, and an `active_route_id` pointing at the route it
+   currently resolves to. Chats and profiles bind here.
+3. **ModelRoute** — one provider binding: a `provider_id`, the `model_identifier` that provider
+   uses, `enabled`, and `upstream_available` (flipped to `false` on a successful live sync when a
+   model disappears, and restored if it returns). A canonical model reachable through several
+   providers is one `ModelRegistry` with several routes (`UNIQUE(model_registry_id, provider_id)`).
+   The *provider is the route*. See [Route resolution](#route-resolution).
+4. **CapabilityProfile** (`src/model/capabilities.py`) — computed at runtime without a separate
+   `model_families` table, layering `archetype < models.dev / stored live metadata < overrides`
+   across 11 stable wire-contract archetypes.
 
 ## 2. The Stateless Adapter Pattern
 
@@ -48,8 +48,10 @@ exposes five hooks — the complete surface a provider must implement:
 
 ### Supported Adapters
 
-- **OpenAI** — the standard format for OpenAI, xAI, OpenRouter, OpenCode Zen/Go, and other
-  OpenAI-compatible systems.
+- **OpenAI** — the standard format for OpenAI, xAI, OpenCode Zen, and other OpenAI-compatible
+  systems (`OpenRouterAdapter` adds unified `reasoning` translation and Anthropic cache
+  breakpoints; `OpenCodeGoAdapter` adds the required `x-opencode-session` header via
+  `extra_headers(session_id)`).
 - **Anthropic** — formats requests using Anthropic's message schema.
 - **Google AI (Gemini)** — formats requests using Gemini's native client structure.
 - **Ollama** — talks to local Ollama `/api/chat` endpoints.
@@ -120,7 +122,7 @@ and failure mapping.
 When a request is initiated, the gateway merges generation parameters in a fixed priority
 order, each layer overriding the one before it:
 
-1. **ModelFamily parameters** — global defaults (only params whose `default` is set).
+1. **Resolved capability defaults** — archetype + live/`models.dev` metadata + `capabilities["overrides"]`.
 2. **ModelRegistry parameters** — per-model override values.
 3. **Preset parameters** — user-specified overrides for the chat session.
 
@@ -129,23 +131,20 @@ order, each layer overriding the one before it:
 A chat/profile references a **ModelRegistry** (the canonical model). At send time the gateway
 resolves `registry.active_route` — the one `ModelRoute` the model currently runs through — and
 uses that route's provider (base URL + API key + adapter selected from `provider.provider_type`)
-and its `model_identifier`. Parameters come from the family + registry (above). **The provider
-_is_ the route:** nothing is special-cased — OpenRouter, OpenCode Zen/Go, and any other
-aggregator are just OpenAI-compatible providers a route can point at.
+and its `model_identifier`. Parameters come from resolved capabilities + registry + preset
+(above). **The provider _is_ the route:** nothing is special-cased — OpenRouter, OpenCode Zen/Go,
+and any other aggregator are just OpenAI-compatible providers a route can point at.
 
-A route's provider must be one of the registry's family's `provider_types` (enforced on
-create/add-route), and a model has at most one route per provider
-(`UNIQUE(model_registry_id, provider_id)`). Because the same base model is spelled differently by
-each provider (`deepseek/deepseek-v4-pro` on OpenRouter vs bare `deepseek-v4-pro` on OpenCode Go),
-those spellings are separate routes under one registry rather than a fuzzy string match. Flipping
-`active_route_id` on the registry instantly redirects **every existing chat** using that model on
-its next message — no per-session hunting.
+A model can hold at most one route per provider (`UNIQUE(model_registry_id, provider_id)`). Because
+the same base model is spelled differently by each provider (`deepseek/deepseek-v4-pro` on
+OpenRouter vs bare `deepseek-v4-pro` on OpenCode Go), those spellings are separate routes under one
+registry rather than a fuzzy string match. Flipping `active_route_id` on the registry instantly
+redirects **every existing chat** using that model on its next message — no per-session hunting.
 
-**Adding a new aggregator** (e.g. Hugging Face Inference) is a configuration change, not a
-gateway change: add the `ProviderType`, a `PROVIDER_CONFIGS` entry (default base URL + env var),
-and a discovery-client registration, then add the new type to the relevant families'
-`provider_types`. A model can then gain a route on it — and no new adapter is needed when it
-speaks the OpenAI wire format.
+**Adding a new aggregator** is a configuration change, not a gateway change: add the
+`ProviderType`, a `PROVIDER_CONFIGS` entry (default base URL + env var), and a discovery-client
+registration. A model can then gain a route on it — and no new adapter is needed when it speaks
+the OpenAI wire format.
 
 ### Exception Normalization
 

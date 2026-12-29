@@ -5,6 +5,10 @@ title: SillyTavern Study
 # SillyTavern Study
 
 > Based on SillyTavern v1.17.0 (source study dated 2026-04-07).
+>
+> *Historical design study:* comparisons below reflect The Bannered Mare's architecture at the
+> time of writing (including the former `ModelFamily` / seeded model catalog design, since
+> replaced by live discovery and capability archetypes — see [Providers & Models](/api/providers-and-models)).
 
 Each topic below is a **comparison** of how SillyTavern and The Bannered Mare solve the same
 problem. Every comparison drills into a deep **analysis** of SillyTavern's own implementation

@@ -569,7 +569,7 @@ class OpenAIAdapter(ProviderAdapter):
 
 The gateway's `chat_completion()` returns a typed `CompletionResponse`; its
 `chat_completion_stream()` yields typed `StreamChunk` objects. Parameters are merged by
-`ProviderGateway._get_effective_parameters()` (ModelFamily defaults → Model overrides → preset
+`ProviderGateway._get_effective_parameters()` (resolved capability defaults → Model overrides → preset
 overrides).
 
 ### 10.2 What It Gets Right
@@ -577,7 +577,7 @@ overrides).
 1. **Bearer token auth** — correct (only sent when an API key is configured)
 2. **POST to /chat/completions** — correct for OpenAI-compatible APIs
 3. **SSE parsing** — handles `data: ` prefix and `[DONE]` signal
-4. **Parameter merging** — family defaults + model overrides + preset overrides
+4. **Parameter merging** — capability defaults + model overrides + preset overrides
 5. **Error mapping** — HTTP status → custom exception types (in the gateway)
 6. **Typed responses** — content, usage, finish_reason, and reasoning parsed into dataclasses
 7. **Parameter selection** — only keys in `_OPENAI_PARAMS` (incl. `max_completion_tokens`,

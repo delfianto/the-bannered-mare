@@ -8,7 +8,7 @@ import { sillytavernSidebar } from './sidebar.sillytavern.ts'
 export default defineConfig({
   title: 'The Bannered Mare',
   description:
-    'Technical reference for The Bannered Mare — a self-hostable, AI-powered platform for local roleplay sessions.',
+    'User guide, deployment docs, and technical reference for The Bannered Mare — a self-hosted, AI-powered roleplay platform.',
   base: '/the-bannered-mare/',
   srcExclude: ['superpowers/**'],
   markdown: {
@@ -26,11 +26,17 @@ export default defineConfig({
   themeConfig: {
     search: { provider: 'local' },
     nav: [
-      { text: 'Getting Started', link: '/guide/' },
-      { text: 'Architecture', link: '/architecture/' },
-      { text: 'API Reference', link: '/api/' },
+      { text: 'User Guide', link: '/guide/' },
+      { text: 'Deploy (Docker)', link: '/guide/docker' },
       { text: 'LLM Providers', link: '/providers/' },
-      { text: 'SillyTavern Study', link: '/sillytavern/' },
+      {
+        text: 'Developer Docs',
+        items: [
+          { text: 'Architecture', link: '/architecture/' },
+          { text: 'API Reference', link: '/api/' },
+          { text: 'SillyTavern Study', link: '/sillytavern/' },
+        ],
+      },
     ],
     sidebar: {
       '/guide/': guideSidebar,

@@ -39,12 +39,12 @@
   through the adapter's hooks, and performs the HTTP call.
 - `chat_completion()`: Non-streaming, returns a typed `CompletionResponse`.
 - `chat_completion_stream()`: SSE streaming via `httpx.AsyncClient.stream()`, yielding `StreamChunk`s.
-- `_get_effective_parameters()`: merges ModelFamily defaults → Model overrides → preset overrides.
+- `_get_effective_parameters()`: merges resolved capability defaults → Model overrides → preset overrides.
 
-**Parameter System** (`src/model_family/`, `src/model/`):
-- `ModelFamily` defines parameter schemas + defaults per family
-- `Model` can override with instance-level parameters
-- `ProviderGateway._get_effective_parameters()` merges family defaults + model overrides
+**Parameter System** (`src/model/capabilities.py`, `src/model/parameter_definitions.py`):
+- Wire-contract archetypes + live/`models.dev` metadata define supported parameters and defaults
+- `ModelRegistry` stores per-model overrides (and capability overrides under `capabilities["overrides"]`)
+- `ProviderGateway._get_effective_parameters()` merges capability defaults + model overrides + preset overrides
 
 **Key Insight:** The Bannered Mare no longer assumes every provider speaks OpenAI protocol. The
 OpenAI-compatible baseline covers Ollama, LM Studio, vLLM, OpenRouter, xAI, and similar proxies,
@@ -159,7 +159,7 @@ Per-provider parameter filtering:
 | Area | Status |
 |------|--------|
 | Provider database model with type enum | Done |
-| Model → ModelFamily → Provider relationship | Done |
+| Model → CapabilityProfile / Routes → Provider relationship | Done |
 | Parameter merging (family defaults + model overrides) | Done |
 | Custom exception hierarchy (Auth, RateLimit, InvalidRequest, Timeout) | Done |
 | OpenAI-compatible streaming via httpx | Done |

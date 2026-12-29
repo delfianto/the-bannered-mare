@@ -83,9 +83,9 @@ Mock logic is encapsulated under
 
 - **`handlers.ts`** — implements ~90 endpoints mimicking backend behavior: CRUD, pagination,
   filtering, and model load-state mutations.
-- **`data/`** — TypeScript modules with realistic test data mirroring the seed fixtures:
-  - **9 providers** (OpenAI, Anthropic, Google AI, OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen, OpenCode Go)
-  - **53 model families** and **73 models**
+- **`data/`** — TypeScript modules with realistic sample data:
+  - **Providers** (OpenAI, Anthropic, Google AI, OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen, OpenCode Go)
+  - **Models** with `resolved_capabilities` and `upstream_available` routes (no separate model-families fixture)
   - **20 characters** (with Unsplash avatar photos)
   - **20 chats** whose conversations are lazily loaded from YAML scenario scripts
   - **3 personas**, **3 presets**, **4 prompt templates**, **3 prompt fragments**, and **5 RAG data-bank entries**

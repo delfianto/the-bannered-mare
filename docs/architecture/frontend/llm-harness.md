@@ -68,8 +68,8 @@ It manages:
 - **Model synchronization** — triggering sync calls to discover new local downloads.
 - **Dynamic loading/unloading** — spinning up or releasing model weights on local nodes
   (LM Studio).
-- **Inference parameter overrides** — key/value editors for defaults on model families or
-  session presets.
+- **Inference parameter overrides** — key/value editors for defaults derived from resolved
+  capabilities, model overrides, or session presets.
 
 ## 2. The `useProvider` Composable
 
@@ -129,13 +129,12 @@ detail/edit views under `views/settings/`.
 ### Connections List (`ConnectionsView.vue` + `src/components/connections/`)
 
 [ConnectionsView.vue](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/views/ConnectionsView.vue)
-hosts three tabs (selected via the `?tab=` query param):
+hosts two tabs (selected via the `?tab=` query param):
 
 - **`ProvidersTab.vue`** — lists all configured API connections (OpenAI, Anthropic, Google,
-  OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen/Go) with active indicators.
-- **`ModelsTab.vue`** — lists the canonical models (registries) with their family and their
-  active route's provider (plus a count when a model has more than one route).
-- **`ModelFamiliesTab.vue`** — lists model families.
+  OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen/Go, Custom) with active indicators.
+- **`ModelsTab.vue`** — lists canonical models (registries) with their resolved capability profile,
+  active route's provider, upstream availability badge, and route count.
 
 Prompt-side resources (presets, templates, fragments) are **not** here — they live on the
 Loadouts page (`ProfilesView.vue`); see [Main Screens](main-screens.md).
@@ -148,12 +147,11 @@ Clicking a row opens a full-page editor:
   environment-variable names, and endpoints; trigger a model sync; and manage discovered models
   (load, unload, delete, persist, and curate the allow-list via the model filter). This view
   drives `useProvider`.
-- **`ModelView.vue`** (`ModelCreateModal` for new) — edit a canonical model: its family, display
-  name, and inference parameters, plus a **Routes** section that lists each provider route and lets
-  you add/remove routes and pick the **active route** (which provider the model runs through).
-  Flipping the active route redirects every chat already using that model. Creating a model makes a
-  registry with one initial route.
-- **`ModelFamilyView.vue`** — edit a model family's name, identifier, and description.
+- **`ModelView.vue`** (`ModelCreateModal` for new) — edit a canonical model: display name,
+  resolved capability readout, inference parameters, plus a **Routes** section showing each
+  provider route (including `Unavailable upstream` badges), allowing you to add/remove routes and
+  pick the **active route**. Flipping the active route redirects every chat already using that
+  model.
 - **`TemplateView.vue`**, **`FragmentView.vue`**, **`PresetView.vue`** — edit a prompt template,
   fragment, or preset.
 
