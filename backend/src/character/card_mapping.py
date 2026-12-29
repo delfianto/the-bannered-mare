@@ -123,30 +123,39 @@ def _export_character_book(lorebooks: Sequence[Any]) -> dict[str, Any]:
     }
 
 
+def _or_empty(value: str | None) -> str:
+    return value or ""
+
+
+def _or_empty_list(value: list[str] | None) -> list[str]:
+    return value or []
+
+
+def _format_example_dialogues(examples: list[str] | None) -> str:
+    if not examples:
+        return ""
+    return "\n".join(f"<START>\n{block}" for block in examples)
+
+
 def character_to_card(character: Character, lorebooks: Sequence[Any]) -> ParsedCard:
     """Map a Character ORM instance and its lorebooks to a ParsedCard for export."""
-    example_str = (
-        "\n".join(f"<START>\n{block}" for block in character.example_dialogues)
-        if character.example_dialogues
-        else ""
-    )
     return ParsedCard(
         name=character.name,
-        description=character.description or "",
-        personality=character.personality or "",
-        first_message=character.first_message or "",
-        example_dialogues=example_str,
-        scenario=character.scenario or "",
-        system_prompt=character.system_prompt or "",
-        post_history_instructions=character.post_history_instructions or "",
-        creator_notes=character.creator_notes or "",
-        creator=character.creator or "",
-        character_version=character.character_version or "",
-        alternate_greetings=character.alternate_greetings or [],
-        tags=character.tags or [],
+        description=_or_empty(character.description),
+        personality=_or_empty(character.personality),
+        first_message=_or_empty(character.first_message),
+        example_dialogues=_format_example_dialogues(character.example_dialogues),
+        scenario=_or_empty(character.scenario),
+        system_prompt=_or_empty(character.system_prompt),
+        post_history_instructions=_or_empty(character.post_history_instructions),
+        creator_notes=_or_empty(character.creator_notes),
+        creator=_or_empty(character.creator),
+        character_version=_or_empty(character.character_version),
+        alternate_greetings=_or_empty_list(character.alternate_greetings),
+        tags=_or_empty_list(character.tags),
         character_book=_export_character_book(lorebooks),
-        species=character.species or "",
+        species=_or_empty(character.species),
         gender=character.gender.value if character.gender else "",
-        custom_gender=character.custom_gender or "",
-        age=character.age or "",
+        custom_gender=_or_empty(character.custom_gender),
+        age=_or_empty(character.age),
     )
