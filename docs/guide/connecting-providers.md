@@ -80,12 +80,45 @@ automatically using your chat ID (or a generated UUID when none is passed).
    provider and entering the provider's model identifier directly (for example
    `openai/gpt-4o` on OpenRouter or `gemini-2.5-flash` on Google AI).
 
+<Figure tag="Screenshot" title="Connections: Providers tab" id="fig-connections-providers">
+
+![Connections view showing the Providers tab with configured API keys and local provider cards](/screenshots/connections-providers.webp)
+
+<template #caption>
+
+Each provider card shows its endpoint and whether its API key environment variable is set. Click a card to sync live models or adjust the allow-list.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Connections: Models tab" id="fig-connections-models">
+
+![Connections view showing the Models tab with resolved capability profiles, route counts, and status toggles](/screenshots/connections-models.webp)
+
+<template #caption>
+
+Saved models display their resolved capability profile, active provider route (plus a `+1` count when extra routes exist), and an enable/disable switch.
+
+</template>
+</Figure>
+
 ### One model, multiple routes
 
 Every saved model can carry multiple **routes** (for instance, the same DeepSeek model reachable
-via both OpenRouter (`deepseek/deepseek-v4-pro`) and OpenCode Go (`deepseek-v4-pro`). Switching
+via both OpenRouter (`deepseek/deepseek-v4-pro`) and OpenCode Go (`deepseek-v4-pro`)). Switching
 the **Active route** on a model's edit page redirects every chat using that model to the new
 provider on its next message.
+
+<Figure tag="Screenshot" title="Edit Model: capability readout and routes" id="fig-model-detail">
+
+![Model editor displaying original identifier, contract profile, metadata readout, and multiple routes](/screenshots/model-detail.webp)
+
+<template #caption>
+
+One canonical model (`DeepSeek V4 Flash`) with routes on both OpenRouter and OpenCode Go, showing its resolved context window, max output, reasoning mode, and vision support.
+
+</template>
+</Figure>
 
 ## Connecting local backends (Ollama, LM Studio, llama.cpp, vLLM)
 

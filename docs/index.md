@@ -43,3 +43,14 @@ features:
     details: Architecture deep-dives, REST API reference, provider wire-format specs, and the SillyTavern design study.
     link: /architecture/
 ---
+
+<Figure tag="Preview" title="The Bannered Mare home screen (sample mock data)">
+
+![The Bannered Mare home dashboard showing recent tales and sidebar navigation](/screenshots/home.webp)
+
+<template #caption>
+
+All screenshots in this guide are captured from the built-in MSW mock harness with sample data. Click any image to zoom.
+
+</template>
+</Figure>

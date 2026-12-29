@@ -18,6 +18,17 @@ If you're starting fresh with no profiles yet, open **`/setup`** (the Setup Wiza
 
 Once you have a default loadout, starting a tale from any character takes one click.
 
+<Figure tag="Screenshot" title="First-run Setup Wizard" id="fig-setup-wizard">
+
+![Setup Wizard step 1 showing local and cloud provider readiness](/screenshots/setup-wizard.webp)
+
+<template #caption>
+
+Step 1 checks local servers (Ollama, LM Studio) and cloud provider API keys before helping you create a default loadout.
+
+</template>
+</Figure>
+
 ## Play
 
 - **Home (`/`)**: quick dashboard to jump back into recent tales and your library.
@@ -34,6 +45,50 @@ Once you have a default loadout, starting a tale from any character takes one cl
     your own cards as PNGs with embedded metadata.
 - **Bookmarks (`/bookmarks`)**: quick access to your bookmarked characters, tales, and passages.
 
+<Figure tag="Screenshot" title="Home dashboard" id="fig-home">
+
+![Home dashboard with featured tale card and sidebar navigation](/screenshots/home.webp)
+
+<template #caption>
+
+The Home screen highlights your latest tale and puts Play, World Building, and Workshop links in the sidebar.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Active tale view" id="fig-chat">
+
+![Active tale view in Chronicle layout with collapsible scene tools and regenerate control](/screenshots/chat.webp)
+
+<template #caption>
+
+A tale opened in Chronicle layout with the active tales list on the left, message actions (`Regenerate`), and `Suggest replies` above the composer.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Character Library" id="fig-characters">
+
+![Character Library grid with category filters, search, import, and create buttons](/screenshots/characters.webp)
+
+<template #caption>
+
+Browse and filter your collection by tag, import TavernCard PNG or JSON files, or create a new character card.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Character detail page" id="fig-character-detail">
+
+![Character detail view for Nerys Dren showing portrait, description, Start Tale button, first message, and previous tales](/screenshots/character-detail.webp)
+
+<template #caption>
+
+Start a new tale, inspect the greeting, jump back into previous tales, or manage the character card from the top right.
+
+</template>
+</Figure>
+
 ## World Building
 
 - **Lorebooks (`/lorebooks`)**: create keyword-triggered lore entries that are injected into the
@@ -45,6 +100,28 @@ Once you have a default loadout, starting a tale from any character takes one cl
   queries directly from this screen.
 - **Personas (`/loadouts?tab=personas`)**: define who *you* are in a story (name, description,
   avatar) and pick a default persona for new tales.
+
+<Figure tag="Screenshot" title="Lorebooks" id="fig-lorebooks">
+
+![Lorebooks manager showing Morrowind Lore Compendium entries with keyword triggers and enable toggles](/screenshots/lorebooks.webp)
+
+<template #caption>
+
+Each lore entry lists its keyword triggers, insertion position, and priority order, with a toggle to enable or pause it.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Data Bank (Memory)" id="fig-memory">
+
+![Data Bank screen with semantic search bar, scope filters, and memory entry cards](/screenshots/memory.webp)
+
+<template #caption>
+
+Filter background notes by scope (`Global`, `Character`, `Chat`) and run semantic searches across indexed memory when RAG is enabled.
+
+</template>
+</Figure>
 
 ## Workshop
 
@@ -62,6 +139,17 @@ Once you have a default loadout, starting a tale from any character takes one cl
   sync, allow-lists, local load/unload) and **Models** (display names, multi-provider routes,
   resolved capabilities, and parameter overrides).
 
+<Figure tag="Screenshot" title="Loadouts (Profiles)" id="fig-loadouts">
+
+![Loadouts screen showing saved profile cards combining model, template, preset, and persona](/screenshots/loadouts.webp)
+
+<template #caption>
+
+Reusable loadouts bundle a model, persona, prompt template, and preset. See [Connect Providers & Models](/guide/connecting-providers) for screenshots of the Connections screens.
+
+</template>
+</Figure>
+
 ## Appearance, logs, and settings
 
 Open **Settings (`/settings`)**:
@@ -72,5 +160,16 @@ Open **Settings (`/settings`)**:
 - **Logs**: inspect recent HTTP requests, LLM call token usage/latency/errors, and application
   errors stored in the PostgreSQL audit log.
 - **About**: version and instance information.
+
+<Figure tag="Screenshot" title="Settings: Interface" id="fig-settings-interface">
+
+![Settings view showing Interface tab with text size slider, chat width, chat style, reply suggestions, and language selector](/screenshots/settings-interface.webp)
+
+<template #caption>
+
+Adjust reading size, column width, Chronicle vs Dialogue layout, suggestion toggles, and UI language.
+
+</template>
+</Figure>
 
 Next: [Configuration & Troubleshooting](/guide/configuration).
