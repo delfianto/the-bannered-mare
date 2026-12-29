@@ -1,9 +1,11 @@
 """Tests for character card parser — V1/V2 PNG and JSON import/export."""
 
+import io
 import json
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from src.character.card_parser import (
     ParsedCard,
     card_to_v2_dict,
@@ -18,15 +20,29 @@ from src.character.card_parser import (
     split_example_dialogues,
 )
 
-HOMEROOM_PNG = Path(__file__).parent.parent / "data" / "homeroom.png"
-
-# The real, creator-authored sample cards checked into ./characters at the repo
-# root -- the same ones that surfaced the smart-quote and <START>-loss bugs.
+# Optional external sample cards (not checked into the repo).
 # Exercised here as pure parser input (no DB); test_card_roundtrip.py covers the
-# full import/export pipeline against the same files.
+# full import/export pipeline when cards are placed under ./characters.
 CARDS_DIR = Path(__file__).parents[3] / "characters"
 CARD_FILES = sorted(CARDS_DIR.glob("*.png")) if CARDS_DIR.exists() else []
 _SMART_QUOTES = set("‘’“”")
+
+
+def _make_blank_png() -> bytes:
+    img = Image.new("RGBA", (16, 16), (64, 96, 128, 255))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _make_synthetic_card_png() -> bytes:
+    card = ParsedCard(
+        name="Synthetic Archivist",
+        description="A calm librarian who keeps the archive ledger.",
+        first_message="Welcome to the archive. What are you looking for?",
+        tags=["fantasy", "archivist"],
+    )
+    return export_card_png(card, _make_blank_png())
 
 
 class TestSplitExampleDialogues:
@@ -473,14 +489,14 @@ class TestFillCanonicalName:
 
 
 class TestParseCardPng:
-    @pytest.mark.skipif(not HOMEROOM_PNG.exists(), reason="Test PNG not available")
-    def test_parse_homeroom_png(self):
-        """Integration test with real character card PNG."""
-        card = parse_card_png(HOMEROOM_PNG.read_bytes())
+    def test_parse_synthetic_card_png(self):
+        """Parse a TavernCard V2 payload embedded in a synthetic PNG."""
+        card = parse_card_png(_make_synthetic_card_png())
 
-        assert card.name == "Your Young Homeroom Teacher"
-        assert len(card.description) > 0
-        assert len(card.first_message) > 0
+        assert card.name == "Synthetic Archivist"
+        assert card.description == "A calm librarian who keeps the archive ledger."
+        assert card.first_message == "Welcome to the archive. What are you looking for?"
+        assert card.tags == ["fantasy", "archivist"]
         assert card.spec == "chara_card_v2"
 
     def test_invalid_png_raises(self):
@@ -488,16 +504,8 @@ class TestParseCardPng:
             parse_card_png(b"not a png file")
 
     def test_png_without_chara_chunk_raises(self):
-        import io
-
-        from PIL import Image
-
-        img = Image.new("RGBA", (10, 10), (255, 0, 0, 255))
-        buf = io.BytesIO()
-        img.save(buf, format="PNG")
-
         with pytest.raises(ValueError, match="no 'chara' tEXt chunk"):
-            parse_card_png(buf.getvalue())
+            parse_card_png(_make_blank_png())
 
 
 @pytest.mark.skipif(not CARD_FILES, reason="characters/ sample cards not available")
@@ -597,13 +605,15 @@ class TestExport:
         assert reimported.name == "PngTest"
         assert reimported.first_message == "Greetings!"
 
-    @pytest.mark.skipif(not HOMEROOM_PNG.exists(), reason="Test PNG not available")
     def test_export_png_with_avatar(self):
-        """Export with real avatar image preserves both image and card data."""
-        original_card = parse_card_png(HOMEROOM_PNG.read_bytes())
+        """Export with a synthetic avatar preserves both image pixels and card data."""
+        source_png = _make_synthetic_card_png()
+        original_card = parse_card_png(source_png)
 
-        exported_png = export_card_png(original_card, HOMEROOM_PNG.read_bytes())
+        exported_png = export_card_png(original_card, source_png)
 
+        with Image.open(io.BytesIO(exported_png)) as img:
+            assert img.size == (16, 16)
         reimported = parse_card_png(exported_png)
         assert reimported.name == original_card.name
         assert reimported.description == original_card.description
