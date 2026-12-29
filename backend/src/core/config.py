@@ -169,7 +169,12 @@ class ModelsDevSettings(BaseModel):
 
 
 class ImageGenSettings(BaseModel):
-    """Runtime defaults for image generation (providers live in the providers table)."""
+    """Runtime defaults for image generation (providers live in the providers table).
+
+    Default models are configurable via env vars (``IMAGE_GEN__GOOGLE_DEFAULT_MODEL``,
+    ``IMAGE_GEN__OPENAI_DEFAULT_MODEL``, ``IMAGE_GEN__ARLIAI_DEFAULT_MODEL``) so
+    switching to newer releases never requires code changes.
+    """
 
     enabled: bool = True
     timeout_seconds: float = 180.0
@@ -177,6 +182,9 @@ class ImageGenSettings(BaseModel):
     default_height: int = 1024
     default_steps: int = 20
     default_cfg_scale: float = 6.0
+    google_default_model: str = "gemini-nano-banana-3"
+    openai_default_model: str = "gpt-image-2.6-sunburst"
+    arliai_default_model: str | None = None
 
 
 # The shipped placeholder database DSN. Convenient as a local/dev default, but its

@@ -153,6 +153,10 @@ class ArliAIImageAdapter:
         self.env_var_name = provider.get_env_var_name_for(ProviderCapability.IMAGE)
         self.timeout_seconds = timeout_seconds or settings.image_gen.timeout_seconds
 
+    @property
+    def default_model(self) -> str | None:
+        return settings.image_gen.arliai_default_model or None
+
     def is_configured(self) -> bool:
         return self._provider.has_api_key_for(ProviderCapability.IMAGE)
 
@@ -213,9 +217,13 @@ class ArliAIImageAdapter:
         return RawImageResult(images=decoded, info=info, seeds=seeds)
 
     def txt2img(self, req: ImageGenRequest) -> RawImageResult:
+        if not req.model:
+            raise ValidationError("No Arli AI image model specified or configured.")
         return self._post_generation("txt2img", _build_sd_payload(req))
 
     def img2img(self, req: Img2ImgRequest) -> RawImageResult:
+        if not req.model:
+            raise ValidationError("No Arli AI image model specified or configured.")
         payload = _build_sd_payload(req)
         payload["init_images"] = [_strip_data_uri(req.init_image_base64.strip())]
         payload["denoising_strength"] = req.denoising_strength

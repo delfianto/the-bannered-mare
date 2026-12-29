@@ -46,6 +46,7 @@ PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
         requires_api_key=True,
         identifier_style="bare name",
         identifier_hint="Bare model name, no vendor prefix — e.g. gpt-5.6 or gpt-4o-mini.",
+        capabilities=(ProviderCapability.TEXT, ProviderCapability.IMAGE),
     ),
     ProviderType.ANTHROPIC: ProviderConfig(
         display_name="Anthropic",
@@ -62,6 +63,7 @@ PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
         requires_api_key=True,
         identifier_style="bare name",
         identifier_hint="Bare model name, no vendor prefix — e.g. gemini-3.5-flash.",
+        capabilities=(ProviderCapability.TEXT, ProviderCapability.IMAGE),
     ),
     ProviderType.OPENROUTER: ProviderConfig(
         display_name="OpenRouter",

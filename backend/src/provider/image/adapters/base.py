@@ -23,6 +23,11 @@ class ImageGenAdapter(Protocol):
     env_var_name: str | None
     base_url: str
 
+    @property
+    def default_model(self) -> str | None:
+        """Configured default model from settings, if any."""
+        ...
+
     def is_configured(self) -> bool:
         """Return whether required credentials/settings are present."""
         ...

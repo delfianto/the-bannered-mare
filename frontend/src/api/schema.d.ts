@@ -3028,9 +3028,9 @@ export interface components {
       provider_id?: string | null;
       /**
        * Model
-       * @description Image model identifier
+       * @description Image model ID; defaults to the provider's configured *_default_model
        */
-      model: string;
+      model?: string | null;
       /**
        * Prompt
        * @description Positive generation prompt
@@ -3038,7 +3038,7 @@ export interface components {
       prompt: string;
       /**
        * Negative Prompt
-       * @description Negative prompt
+       * @description Negative prompt (SD.Next/Arli)
        */
       negative_prompt?: string | null;
       /**
@@ -3051,6 +3051,36 @@ export interface components {
        * @default 1024
        */
       height: number;
+      /**
+       * Aspect Ratio
+       * @description Aspect ratio override for Gemini (e.g. 1:1, 3:4, 16:9)
+       */
+      aspect_ratio?: string | null;
+      /**
+       * Image Size
+       * @description Resolution tier for Gemini (e.g. 1K, 2K, 4K, 8K)
+       */
+      image_size?: string | null;
+      /**
+       * Quality
+       * @description Quality tier for OpenAI (low, medium, high, xhigh, max, auto)
+       */
+      quality?: string | null;
+      /**
+       * Background
+       * @description Background mode for OpenAI (auto, opaque, transparent)
+       */
+      background?: string | null;
+      /**
+       * Output Format
+       * @description Output format for OpenAI (png, jpeg, webp, gif)
+       */
+      output_format?: string | null;
+      /**
+       * Moderation
+       * @description Moderation level for OpenAI (auto, low)
+       */
+      moderation?: string | null;
       /** Steps */
       steps?: number | null;
       /** Cfg Scale */
@@ -3180,6 +3210,8 @@ export interface components {
       provider: string;
       /** Configured */
       configured: boolean;
+      /** Default Model */
+      default_model?: string | null;
       /** Models */
       models: components["schemas"]["ImageModelInfo"][];
     };
@@ -3207,6 +3239,11 @@ export interface components {
        * @description Whether the backend ships an image generation adapter for this provider_type
        */
       supported: boolean;
+      /**
+       * Default Model
+       * @description Default model configured in settings (IMAGE_GEN__*_DEFAULT_MODEL)
+       */
+      default_model?: string | null;
     };
     /**
      * ImageProvidersResponse
@@ -3230,9 +3267,9 @@ export interface components {
       provider_id?: string | null;
       /**
        * Model
-       * @description Image model identifier
+       * @description Image model ID; defaults to the provider's configured *_default_model
        */
-      model: string;
+      model?: string | null;
       /**
        * Prompt
        * @description Positive generation prompt
@@ -3240,7 +3277,7 @@ export interface components {
       prompt: string;
       /**
        * Negative Prompt
-       * @description Negative prompt
+       * @description Negative prompt (SD.Next/Arli)
        */
       negative_prompt?: string | null;
       /**
@@ -3253,6 +3290,36 @@ export interface components {
        * @default 1024
        */
       height: number;
+      /**
+       * Aspect Ratio
+       * @description Aspect ratio override for Gemini (e.g. 1:1, 3:4, 16:9)
+       */
+      aspect_ratio?: string | null;
+      /**
+       * Image Size
+       * @description Resolution tier for Gemini (e.g. 1K, 2K, 4K, 8K)
+       */
+      image_size?: string | null;
+      /**
+       * Quality
+       * @description Quality tier for OpenAI (low, medium, high, xhigh, max, auto)
+       */
+      quality?: string | null;
+      /**
+       * Background
+       * @description Background mode for OpenAI (auto, opaque, transparent)
+       */
+      background?: string | null;
+      /**
+       * Output Format
+       * @description Output format for OpenAI (png, jpeg, webp, gif)
+       */
+      output_format?: string | null;
+      /**
+       * Moderation
+       * @description Moderation level for OpenAI (auto, low)
+       */
+      moderation?: string | null;
       /** Steps */
       steps?: number | null;
       /** Cfg Scale */

@@ -9050,10 +9050,17 @@
             "description": "Image-capable provider ID; defaults to the first ready provider"
           },
           "model": {
-            "type": "string",
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model",
-            "description": "Image model identifier"
+            "description": "Image model ID; defaults to the provider's configured *_default_model"
           },
           "prompt": {
             "type": "string",
@@ -9071,7 +9078,7 @@
               }
             ],
             "title": "Negative Prompt",
-            "description": "Negative prompt"
+            "description": "Negative prompt (SD.Next/Arli)"
           },
           "width": {
             "type": "integer",
@@ -9086,6 +9093,78 @@
             "minimum": 64.0,
             "title": "Height",
             "default": 1024
+          },
+          "aspect_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect Ratio",
+            "description": "Aspect ratio override for Gemini (e.g. 1:1, 3:4, 16:9)"
+          },
+          "image_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Size",
+            "description": "Resolution tier for Gemini (e.g. 1K, 2K, 4K, 8K)"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality",
+            "description": "Quality tier for OpenAI (low, medium, high, xhigh, max, auto)"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background",
+            "description": "Background mode for OpenAI (auto, opaque, transparent)"
+          },
+          "output_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Format",
+            "description": "Output format for OpenAI (png, jpeg, webp, gif)"
+          },
+          "moderation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderation",
+            "description": "Moderation level for OpenAI (auto, low)"
           },
           "steps": {
             "anyOf": [
@@ -9171,7 +9250,6 @@
         },
         "type": "object",
         "required": [
-          "model",
           "prompt"
         ],
         "title": "ImageGenRequest",
@@ -9433,6 +9511,17 @@
             "type": "boolean",
             "title": "Configured"
           },
+          "default_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model"
+          },
           "models": {
             "items": {
               "$ref": "#/components/schemas/ImageModelInfo"
@@ -9492,6 +9581,18 @@
             "type": "boolean",
             "title": "Supported",
             "description": "Whether the backend ships an image generation adapter for this provider_type"
+          },
+          "default_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model",
+            "description": "Default model configured in settings (IMAGE_GEN__*_DEFAULT_MODEL)"
           }
         },
         "type": "object",
@@ -9544,10 +9645,17 @@
             "description": "Image-capable provider ID; defaults to the first ready provider"
           },
           "model": {
-            "type": "string",
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Model",
-            "description": "Image model identifier"
+            "description": "Image model ID; defaults to the provider's configured *_default_model"
           },
           "prompt": {
             "type": "string",
@@ -9565,7 +9673,7 @@
               }
             ],
             "title": "Negative Prompt",
-            "description": "Negative prompt"
+            "description": "Negative prompt (SD.Next/Arli)"
           },
           "width": {
             "type": "integer",
@@ -9580,6 +9688,78 @@
             "minimum": 64.0,
             "title": "Height",
             "default": 1024
+          },
+          "aspect_ratio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aspect Ratio",
+            "description": "Aspect ratio override for Gemini (e.g. 1:1, 3:4, 16:9)"
+          },
+          "image_size": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Size",
+            "description": "Resolution tier for Gemini (e.g. 1K, 2K, 4K, 8K)"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quality",
+            "description": "Quality tier for OpenAI (low, medium, high, xhigh, max, auto)"
+          },
+          "background": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Background",
+            "description": "Background mode for OpenAI (auto, opaque, transparent)"
+          },
+          "output_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Format",
+            "description": "Output format for OpenAI (png, jpeg, webp, gif)"
+          },
+          "moderation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moderation",
+            "description": "Moderation level for OpenAI (auto, low)"
           },
           "steps": {
             "anyOf": [
@@ -9690,7 +9870,6 @@
         },
         "type": "object",
         "required": [
-          "model",
           "prompt",
           "init_image_base64"
         ],

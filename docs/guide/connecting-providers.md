@@ -74,9 +74,15 @@ automatically using your chat ID (or a generated UUID when none is passed).
 Syncing Arli AI pulls your key-scoped models from `/v1/models` and fills in context window,
 vision, reasoning, and quantization metadata from Arli AI's public `/model/all` endpoint.
 `top_a` is stripped automatically before requests are sent because Arli AI's API does not accept
-it. Arli AI registers both `text` (`ARLI_TXT_API_KEY`) and `image` (`ARLI_IMG_API_KEY`)
-capabilities on the same provider entry; `/api/image-gen/*` resolves image-capable providers from
-the unified `providers` table.
+it.
+:::
+
+::: tip Image generation providers & default models
+Arli AI (`ARLI_IMG_API_KEY`), Google AI (`GOOGLE_API_KEY`), and OpenAI (`OPENAI_API_KEY`) all
+expose the `image` capability on the same provider entry. Set
+`IMAGE_GEN__GOOGLE_DEFAULT_MODEL` (default `gemini-nano-banana-3`),
+`IMAGE_GEN__OPENAI_DEFAULT_MODEL` (default `gpt-image-2.6-sunburst`), or
+`IMAGE_GEN__ARLIAI_DEFAULT_MODEL` in `.env` to pick the latest model without changing code.
 :::
 
 ## Step 2: Sync and add models in the UI

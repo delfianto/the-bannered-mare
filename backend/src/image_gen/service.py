@@ -15,7 +15,7 @@ from PIL import Image
 from src.core.config import settings
 from src.core.exceptions import NotFoundError, ValidationError
 from src.core.logging import get_logger
-from src.core.persistence.enums import ProviderCapability
+from src.core.persistence.enums import ProviderCapability, ProviderType
 from src.core.persistence.models.provider import Provider
 from src.image_gen.schemas import (
     GeneratedImageItem,
@@ -49,6 +49,16 @@ class ImageProviderReader(Protocol):
     def find_by_id(self, entity_id: str) -> Provider | None: ...
 
     def find_all(self) -> list[Provider]: ...
+
+
+def _configured_default_model(provider_type: ProviderType) -> str | None:
+    if provider_type == ProviderType.GOOGLE:
+        return settings.image_gen.google_default_model or None
+    if provider_type == ProviderType.OPENAI:
+        return settings.image_gen.openai_default_model or None
+    if provider_type == ProviderType.ARLIAI:
+        return settings.image_gen.arliai_default_model or None
+    return None
 
 
 def _generated_dir() -> Path:
@@ -129,6 +139,15 @@ class ImageGenService:
             )
         return adapter
 
+    def _resolve_model(self, adapter: ImageGenAdapter, requested: str | None) -> str:
+        model = (requested or "").strip() or (adapter.default_model or "").strip()
+        if not model:
+            raise ValidationError(
+                f"No model specified and no default image model configured for "
+                f"provider '{adapter.provider_name}'."
+            )
+        return model
+
     def list_providers(self) -> ImageProvidersResponse:
         """List all providers advertising the ``image`` capability."""
         items = [
@@ -141,6 +160,7 @@ class ImageGenService:
                 api_key_configured=p.has_api_key_for(ProviderCapability.IMAGE),
                 enabled=p.enabled,
                 supported=supports_image_generation(p.provider_type),
+                default_model=_configured_default_model(p.provider_type),
             )
             for p in self._image_providers()
         ]
@@ -153,11 +173,16 @@ class ImageGenService:
             provider_id=adapter.provider_id,
             provider=adapter.provider_name,
             configured=True,
+            default_model=adapter.default_model,
             models=adapter.list_models(),
         )
 
     def _finalize(
-        self, adapter: ImageGenAdapter, req: ImageGenRequest, result: RawImageResult
+        self,
+        adapter: ImageGenAdapter,
+        req: ImageGenRequest,
+        model: str,
+        result: RawImageResult,
     ) -> ImageGenResponse:
         created_at = datetime.now(UTC).isoformat()
         items: list[GeneratedImageItem] = []
@@ -183,7 +208,7 @@ class ImageGenService:
                     seed=seed,
                     provider_id=adapter.provider_id,
                     provider=adapter.provider_name,
-                    model=req.model,
+                    model=model,
                     prompt=req.prompt,
                     negative_prompt=req.negative_prompt,
                     created_at=created_at,
@@ -213,7 +238,7 @@ class ImageGenService:
                     seed=seed,
                     provider_id=adapter.provider_id,
                     provider=adapter.provider_name,
-                    model=req.model,
+                    model=model,
                     prompt=req.prompt,
                     negative_prompt=req.negative_prompt,
                     created_at=created_at,
@@ -224,7 +249,7 @@ class ImageGenService:
         return ImageGenResponse(
             provider_id=adapter.provider_id,
             provider=adapter.provider_name,
-            model=req.model,
+            model=model,
             images=items,
             info=result.info,
         )
@@ -232,14 +257,16 @@ class ImageGenService:
     def txt2img(self, req: ImageGenRequest) -> ImageGenResponse:
         """Generate image(s) from a text prompt."""
         adapter = self._resolve_adapter(req.provider_id)
-        result = adapter.txt2img(req)
-        return self._finalize(adapter, req, result)
+        model = self._resolve_model(adapter, req.model)
+        result = adapter.txt2img(req.model_copy(update={"model": model}))
+        return self._finalize(adapter, req, model, result)
 
     def img2img(self, req: Img2ImgRequest) -> ImageGenResponse:
         """Generate image(s) from an initial image and prompt."""
         adapter = self._resolve_adapter(req.provider_id)
-        result = adapter.img2img(req)
-        return self._finalize(adapter, req, result)
+        model = self._resolve_model(adapter, req.model)
+        result = adapter.img2img(req.model_copy(update={"model": model}))
+        return self._finalize(adapter, req, model, result)
 
     def list_history(self, limit: int = 50) -> ImageHistoryResponse:
         """Return saved generated images sorted newest-first."""

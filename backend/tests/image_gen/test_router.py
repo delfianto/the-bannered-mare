@@ -40,6 +40,10 @@ class _FakeAdapter:
         self.base_url = provider.get_base_url_for(ProviderCapability.IMAGE)
         self._configured = configured
 
+    @property
+    def default_model(self) -> str | None:
+        return "configured-default-model"
+
     def is_configured(self) -> bool:
         return self._configured
 
@@ -161,3 +165,13 @@ def test_img2img_and_invalid_id(image_client: TestClient) -> None:
 
     assert image_client.get("/api/image-gen/images/../../etc/passwd").status_code == 404
     assert image_client.get("/api/image-gen/images/not-a-hex-id").status_code == 404
+
+
+def test_omitted_model_uses_configured_default(image_client: TestClient) -> None:
+    resp = image_client.post(
+        "/api/image-gen/txt2img",
+        json={"prompt": "Uses settings default", "save": False},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["model"] == "configured-default-model"
+    assert resp.json()["images"][0]["model"] == "configured-default-model"

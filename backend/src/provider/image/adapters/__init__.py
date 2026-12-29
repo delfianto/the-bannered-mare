@@ -1,13 +1,19 @@
 """Image generation adapter registry keyed by ProviderType."""
 
+from collections.abc import Callable
+
 from src.core.exceptions import ValidationError
 from src.core.persistence.enums import ProviderType
 from src.core.persistence.models.provider import Provider
 from src.provider.image.adapters.arliai import ArliAIImageAdapter
 from src.provider.image.adapters.base import ImageGenAdapter, RawImageResult
+from src.provider.image.adapters.gemini import GeminiImageAdapter
+from src.provider.image.adapters.openai import OpenAIImageAdapter
 
-_REGISTRY: dict[ProviderType, type[ArliAIImageAdapter]] = {
+_REGISTRY: dict[ProviderType, Callable[[Provider], ImageGenAdapter]] = {
     ProviderType.ARLIAI: ArliAIImageAdapter,
+    ProviderType.GOOGLE: GeminiImageAdapter,
+    ProviderType.OPENAI: OpenAIImageAdapter,
 }
 
 

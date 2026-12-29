@@ -47,6 +47,10 @@ class ImageProviderSummary(BaseModel):
     supported: bool = Field(
         description="Whether the backend ships an image generation adapter for this provider_type"
     )
+    default_model: str | None = Field(
+        default=None,
+        description="Default model configured in settings (IMAGE_GEN__*_DEFAULT_MODEL)",
+    )
 
 
 class ImageProvidersResponse(BaseModel):
@@ -62,6 +66,7 @@ class ImageModelsResponse(BaseModel):
     provider_id: str
     provider: str
     configured: bool
+    default_model: str | None = None
     models: list[ImageModelInfo]
 
 
@@ -72,11 +77,39 @@ class ImageGenRequest(BaseModel):
         default=None,
         description="Image-capable provider ID; defaults to the first ready provider",
     )
-    model: str = Field(..., min_length=1, description="Image model identifier")
+    model: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Image model ID; defaults to the provider's configured *_default_model",
+    )
     prompt: str = Field(..., min_length=1, description="Positive generation prompt")
-    negative_prompt: str | None = Field(default=None, description="Negative prompt")
+    negative_prompt: str | None = Field(default=None, description="Negative prompt (SD.Next/Arli)")
     width: int = Field(default=1024, ge=64, le=2048)
     height: int = Field(default=1024, ge=64, le=2048)
+    aspect_ratio: str | None = Field(
+        default=None,
+        description="Aspect ratio override for Gemini (e.g. 1:1, 3:4, 16:9)",
+    )
+    image_size: str | None = Field(
+        default=None,
+        description="Resolution tier for Gemini (e.g. 1K, 2K, 4K, 8K)",
+    )
+    quality: str | None = Field(
+        default=None,
+        description="Quality tier for OpenAI (low, medium, high, xhigh, max, auto)",
+    )
+    background: str | None = Field(
+        default=None,
+        description="Background mode for OpenAI (auto, opaque, transparent)",
+    )
+    output_format: str | None = Field(
+        default=None,
+        description="Output format for OpenAI (png, jpeg, webp, gif)",
+    )
+    moderation: str | None = Field(
+        default=None,
+        description="Moderation level for OpenAI (auto, low)",
+    )
     steps: int | None = Field(default=None, ge=1, le=200)
     cfg_scale: float | None = Field(default=None, ge=0.0, le=30.0)
     sampler_name: str | None = Field(default=None)

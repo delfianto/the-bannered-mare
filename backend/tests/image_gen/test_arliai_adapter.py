@@ -40,7 +40,7 @@ def _mock_response(json_data: object) -> MagicMock:
 
 def test_registry_supports_arliai() -> None:
     assert supports_image_generation(ProviderType.ARLIAI) is True
-    assert supports_image_generation(ProviderType.OPENAI) is False
+    assert supports_image_generation(ProviderType.ANTHROPIC) is False
     adapter = get_image_adapter(_arliai_provider())
     assert isinstance(adapter, ArliAIImageAdapter)
     assert adapter.env_var_name == "ARLI_IMG_API_KEY"
