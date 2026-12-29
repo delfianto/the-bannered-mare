@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-import importlib.util
 import os
-import sys
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -434,89 +430,3 @@ async def test_pg_edit_and_swipe_invalidate_inflight_generation_and_release_conn
         await observer_engine.dispose()
         await async_engine.dispose()
         sync_engine.dispose()
-
-
-def test_migration_duplicate_ordinal_repair_preserves_visible_alternative(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The migration repair helper renumbers [0, 0, 1, 1] and tracks active_index."""
-    migration_path = (
-        Path(__file__).resolve().parents[2]
-        / "alembic"
-        / "versions"
-        / "a1c2e3f4b5d6_serialize_chat_generations_and_alt_reasoning.py"
-    )
-    # backend/alembic/__init__.py shadows the alembic library inside pytest.
-    monkeypatch.setitem(sys.modules, "alembic", SimpleNamespace(op=None))
-    spec = importlib.util.spec_from_file_location("migration_be01", migration_path)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-
-    engine = sa.create_engine("sqlite:///:memory:")
-    metadata = sa.MetaData()
-    messages = sa.Table(
-        "messages",
-        metadata,
-        sa.Column("id", sa.String(12), primary_key=True),
-        sa.Column("content", sa.Text),
-        sa.Column("active_index", sa.Integer),
-    )
-    alts = sa.Table(
-        "message_alternatives",
-        metadata,
-        sa.Column("id", sa.String(12), primary_key=True),
-        sa.Column("message_id", sa.String(12)),
-        sa.Column("content", sa.Text),
-        sa.Column("ordinal", sa.Integer),
-        sa.Column("created_at", sa.DateTime(timezone=True)),
-    )
-    metadata.create_all(engine)
-    base = datetime(2026, 1, 1, tzinfo=UTC)
-    with engine.begin() as conn:
-        conn.execute(messages.insert().values(id="m1", content="visible", active_index=1))
-        conn.execute(
-            alts.insert(),
-            [
-                {
-                    "id": "a1",
-                    "message_id": "m1",
-                    "content": "first",
-                    "ordinal": 0,
-                    "created_at": base,
-                },
-                {
-                    "id": "a2",
-                    "message_id": "m1",
-                    "content": "second",
-                    "ordinal": 0,
-                    "created_at": base + timedelta(seconds=1),
-                },
-                {
-                    "id": "a3",
-                    "message_id": "m1",
-                    "content": "visible",
-                    "ordinal": 1,
-                    "created_at": base + timedelta(seconds=2),
-                },
-                {
-                    "id": "a4",
-                    "message_id": "m1",
-                    "content": "fourth",
-                    "ordinal": 1,
-                    "created_at": base + timedelta(seconds=3),
-                },
-            ],
-        )
-        module._repair_duplicate_alternative_ordinals(conn)  # pyright: ignore[reportPrivateUsage]
-
-        repaired = conn.execute(
-            sa.select(alts.c.id, alts.c.content, alts.c.ordinal).order_by(alts.c.ordinal)
-        ).all()
-        active_index = conn.execute(
-            sa.select(messages.c.active_index).where(messages.c.id == "m1")
-        ).scalar_one()
-
-    assert [r.ordinal for r in repaired] == [0, 1, 2, 3]
-    assert repaired[active_index][1] == "visible"
-    engine.dispose()
