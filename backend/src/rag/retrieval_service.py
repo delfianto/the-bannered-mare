@@ -53,70 +53,59 @@ class RetrievalService:
         # True in production DI so read transactions close before embedding/reranking.
         self._release_read_transactions = release_read_transactions
 
-    async def retrieve(
-        self,
-        chat_id: str,
-        query_text: str,
-        character_id: str | None = None,
-        max_results: int = 5,
-        threshold: float = 0.3,
-    ) -> list[RetrievedChunk]:
-        """Embed query, search vectors, return top-K results."""
-        query_vec = await self.embedding_service.embed_query(query_text)
-
-        # Include data bank entries scoped to this chat, character, or global
+    def _gather_scoped_entry_ids(self, chat_id: str, character_id: str | None) -> list[str]:
+        """Collect data-bank entry IDs visible to this chat across global/character/chat scopes."""
         scopes = ["global"]
         if character_id:
             scopes.append("character")
         scopes.append("chat")
 
-        # find_by_scope is a synchronous (psycopg2) query run once per scope;
-        # gather them in one worker thread so the loop isn't blocked on each.
-        def _gather_scoped_entry_ids() -> list[str]:
-            gathered: list[DataBankEntry] = []
-            try:
-                for scope in scopes:
-                    if scope == "character" and character_id:
-                        gathered.extend(
-                            self.data_bank_repo.find_by_scope(scope, character_id=character_id)
-                        )
-                    elif scope == "chat":
-                        gathered.extend(self.data_bank_repo.find_by_scope(scope, chat_id=chat_id))
-                    else:
-                        gathered.extend(self.data_bank_repo.find_by_scope(scope))
-                return [e.id for e in gathered]
-            finally:
-                if self._release_read_transactions and self.data_bank_repo.db.in_transaction():
-                    self.data_bank_repo.db.rollback()
+        gathered: list[DataBankEntry] = []
+        try:
+            for scope in scopes:
+                if scope == "character" and character_id:
+                    gathered.extend(
+                        self.data_bank_repo.find_by_scope(scope, character_id=character_id)
+                    )
+                elif scope == "chat":
+                    gathered.extend(self.data_bank_repo.find_by_scope(scope, chat_id=chat_id))
+                else:
+                    gathered.extend(self.data_bank_repo.find_by_scope(scope))
+            return [e.id for e in gathered]
+        finally:
+            if self._release_read_transactions and self.data_bank_repo.db.in_transaction():
+                self.data_bank_repo.db.rollback()
 
-        data_bank_ids = await to_thread.run_sync(_gather_scoped_entry_ids)
+    def _search_params(self, max_results: int, threshold: float) -> tuple[int, float]:
+        """Widen the vector search when a cross-encoder reranker will filter candidates."""
+        if self.rerank_service is not None:
+            return max(max_results, self.rerank_service.settings.candidates), 0.0
+        return max_results, threshold
 
-        # With a reranker, cast a wide net: pull up to `candidates` hits with no
-        # vector similarity floor and let the cross-encoder decide relevance
-        # (the reranker score_threshold becomes the floor instead).
-        rerank_service = self.rerank_service
-        if rerank_service is not None:
-            search_limit = max(max_results, rerank_service.settings.candidates)
-            search_threshold = 0.0
-        else:
-            search_limit = max_results
-            search_threshold = threshold
-
+    async def _search_chunks(
+        self,
+        query_vec: list[float],
+        chat_id: str,
+        data_bank_ids: list[str],
+        limit: int,
+        threshold: float,
+    ) -> list[RetrievedChunk]:
+        """Query similar vectors and close the read transaction before external calls."""
         default_key, default_model, default_dims = active_embedding_config()
         try:
             rows = await self.embedding_repo.search_similar(
                 query_embedding=query_vec,
                 chat_id=chat_id,
                 data_bank_ids=data_bank_ids,
-                limit=search_limit,
-                threshold=search_threshold,
+                limit=limit,
+                threshold=threshold,
                 epsilon=settings.rag.vchordrq_epsilon,
                 max_scan_tuples=settings.rag.vchordrq_max_scan_tuples,
                 model_name=default_model,
                 dimensions=default_dims,
                 config_key=default_key,
             )
-            chunks = [
+            return [
                 RetrievedChunk(
                     content=row["content"],
                     source_type=row["source_type"],
@@ -130,6 +119,27 @@ class RetrievalService:
             if self._release_read_transactions and self.embedding_repo.db.in_transaction():
                 await self.embedding_repo.db.rollback()
 
+    async def retrieve(
+        self,
+        chat_id: str,
+        query_text: str,
+        character_id: str | None = None,
+        max_results: int = 5,
+        threshold: float = 0.3,
+    ) -> list[RetrievedChunk]:
+        """Embed query, search vectors, return top-K results."""
+        query_vec = await self.embedding_service.embed_query(query_text)
+        # find_by_scope is a synchronous (psycopg2) query run once per scope;
+        # gather them in one worker thread so the loop isn't blocked on each.
+        data_bank_ids = await to_thread.run_sync(
+            self._gather_scoped_entry_ids, chat_id, character_id
+        )
+        search_limit, search_threshold = self._search_params(max_results, threshold)
+        chunks = await self._search_chunks(
+            query_vec, chat_id, data_bank_ids, search_limit, search_threshold
+        )
+
+        rerank_service = self.rerank_service
         if rerank_service is not None and chunks:
             chunks = await self._rerank(
                 query_text, chunks, max_results, rerank_service.settings.score_threshold
