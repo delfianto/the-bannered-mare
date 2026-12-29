@@ -40,6 +40,8 @@ dependencies = [
     # HTML sanitization (model-emitted GFX blocks)
     "nh3==0.3.8",
     "tokenizers>=1.0.0",
+    # MARE 1.0 character-card / multi-AVIF / AICC bindings (Rust PyO3 abi3 wheel)
+    "mare-core @ https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
 [project.optional-dependencies]

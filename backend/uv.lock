@@ -135,6 +135,7 @@ dependencies = [
     { name = "greenlet" },
     { name = "httpx" },
     { name = "jinja2" },
+    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
     { name = "nanoid" },
     { name = "nh3" },
     { name = "pgvector" },
@@ -175,6 +176,7 @@ requires-dist = [
     { name = "greenlet", specifier = ">=3.5.6" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "jinja2", specifier = "==3.1.6" },
+    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
     { name = "nanoid", specifier = "==2.0.0" },
     { name = "nh3", specifier = "==0.3.8" },
     { name = "pgvector", specifier = "==0.5.1" },
@@ -710,6 +712,14 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5a/09/e07c4b5579a79f4b16f8d4f29f6c54514ac787c4ad506b8c4f28a0e6b0bf/mako-1.4.3.tar.gz", hash = "sha256:cd6537fe88d5fec315c55c2f8529bc4ce7a9a352ad7db3eeaa6a66e2dd4ec37a", size = 412799, upload-time = "2026-09-22T20:54:31.509Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl", hash = "sha256:723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f", size = 80164, upload-time = "2026-09-22T20:54:33.128Z" },
+]
+
+[[package]]
+name = "mare-core"
+version = "0.1.0"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
+wheels = [
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:6088cf98257d7f873635306041b478fa536589f5a2466c67d601175d2efcba5b" },
 ]
 
 [[package]]
