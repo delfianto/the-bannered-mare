@@ -194,54 +194,64 @@ class ModelService(BaseCrudService[ModelRegistry, ModelRepository]):
             enabled=True,
         )
 
-    def update(
-        self,
-        model_id: str,
-        slug: str | None = None,
-        display_name: str | None = None,
-        original_identifier: str | None = None,
-        model_family_id: str | None = None,
-        template_id: str | None = None,
-        parameters: dict[str, Any] | None = None,
-        enabled: bool | None = None,
-    ) -> ModelRegistry:
-        """Update canonical-model fields (routes are managed separately)."""
-        model = self.get_by_id(model_id)
-
-        # Validate EVERYTHING up front, before mutating anything, so a rejected
-        # update never leaves a partial write. (Previously the display_name change
-        # — plus the cross-domain chat rename — was committed before the slug /
-        # family / parameter checks ran, so a later failure persisted the rename.)
-        target_family = model.model_family
-        family_changed = False
+    def _resolve_target_family(
+        self, model: ModelRegistry, model_family_id: str | None
+    ) -> tuple[ModelFamily, bool]:
         if model_family_id is not None and model_family_id != model.model_family_id:
-            target_family = self._get_family(model_family_id)
-            family_changed = True
+            return self._get_family(model_family_id), True
+        return model.model_family, False
+
+    def _validate_family_routes(self, model: ModelRegistry, target_family: ModelFamily) -> None:
+        """Ensure every existing route's provider type is still supported by the new family."""
+        for route in model.routes:
+            if route.provider.provider_type.value not in target_family.provider_types:
+                raise ValidationError(
+                    f"Route via '{route.provider.name}' "
+                    f"({route.provider.provider_type.value}) is incompatible with family "
+                    f"'{target_family.name}'. Remove it before changing family."
+                )
+
+    def _validate_update(
+        self,
+        model: ModelRegistry,
+        slug: str | None,
+        model_family_id: str | None,
+        parameters: dict[str, Any] | None,
+    ) -> tuple[bool, dict[str, Any] | None]:
+        """Validate every mutable constraint up front so rejected updates write nothing."""
+        target_family, family_changed = self._resolve_target_family(model, model_family_id)
 
         if slug is not None and slug != model.slug and self.repo.find_by_slug(slug):
             raise ConflictError(f"A model with slug '{slug}' already exists.")
 
-        # A family change can invalidate existing routes (provider no longer supported).
         if family_changed:
-            for route in model.routes:
-                if route.provider.provider_type.value not in target_family.provider_types:
-                    raise ValidationError(
-                        f"Route via '{route.provider.name}' "
-                        f"({route.provider.provider_type.value}) is incompatible with family "
-                        f"'{target_family.name}'. Remove it before changing family."
-                    )
+            self._validate_family_routes(model, target_family)
 
         new_parameters: dict[str, Any] | None = None
         if parameters is not None and (parameters != model.parameters or family_changed):
             parameter_validation.validate_parameters(parameters, target_family)
             new_parameters = parameters
 
-        # All validation passed — now mutate and commit once (the shared session
-        # covers the chat rename too).
+        return family_changed, new_parameters
+
+    def _apply_update_fields(
+        self,
+        model: ModelRegistry,
+        *,
+        slug: str | None,
+        display_name: str | None,
+        original_identifier: str | None,
+        model_family_id: str | None,
+        template_id: str | None,
+        enabled: bool | None,
+        family_changed: bool,
+        new_parameters: dict[str, Any] | None,
+    ) -> None:
+        """Apply validated updates (including the cross-domain chat rename) on one session."""
         if display_name is not None:
             model.display_name = display_name
             # The chat domain owns its denormalized model_name snapshot; ask it to
-            # refresh (shares this session, so the single commit below stays atomic).
+            # refresh (shares this session, so the single commit stays atomic).
             self.chat_snapshot.refresh_model_name(model.id, display_name)
         if slug is not None:
             model.slug = slug
@@ -257,6 +267,38 @@ class ModelService(BaseCrudService[ModelRegistry, ModelRepository]):
             # parameters is a MutableDict, so reassignment (and in-place mutation)
             # is tracked automatically — no flag_modified needed.
             model.parameters = new_parameters
+
+    def update(
+        self,
+        model_id: str,
+        slug: str | None = None,
+        display_name: str | None = None,
+        original_identifier: str | None = None,
+        model_family_id: str | None = None,
+        template_id: str | None = None,
+        parameters: dict[str, Any] | None = None,
+        enabled: bool | None = None,
+    ) -> ModelRegistry:
+        """Update canonical-model fields (routes are managed separately)."""
+        model = self.get_by_id(model_id)
+
+        # Validate everything before mutating so a rejected update never leaves a
+        # partial write (such as committing a display_name/chat rename before a
+        # later slug, family, or parameter check fails).
+        family_changed, new_parameters = self._validate_update(
+            model, slug, model_family_id, parameters
+        )
+        self._apply_update_fields(
+            model,
+            slug=slug,
+            display_name=display_name,
+            original_identifier=original_identifier,
+            model_family_id=model_family_id,
+            template_id=template_id,
+            enabled=enabled,
+            family_changed=family_changed,
+            new_parameters=new_parameters,
+        )
 
         updated = self.repo.update(model)
         self.uow.commit()
