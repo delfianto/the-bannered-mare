@@ -80,17 +80,16 @@ def _read_png_text_chunks(data: bytes) -> dict[str, str]:
     return chunks
 
 
+def _first_ext_value(exts: dict[str, Any], key: str, *, include_personal: bool = True) -> str:
+    """Read a character attribute from V2 extension namespaces in priority order."""
+    ck_ext = exts.get("bannered_mare", {})
+    cp_ext = exts.get("chara_personal_details", {}) if include_personal else {}
+    return str(ck_ext.get(key) or exts.get(key) or cp_ext.get(key) or "")
+
+
 def _parse_v2_data(data: dict[str, Any]) -> ParsedCard:
     """Parse V2 'data' object into a ParsedCard."""
     exts = data.get("extensions", {})
-    ck_ext = exts.get("bannered_mare", {})
-    cp_ext = exts.get("chara_personal_details", {})
-
-    species = ck_ext.get("species") or exts.get("species") or cp_ext.get("species") or ""
-    age = ck_ext.get("age") or exts.get("age") or cp_ext.get("age") or ""
-    gender = ck_ext.get("gender") or exts.get("gender") or cp_ext.get("gender") or ""
-    custom_gender = ck_ext.get("custom_gender") or exts.get("custom_gender") or ""
-
     return ParsedCard(
         name=data.get("name", "Unknown"),
         description=data.get("description", ""),
@@ -107,10 +106,10 @@ def _parse_v2_data(data: dict[str, Any]) -> ParsedCard:
         tags=data.get("tags", []),
         extensions=exts,
         character_book=data.get("character_book", {}),
-        species=str(species),
-        gender=str(gender),
-        custom_gender=str(custom_gender),
-        age=str(age),
+        species=_first_ext_value(exts, "species"),
+        gender=_first_ext_value(exts, "gender"),
+        custom_gender=_first_ext_value(exts, "custom_gender", include_personal=False),
+        age=_first_ext_value(exts, "age"),
         spec=data.get("spec", "chara_card_v2"),
         spec_version=data.get("spec_version", "2.0"),
     )
