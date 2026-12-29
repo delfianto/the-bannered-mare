@@ -10,14 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from src.core.persistence.enums import MessageRole, ProviderType, ReasoningMode
+from src.core.persistence.enums import MessageRole, ProviderType
 
 if TYPE_CHECKING:
     from src.chat_message.models import Message
     from src.chat_session.models import Chat
     from src.core.persistence.models import (
         Character,
-        ModelFamily,
         ModelRegistry,
         ModelRoute,
         Persona,
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
         PromptTemplate,
         Provider,
     )
+    from src.model.capabilities import CapabilityProfile
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,17 +58,7 @@ class RouteSnapshot:
     provider: ProviderSnapshot
     model_identifier: str
     enabled: bool
-
-
-@dataclass(frozen=True, slots=True)
-class ModelFamilySnapshot:
-    family_identifier: str
-    name: str
-    context_window: int | None
-    parameters: dict[str, Any]
-    unsupported_parameters: list[str]
-    reasoning_mode: ReasoningMode
-    extra_metadata: dict[str, Any]
+    upstream_available: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,9 +88,13 @@ class ModelSnapshot:
     display_name: str
     parameters: dict[str, Any]
     enabled: bool
-    model_family: ModelFamilySnapshot | None
+    capabilities: CapabilityProfile
     template: PromptTemplateSnapshot | None
     active_route: RouteSnapshot | None
+
+    @property
+    def resolved_capabilities(self) -> CapabilityProfile:
+        return self.capabilities
 
     @property
     def provider_enabled(self) -> bool:
@@ -180,20 +174,7 @@ def snapshot_route(route: ModelRoute | None) -> RouteSnapshot | None:
         provider=snapshot_provider(route.provider),
         model_identifier=route.model_identifier,
         enabled=route.enabled,
-    )
-
-
-def snapshot_family(family: ModelFamily | None) -> ModelFamilySnapshot | None:
-    if family is None:
-        return None
-    return ModelFamilySnapshot(
-        family_identifier=family.family_identifier,
-        name=family.name,
-        context_window=family.context_window,
-        parameters=dict(family.parameters or {}),
-        unsupported_parameters=list(family.unsupported_parameters or []),
-        reasoning_mode=family.reasoning_mode,
-        extra_metadata=dict(family.extra_metadata or {}),
+        upstream_available=route.upstream_available,
     )
 
 
@@ -228,7 +209,7 @@ def snapshot_model(
         display_name=model.display_name,
         parameters=dict(model.parameters or {}),
         enabled=model.enabled,
-        model_family=snapshot_family(model.model_family),
+        capabilities=model.resolved_capabilities,
         template=snapshot_template(model.template) if include_template else None,
         active_route=snapshot_route(model.active_route),
     )

@@ -5,13 +5,13 @@ from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy.orm import Session
-from src.core.persistence.enums import InsertionPosition
+from src.core.persistence.enums import InsertionPosition, ReasoningMode
 from src.core.persistence.models import (
     DEFAULT_COMPONENT_ORDER,
     DEFAULT_COMPONENTS_ENABLED,
-    ModelFamily,
 )
 from src.lore.activation_engine import ActivatedEntry
+from src.model.capabilities import CapabilityProfile
 from src.prompt_template.models import PromptTemplate
 from src.prompt_template.prompt_builder import (
     DEFAULT_MAX_HISTORY_TOKENS,
@@ -48,9 +48,7 @@ def _make_chat(
 
     model = MagicMock()
     model.template = None
-    # No real family/preset in these unit tests: an unknown context window keeps
-    # history budgeting on the flat template cap (what these cases assert against).
-    model.model_family = None
+    model.resolved_capabilities = None
 
     chat = MagicMock()
     chat.character = character
@@ -584,18 +582,20 @@ class TestDefaultComponentOrder:
 
 def _make_family(
     context_window: int | None, parameters: dict[str, Any] | None = None
-) -> ModelFamily:
-    """Real ModelFamily so context_window/parameters behave via the actual property.
-
-    A ``test/*`` identifier has no vendor mapping, so its tokenizer resolves to the
-    offline heuristic — no network in unit tests.
-    """
-    return ModelFamily(
-        name="Test Family",
-        family_identifier="test/family",
-        provider_types=["openrouter"],
+) -> CapabilityProfile:
+    """CapabilityProfile with an offline-heuristic vendor and explicit context window."""
+    return CapabilityProfile(
+        archetype="test/family",
+        name="Test Profile",
+        vendor="openrouter",
         parameters=parameters or {},
-        extra_metadata={"context_window": context_window} if context_window else {},
+        unsupported_parameters=[],
+        reasoning_mode=ReasoningMode.NONE,
+        context_window=context_window,
+        max_output_tokens=None,
+        supports_vision=False,
+        supports_function_calling=True,
+        supports_prompt_caching=False,
     )
 
 
@@ -603,13 +603,13 @@ def _chat_for_reserved(
     *,
     preset_params: dict[str, Any] | None = None,
     model_params: dict[str, Any] | None = None,
-    family: ModelFamily | None = None,
+    family: CapabilityProfile | None = None,
 ) -> Any:
     chat = MagicMock()
     chat.preset = MagicMock(parameters=preset_params) if preset_params is not None else None
     model = MagicMock()
     model.parameters = model_params if model_params is not None else {}
-    model.model_family = family
+    model.resolved_capabilities = family
     chat.model = model
     return chat
 
@@ -711,7 +711,7 @@ class TestRealWindowTruncation:
         # A tiny real window (safe ≈ 126 tokens) forces heavy eviction while still
         # fitting the fixed character scaffolding plus the latest turn.
         small_chat = _make_chat(template=template)
-        small_chat.model.model_family = _make_family(
+        small_chat.model.resolved_capabilities = _make_family(
             140, {"max_tokens": {"type": "int", "default": 10}}
         )
         small_hist = [

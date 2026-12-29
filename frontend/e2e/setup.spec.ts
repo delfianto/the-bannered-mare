@@ -23,9 +23,6 @@ test("creates a provider and a compatible model route through connection dialogs
   dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("Model display name").fill("Browser Model");
   await dialog.getByPlaceholder("e.g. openai/gpt-4o").fill("browser-model");
-  await dialog.getByRole("button", { name: "Select a family", exact: true }).click();
-  const family = api.db.families.find((f) => f.provider_types?.includes("openai"))!;
-  await page.getByRole("option", { name: family.name, exact: true }).click();
   await dialog.getByRole("button", { name: "Select a provider", exact: true }).click();
   await page.getByRole("option", { name: "Browser Provider", exact: true }).click();
   await dialog.getByRole("button", { name: "Create Model", exact: true }).click();
@@ -35,7 +32,6 @@ test("creates a provider and a compatible model route through connection dialogs
     api.writes.find((r) => r.path === "/api/models" && r.method === "POST")?.body,
   ).toMatchObject({
     display_name: "Browser Model",
-    model_family_id: family.id,
     routes: [{ provider_id: provider.id, model_identifier: "browser-model", enabled: true }],
   });
   await page.reload();

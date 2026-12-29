@@ -102,13 +102,10 @@ def _make_model(
     model = MagicMock()
     model.model_identifier = model_id
     model.parameters = model_params or {}
-    model.model_family = MagicMock()
-    model.model_family.parameters = family_params or {}
-    # Must be a real list: the gateway strips family.unsupported_parameters, and a
-    # bare MagicMock here would not be iterable.
-    model.model_family.unsupported_parameters = unsupported_params or []
-    # Reasoning capability gate the gateway reads for minimize_reasoning.
-    model.model_family.reasoning_mode = reasoning_mode
+    model.resolved_capabilities = MagicMock()
+    model.resolved_capabilities.parameters = family_params or {}
+    model.resolved_capabilities.unsupported_parameters = unsupported_params or []
+    model.resolved_capabilities.reasoning_mode = reasoning_mode
     return model
 
 

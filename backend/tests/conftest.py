@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     from src.character import Character  # noqa: F401
     from src.chat_session.models import Chat  # noqa: F401
     from src.model import ModelRegistry  # noqa: F401
-    from src.model_family import ModelFamily  # noqa: F401
     from src.persona import Persona  # noqa: F401
     from src.provider import Provider  # noqa: F401
 
@@ -45,7 +44,6 @@ def _import_all_models():
     import src.chat_message.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
     import src.chat_session.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
     import src.model.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
-    import src.model_family.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
     import src.persona.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
     import src.preset.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
     import src.profile.models  # noqa: F401 # pyright: ignore[reportUnusedImport]
@@ -251,29 +249,7 @@ def sample_provider(db: Session) -> Provider:
 
 
 @pytest.fixture(scope="function")
-def sample_family(db: Session) -> ModelFamily:
-    """Create a sample model family for testing"""
-    from src.model_family import ModelFamily
-
-    family = ModelFamily(
-        name="GPT",
-        family_identifier="test.gpt",
-        provider_types=["openai"],
-        parameters={
-            "temperature": {"type": "float", "default": 1.0, "min_value": 0.0, "max_value": 2.0},
-            "max_tokens": {"type": "int", "default": 2048, "min_value": 1},
-        },
-    )
-    db.add(family)
-    db.commit()
-    db.refresh(family)
-    return family
-
-
-@pytest.fixture(scope="function")
-def sample_model(
-    db: Session, sample_provider: Provider, sample_family: ModelFamily
-) -> ModelRegistry:
+def sample_model(db: Session, sample_provider: Provider) -> ModelRegistry:
     """Create a sample canonical model (registry) with one active route, for testing."""
     from src.model import ModelRegistry, ModelRoute
 
@@ -281,7 +257,6 @@ def sample_model(
         slug="gpt-4",
         display_name="GPT-4",
         original_identifier="gpt-4",
-        model_family_id=sample_family.id,
     )
     db.add(model)
     db.flush()
@@ -363,30 +338,9 @@ async def async_sample_provider(async_db_session: AsyncSession) -> Provider:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def async_sample_family(async_db_session: AsyncSession) -> ModelFamily:
-    """Create a sample model family for async testing"""
-    from src.model_family import ModelFamily
-
-    family = ModelFamily(
-        name="GPT",
-        family_identifier="test.gpt",
-        provider_types=["openai"],
-        parameters={
-            "temperature": {"type": "float", "default": 1.0, "min_value": 0.0, "max_value": 2.0},
-            "max_tokens": {"type": "int", "default": 2048, "min_value": 1},
-        },
-    )
-    async_db_session.add(family)
-    await async_db_session.commit()
-    await async_db_session.refresh(family)
-    return family
-
-
-@pytest_asyncio.fixture(scope="function")
 async def async_sample_model(
     async_db_session: AsyncSession,
     async_sample_provider: Provider,
-    async_sample_family: ModelFamily,
 ) -> ModelRegistry:
     """Create a sample canonical model (registry) with one active route, for async testing."""
     from src.model import ModelRegistry, ModelRoute
@@ -395,7 +349,6 @@ async def async_sample_model(
         slug="gpt-4",
         display_name="GPT-4",
         original_identifier="gpt-4",
-        model_family_id=async_sample_family.id,
     )
     async_db_session.add(model)
     await async_db_session.flush()

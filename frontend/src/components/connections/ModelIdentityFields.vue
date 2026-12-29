@@ -1,16 +1,14 @@
 <script setup lang="ts">
 defineProps<{
   originalIdentifier?: string | null;
-  familyItems: { label: string; value: string }[];
-  familyName: string;
+  archetypeName?: string | null;
+  metadataSource?: string | null;
 }>();
 
 const displayName = defineModel<string>("displayName", { required: true });
-const familyId = defineModel<string>("familyId", { required: true });
 </script>
 
 <template>
-  <!-- Identity card -->
   <div class="rounded-xl border bg-base-200/50 p-5">
     <h2
       class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -18,7 +16,6 @@ const familyId = defineModel<string>("familyId", { required: true });
       {{ $t("connections.model.identity") }}
     </h2>
     <div class="space-y-4">
-      <!-- Display name -->
       <label class="block">
         <span
           class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -33,7 +30,6 @@ const familyId = defineModel<string>("familyId", { required: true });
         />
       </label>
 
-      <!-- Original identifier (provider-independent identity, derived) -->
       <label class="block">
         <span
           class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -51,21 +47,22 @@ const familyId = defineModel<string>("familyId", { required: true });
         </p>
       </label>
 
-      <!-- Model Family -->
-      <label class="block">
-        <span
-          class="mb-1.5 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
-        >
-          {{ $t("connections.model.family") }}
+      <div v-if="archetypeName" class="flex items-center justify-between text-xs">
+        <span class="font-story font-semibold tracking-[0.15em] text-muted-foreground uppercase">
+          Contract Profile
         </span>
-        <SelectMenu v-model="familyId" :items="familyItems" value-key="value" class="w-full">
-          <button
-            class="flex h-11 w-full items-center rounded-lg border bg-base-300/40 px-4 text-sm text-foreground transition-all outline-none hover:border-muted-foreground/30"
+        <span class="inline-flex items-center gap-1.5">
+          <span class="rounded-md border bg-base-300/40 px-2 py-0.5 text-foreground">
+            {{ archetypeName }}
+          </span>
+          <span
+            v-if="metadataSource"
+            class="rounded-md bg-base-300/60 px-1.5 py-0.5 font-mono text-3xs text-muted-foreground"
           >
-            {{ familyName }}
-          </button>
-        </SelectMenu>
-      </label>
+            {{ metadataSource }}
+          </span>
+        </span>
+      </div>
     </div>
   </div>
 </template>

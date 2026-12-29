@@ -4,7 +4,6 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from src.model import ModelRegistry, ModelRoute
-from src.model_family import ModelFamily
 from src.provider import DiscoveredModel, Provider, ProviderType
 
 
@@ -194,19 +193,6 @@ def test_set_provider_model_filter(
 # ── persist (attach a discovered model to the canonical registry) ─────────────
 
 
-def _local_family(db: Session) -> ModelFamily:
-    """A keyless (LM Studio) family so persisted routes need no API key env."""
-    family = ModelFamily(
-        name="Local Family",
-        family_identifier="test.local",
-        provider_types=["lmstudio"],
-    )
-    db.add(family)
-    db.commit()
-    db.refresh(family)
-    return family
-
-
 def _local_provider(db: Session, name: str = "LM Studio") -> Provider:
     provider = Provider(name=name, provider_type=ProviderType.LMSTUDIO)
     db.add(provider)
@@ -218,7 +204,6 @@ def _local_provider(db: Session, name: str = "LM Studio") -> Provider:
 def test_persist_creates_new_registry(client: TestClient, db: Session) -> None:
     """Persisting an unknown identifier creates a canonical model with one route."""
     provider = _local_provider(db)
-    family = _local_family(db)
 
     response = client.post(
         f"/api/providers/{provider.id}/models/persist",
@@ -228,7 +213,6 @@ def test_persist_creates_new_registry(client: TestClient, db: Session) -> None:
     assert response.status_code == 200
     data = response.json()
     assert data["slug"] == "custom-model-v1"
-    assert data["model_family_id"] == family.id
     assert len(data["routes"]) == 1
     assert data["routes"][0]["provider_id"] == provider.id
     assert data["routes"][0]["model_identifier"] == "custom-model-v1"
@@ -239,7 +223,6 @@ def test_persist_attaches_route_to_existing_registry_by_slug(
     client: TestClient, db: Session
 ) -> None:
     """A second provider serving the same slug is added as a route to the existing model."""
-    family = _local_family(db)
     provider1 = _local_provider(db, name="LM Studio A")
     provider2 = _local_provider(db, name="LM Studio B")
 
@@ -247,7 +230,6 @@ def test_persist_attaches_route_to_existing_registry_by_slug(
         slug="shared-model",
         display_name="Shared Model",
         original_identifier="shared-model",
-        model_family_id=family.id,
     )
     db.add(registry)
     db.flush()
@@ -276,14 +258,12 @@ def test_persist_attaches_route_to_existing_registry_by_slug(
 
 def test_persist_existing_route_is_idempotent(client: TestClient, db: Session) -> None:
     """Persisting an already-routed (provider, identifier) returns the owning model unchanged."""
-    family = _local_family(db)
     provider = _local_provider(db)
 
     registry = ModelRegistry(
         slug="already-here",
         display_name="Already Here",
         original_identifier="already-here",
-        model_family_id=family.id,
     )
     db.add(registry)
     db.flush()

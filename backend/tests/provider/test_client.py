@@ -24,9 +24,9 @@ def mock_model() -> Any:
     model = MagicMock()
     model.model_identifier = "gpt-4"
     model.parameters = {"temperature": 0.7}
-    model.model_family = MagicMock()
-    model.model_family.parameters = {"max_tokens": {"type": "int", "default": 2000}}
-    model.model_family.unsupported_parameters = []
+    model.resolved_capabilities = MagicMock()
+    model.resolved_capabilities.parameters = {"max_tokens": {"type": "int", "default": 2000}}
+    model.resolved_capabilities.unsupported_parameters = []
     return model
 
 

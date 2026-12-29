@@ -1,16 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { components } from "@/api/schema";
-import { providersForFamily } from "@/utils/modelProviderFilter";
 import AppTooltip from "@/components/shared/AppTooltip.vue";
 
 type Model = components["schemas"]["ModelResponse"];
 const props = defineProps<{
   routes: Model["routes"];
   activeRouteId: string | null;
-  familyId: string;
-  family?: components["schemas"]["ModelFamilyResponse"] | null;
   providers: components["schemas"]["ProviderResponse"][];
   saving: boolean;
   addRoute: (providerId: string, identifier: string) => Promise<boolean>;
@@ -27,42 +24,25 @@ function identifierHintFor(id: string) {
   return props.providers.find((provider) => provider.id === id)?.identifier_hint || "";
 }
 
-// ── Add-route form (provider gated by the model's family) ──
 const newRouteProviderId = ref("");
 const newRouteIdentifier = ref("");
 
-// Only providers the family supports AND the model doesn't already route through
-// — a model has at most one route per provider.
 const routeProviderItems = computed(() => {
   const usedProviderIds = new Set(props.routes.map((r) => r.provider_id));
-  return providersForFamily(props.providers, props.family)
+  return props.providers
     .filter((p) => !usedProviderIds.has(p.id))
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((p) => ({ label: p.name, value: p.id }));
 });
-// Every supported provider already has a route → nothing left to add.
 const allProvidersRouted = computed(
-  () => !!props.familyId && props.routes.length > 0 && routeProviderItems.value.length === 0,
+  () => props.routes.length > 0 && routeProviderItems.value.length === 0,
 );
 const newRouteProviderName = computed(
   () => providerName(newRouteProviderId.value) || t("connections.model.selectProvider"),
 );
 const newRouteHint = computed(() => identifierHintFor(newRouteProviderId.value));
 const canAddRoute = computed(() => !!newRouteProviderId.value && !!newRouteIdentifier.value.trim());
-
-// Drop a chosen provider the (possibly just-changed) family can no longer serve.
-watch(
-  () => props.familyId,
-  () => {
-    if (
-      newRouteProviderId.value &&
-      !routeProviderItems.value.some((i) => i.value === newRouteProviderId.value)
-    ) {
-      newRouteProviderId.value = "";
-    }
-  },
-);
 
 async function handleAddRoute() {
   if (!canAddRoute.value || props.saving) return;
@@ -74,7 +54,6 @@ async function handleAddRoute() {
 </script>
 
 <template>
-  <!-- Routes card -->
   <div class="rounded-xl border bg-base-200/50 p-5">
     <h2
       class="mb-1 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -85,7 +64,6 @@ async function handleAddRoute() {
       {{ $t("connections.model.routesHint") }}
     </p>
 
-    <!-- Empty -->
     <p
       v-if="routes.length === 0"
       class="rounded-lg border border-dashed bg-base-300/20 px-4 py-6 text-center text-sm text-muted-foreground"
@@ -93,7 +71,6 @@ async function handleAddRoute() {
       {{ $t("connections.model.noRoutes") }}
     </p>
 
-    <!-- Route list: the checked radio is the active "Route via" target -->
     <fieldset v-else class="space-y-2">
       <legend class="sr-only">{{ $t("connections.model.routeVia") }}</legend>
       <div
@@ -121,6 +98,12 @@ async function handleAddRoute() {
               class="rounded-full bg-primary/10 px-1.5 py-0.5 text-3xs font-medium text-primary"
             >
               {{ $t("connections.model.activeRoute") }}
+            </span>
+            <span
+              v-if="r.upstream_available === false"
+              class="rounded-full bg-warning/15 px-1.5 py-0.5 text-3xs font-medium text-warning"
+            >
+              Unavailable upstream
             </span>
           </div>
           <div class="flex items-center gap-1">
@@ -153,14 +136,12 @@ async function handleAddRoute() {
       </div>
     </fieldset>
 
-    <!-- Add route -->
     <div class="mt-4 border-t border-border/50 pt-4">
       <span
         class="mb-2 block font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
       >
         {{ $t("connections.model.addRoute") }}
       </span>
-      <!-- Every supported provider already has a route — nothing to add. -->
       <p
         v-if="allProvidersRouted"
         class="rounded-lg border border-dashed bg-base-300/20 px-4 py-3 text-center text-xs text-muted-foreground"
@@ -175,11 +156,9 @@ async function handleAddRoute() {
             value-key="value"
             :search-input="false"
             class="sm:w-48"
-            :disabled="!familyId"
           >
             <button
-              class="flex h-10 w-full items-center justify-between gap-1.5 rounded-lg border bg-base-300/40 px-3 text-sm text-foreground outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              :disabled="!familyId"
+              class="flex h-10 w-full items-center justify-between gap-1.5 rounded-lg border bg-base-300/40 px-3 text-sm text-foreground outline-none"
             >
               <span class="truncate">{{ newRouteProviderName }}</span>
               <AppIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted-foreground" />

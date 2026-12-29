@@ -140,7 +140,7 @@ class GenerationCoordinator:
                 raise NotFoundError(f"Chat with ID '{chat_id}' not found")
             gateway_factory.validate_model_and_key(chat)
             tokenizer = await to_thread.run_sync(
-                get_tokenizer, chat.model.model_family if chat.model else None
+                get_tokenizer, chat.model.resolved_capabilities if chat.model else None
             )
             fallback_template = (
                 await self._load_fallback_template(chat) if need_fallback_template else None

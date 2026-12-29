@@ -6,10 +6,9 @@ module can depend on it without inverting the domain layering.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import Any
 
 from src.core.logging import get_logger
-from src.core.persistence.models import ModelFamily
 from src.core.tokenization.backends import (
     HeuristicTokenizer,
     HuggingFaceTokenizer,
@@ -23,36 +22,47 @@ from src.core.tokenization.specs import (
     default_spec_for,
 )
 
-if TYPE_CHECKING:
-    from src.chat_message.snapshot import ModelFamilySnapshot
-
 logger = get_logger(__name__)
 
 _CACHE: dict[str, Tokenizer] = {}
 
 
-def get_tokenizer(family: ModelFamily | ModelFamilySnapshot | None) -> Tokenizer:
-    """Cached tokenizer for a model family. Loading a HF tokenizer that turns out
-    unreachable/gated degrades to a tiktoken proxy; never raises."""
-    key = family.family_identifier if family else ""
+def _capability_key(capabilities: Any) -> str:
+    if capabilities is None:
+        return ""
+    return str(
+        getattr(capabilities, "vendor", None)
+        or getattr(capabilities, "family_identifier", None)
+        or ""
+    )
+
+
+def get_tokenizer(capabilities: Any) -> Tokenizer:
+    """Cached tokenizer for resolved model capabilities (never raises)."""
+    override = (getattr(capabilities, "extra_metadata", None) or {}).get("tokenizer")
+    key = (
+        f"{_capability_key(capabilities)}:{override!r}"
+        if override
+        else _capability_key(capabilities)
+    )
     cached = _CACHE.get(key)
     if cached is not None:
         return cached
-    tokenizer = _build(_resolve_spec(family))
+    tokenizer = _build(_resolve_spec(capabilities))
     _CACHE[key] = tokenizer
     return tokenizer
 
 
-def _resolve_spec(family: ModelFamily | ModelFamilySnapshot | None) -> TokenizerSpec:
-    if family is None:
+def _resolve_spec(capabilities: Any) -> TokenizerSpec:
+    if capabilities is None:
         return DEFAULT_SPEC
-    override = (family.extra_metadata or {}).get("tokenizer")
+    override = (getattr(capabilities, "extra_metadata", None) or {}).get("tokenizer")
     if isinstance(override, dict):
         try:
             return TokenizerSpec.from_metadata(override)
         except KeyError, ValueError:
-            logger.warning("tokenizer_spec_invalid", family=family.family_identifier)
-    return default_spec_for(family.family_identifier)
+            logger.warning("tokenizer_spec_invalid", capabilities=_capability_key(capabilities))
+    return default_spec_for(_capability_key(capabilities))
 
 
 def _build(spec: TokenizerSpec) -> Tokenizer:

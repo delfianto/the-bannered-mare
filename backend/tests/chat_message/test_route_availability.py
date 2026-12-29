@@ -15,7 +15,7 @@ from src.chat_message.service import ChatMessageService
 from src.chat_session.models import Chat
 from src.chat_session.repository_async import AsyncChatRepository
 from src.core.exceptions import ValidationError
-from src.core.persistence.models import ModelFamily, ModelRegistry, ModelRoute, Provider
+from src.core.persistence.models import ModelRegistry, ModelRoute, Provider
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
 
@@ -100,7 +100,6 @@ async def test_unavailable_configured_task_model_fails_instead_of_falling_back(
     db: Session,
     async_sample_character: Any,
     async_sample_provider: Provider,
-    async_sample_family: ModelFamily,
     async_sample_model: ModelRegistry,
 ) -> None:
     """When task_model is explicitly configured and disabled, never silently bill main model."""
@@ -108,7 +107,6 @@ async def test_unavailable_configured_task_model_fails_instead_of_falling_back(
         slug="disabled-task",
         display_name="Disabled Task",
         original_identifier="disabled-task",
-        model_family_id=async_sample_family.id,
         enabled=False,
     )
     async_db_session.add(task_model)

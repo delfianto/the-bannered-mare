@@ -211,14 +211,12 @@ class TestChatService:
         sample_character: Any,
         sample_model: Any,
         sample_provider: Any,
-        sample_family: Any,
     ) -> None:
         """Test updating chat model"""
         model2 = ModelRegistry(
             slug="gpt-3.5-turbo",
             display_name="GPT-3.5",
             original_identifier="gpt-3.5-turbo",
-            model_family_id=sample_family.id,
         )
         db.add(model2)
         db.flush()

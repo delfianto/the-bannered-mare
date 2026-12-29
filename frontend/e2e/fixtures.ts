@@ -5,7 +5,6 @@ import { chats } from "../src/mocks/data/chats";
 import { profiles } from "../src/mocks/data/profiles";
 import { providers } from "../src/mocks/data/providers";
 import { allModelsMock } from "../src/mocks/data/models-data";
-import { allModelFamiliesMock } from "../src/mocks/data/model-families-data";
 import { promptFragments } from "../src/mocks/data/prompt-fragments";
 import { promptTemplates } from "../src/mocks/data/prompt-templates";
 import { presets } from "../src/mocks/data/presets";
@@ -25,7 +24,6 @@ function createApi(streamServer: Awaited<ReturnType<typeof createStreamServer>>)
     profiles,
     providers,
     models: allModelsMock,
-    families: allModelFamiliesMock,
     templates: promptTemplates,
     fragments: promptFragments,
     presets,
@@ -133,7 +131,7 @@ export const test = base.extend<{ api: BrowserApi }>({
         if (api.rejected.delete(`${method} ${path}`))
           return json({ detail: "Save rejected by test server" }, 422);
         if (method === "GET") {
-          if (path === "/api/model-families/parameter-docs") return json({});
+          if (path === "/api/models/parameter-docs") return json({});
           if (path === "/admin/logs/llm/stats") return json({ total_calls: 0 });
           if (["/admin/logs/http", "/admin/logs/llm", "/admin/logs/errors"].includes(path)) {
             return list([]);
@@ -144,7 +142,6 @@ export const test = base.extend<{ api: BrowserApi }>({
             "/api/profiles/": api.db.profiles,
             "/api/providers": api.db.providers,
             "/api/models": api.db.models,
-            "/api/model-families": api.db.families,
             "/api/prompt-templates/": api.db.templates,
             "/api/prompt-fragments/": api.db.fragments,
             "/api/presets/": api.db.presets,
@@ -175,8 +172,6 @@ export const test = base.extend<{ api: BrowserApi }>({
             const chat = api.db.chats.find((item) => path === `/api/chats/${item.id}`);
             return chat ? json(chat) : json({ detail: "Tale not found" }, 404);
           }
-          const family = api.db.families.find((f) => path === `/api/model-families/${f.id}`);
-          if (family) return json(family);
           if (api.db.providers.some((p) => path === `/api/providers/${p.id}/models/available`))
             return json({
               models: [

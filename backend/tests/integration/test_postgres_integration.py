@@ -23,7 +23,6 @@ from src.core.persistence.models import (
     Chat,
     Embedding,
     Message,
-    ModelFamily,
     PromptTemplate,
     Provider,
 )
@@ -167,7 +166,6 @@ def test_seed_data_populates(pg_sync_session: Session) -> None:
     seed_database()  # uses the global session bound to DATABASE_URL; commits
 
     assert pg_sync_session.execute(select(Provider).limit(1)).scalars().first() is not None
-    assert pg_sync_session.execute(select(ModelFamily).limit(1)).scalars().first() is not None
     assert pg_sync_session.execute(select(PromptTemplate).limit(1)).scalars().first() is not None
 
 

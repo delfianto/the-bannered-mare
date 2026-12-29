@@ -9,7 +9,7 @@ from src.chat_message.snapshot import ChatSnapshot
 from src.chat_session.models import Chat
 from src.core.logging import get_logger
 from src.core.persistence.enums import InsertionPosition
-from src.core.persistence.models import Message, ModelFamily
+from src.core.persistence.models import Message
 from src.core.tokenization import Tokenizer, get_tokenizer
 from src.lore.activation_engine import ActivatedEntry
 from src.persona.models import Persona
@@ -36,10 +36,10 @@ if TYPE_CHECKING:
     from src.chat_message.snapshot import (
         CharacterSnapshot,
         MessageSnapshot,
-        ModelFamilySnapshot,
         PersonaSnapshot,
         PromptTemplateSnapshot,
     )
+    from src.model.capabilities import CapabilityProfile
 
 logger = get_logger(__name__)
 
@@ -208,7 +208,7 @@ class PromptBuilder:
         rag_messages: list[dict[str, Any]],
         fixed_messages: list[dict[str, Any]],
         extra_instruction: str | None,
-        family: ModelFamily | ModelFamilySnapshot | None,
+        family: CapabilityProfile | None,
         reserved_output: int,
         tokenizer: Tokenizer,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -225,7 +225,7 @@ class PromptBuilder:
             fixed_tokens=count_message_entries(fixed_messages, tokenizer),
             extra_instruction_tokens=extra_tokens,
             template_cap=template.max_history_tokens,
-            family=family,
+            capabilities=family,
             reserved_output=reserved_output,
             tokenizer=tokenizer,
             pinned_count=1 if messages else 0,
@@ -260,8 +260,8 @@ class PromptBuilder:
         lore_by_position = self._group_lore(activated_lore)
         depth_injections = self._collect_depth_injections(template, context, lore_by_position)
 
-        family = chat.model.model_family if chat.model else None
-        tokenizer = get_tokenizer(family)
+        capabilities = chat.model.resolved_capabilities if chat.model else None
+        tokenizer = get_tokenizer(capabilities)
         reserved_output = resolve_reserved_output(chat)
 
         components = self._build_components(chat, template, context, lore_by_position, persona)
@@ -283,7 +283,7 @@ class PromptBuilder:
             rag_messages=rag_messages,
             fixed_messages=fixed_messages,
             extra_instruction=extra_instruction,
-            family=family,
+            family=capabilities,
             reserved_output=reserved_output,
             tokenizer=tokenizer,
         )
@@ -293,7 +293,7 @@ class PromptBuilder:
         if enforce_limit:
             enforce_context_limit(
                 api_messages,
-                family=family,
+                capabilities=capabilities,
                 reserved_output=reserved_output,
                 tokenizer=tokenizer,
             )
@@ -485,7 +485,7 @@ class PromptBuilder:
     @staticmethod
     def _history_budget(
         template: PromptTemplate | PromptTemplateSnapshot,
-        family: ModelFamily | ModelFamilySnapshot | None,
+        family: CapabilityProfile | None,
         *,
         non_history_tokens: int,
         reserved_output: int,
@@ -501,7 +501,7 @@ class PromptBuilder:
         self,
         messages: Sequence[Message | MessageSnapshot],
         max_tokens: int,
-        family: ModelFamily | ModelFamilySnapshot | None = None,
+        family: CapabilityProfile | None = None,
         depth_injections: list[DepthInjection] | None = None,
     ) -> list[dict[str, Any]]:
         return build_history_with_depth(
@@ -529,8 +529,8 @@ class PromptBuilder:
         enforce_limit: bool = True,
     ) -> list[dict[str, Any]]:
         """Fallback message construction budgeted identically to the template path."""
-        family = chat.model.model_family if chat.model else None
-        tokenizer = get_tokenizer(family)
+        capabilities = chat.model.resolved_capabilities if chat.model else None
+        tokenizer = get_tokenizer(capabilities)
         reserved_output = resolve_reserved_output(chat)
 
         char_ctx = f"You are {chat.character.name}."
@@ -548,7 +548,7 @@ class PromptBuilder:
             fixed_tokens=count_message_entries(fixed_messages, tokenizer),
             extra_instruction_tokens=extra_tokens,
             template_cap=None,
-            family=family,
+            capabilities=capabilities,
             reserved_output=reserved_output,
             tokenizer=tokenizer,
             pinned_count=1 if messages else 0,
@@ -557,7 +557,7 @@ class PromptBuilder:
         if enforce_limit:
             enforce_context_limit(
                 api_messages,
-                family=family,
+                capabilities=capabilities,
                 reserved_output=reserved_output,
                 tokenizer=tokenizer,
             )

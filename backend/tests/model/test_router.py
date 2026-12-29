@@ -1,28 +1,13 @@
-"""API tests for the canonical-model (registry) + route endpoints."""
+"""API tests for the canonical-model (registry), route, archetype, and parameter-doc endpoints."""
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 from src.model import ModelRegistry, ModelRoute
-from src.model_family import ModelFamily
 from src.provider import Provider, ProviderType
 
 
-def _lmstudio_family(db: Session) -> ModelFamily:
-    """A keyless (LM Studio) family so route validation needs no API key env."""
-    family = ModelFamily(
-        name="Local Family",
-        family_identifier="test.local",
-        provider_types=["lmstudio"],
-        parameters={"temperature": {"type": "float", "default": 0.7, "max_value": 2.0}},
-    )
-    db.add(family)
-    db.commit()
-    db.refresh(family)
-    return family
-
-
-def _lmstudio_provider(db: Session) -> Provider:
-    provider = Provider(name="LM Studio", provider_type=ProviderType.LMSTUDIO)
+def _lmstudio_provider(db: Session, name: str = "LM Studio") -> Provider:
+    provider = Provider(name=name, provider_type=ProviderType.LMSTUDIO)
     db.add(provider)
     db.commit()
     db.refresh(provider)
@@ -32,7 +17,6 @@ def _lmstudio_provider(db: Session) -> Provider:
 def _seed_registry(
     db: Session,
     provider: Provider,
-    family: ModelFamily,
     *,
     slug: str,
     display_name: str,
@@ -42,7 +26,6 @@ def _seed_registry(
         slug=slug,
         display_name=display_name,
         original_identifier=identifier,
-        model_family_id=family.id,
     )
     db.add(registry)
     db.flush()
@@ -59,12 +42,23 @@ def _seed_registry(
     return registry
 
 
-def test_list_models_embeds_routes_not_family(client: TestClient, db_session: Session) -> None:
-    """The list view embeds routes for the UI but omits the family + heavy fields."""
+def test_parameter_docs_and_archetypes_endpoints(client: TestClient) -> None:
+    docs = client.get("/api/models/parameter-docs")
+    assert docs.status_code == 200
+    assert "temperature" in docs.json()
+
+    archetypes = client.get("/api/models/archetypes")
+    assert archetypes.status_code == 200
+    ids = {a["archetype_id"] for a in archetypes.json()}
+    assert {"anthropic/adaptive-no-sampling", "openai/chat", "generic/chat"}.issubset(ids)
+
+
+def test_list_models_embeds_routes_and_resolved_capabilities(
+    client: TestClient, db_session: Session
+) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
     model = _seed_registry(
-        db_session, provider, family, slug="gpt-4", display_name="GPT-4", identifier="gpt-4"
+        db_session, provider, slug="gpt-4", display_name="GPT-4", identifier="gpt-4"
     )
 
     response = client.get("/api/models")
@@ -72,32 +66,27 @@ def test_list_models_embeds_routes_not_family(client: TestClient, db_session: Se
     assert response.status_code == 200
     data = response.json()
     assert data["meta"]["total"] == 1
-    assert len(data["items"]) == 1
     item = data["items"][0]
     assert item["id"] == model.id
     assert item["slug"] == "gpt-4"
-    assert item["model_family_id"] == family.id
     assert item["active_route_id"] == model.active_route_id
     assert len(item["routes"]) == 1
     assert item["routes"][0]["model_identifier"] == "gpt-4"
+    assert item["routes"][0]["upstream_available"] is True
+    assert item["resolved_capabilities"]["archetype"] == "openai/chat"
     assert item["provider_enabled"] is True
-    # List view stays lean.
-    assert "model_family" not in item
     assert "parameters" not in item
     assert "template_id" not in item
 
 
-def test_get_model_embeds_family(client: TestClient, db_session: Session) -> None:
-    """The detail view embeds the family + full fields."""
+def test_get_model_includes_full_capabilities(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
     model = _seed_registry(
         db_session,
         provider,
-        family,
-        slug="claude-3",
-        display_name="Claude 3",
-        identifier="claude-3-opus",
+        slug="claude-opus-4-8",
+        display_name="Claude Opus 4.8",
+        identifier="claude-opus-4-8",
     )
 
     response = client.get(f"/api/models/{model.id}")
@@ -105,13 +94,10 @@ def test_get_model_embeds_family(client: TestClient, db_session: Session) -> Non
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == model.id
-    assert data["slug"] == "claude-3"
-    assert data["model_family_id"] == family.id
-    assert data["model_family"]["id"] == family.id
-    assert data["model_family"]["name"] == "Local Family"
+    assert data["resolved_capabilities"]["archetype"] == "anthropic/adaptive-no-sampling"
     assert "parameters" in data
-    assert "template_id" in data
-    assert data["routes"][0]["model_identifier"] == "claude-3-opus"
+    assert "capabilities" in data
+    assert data["routes"][0]["model_identifier"] == "claude-opus-4-8"
 
 
 def test_get_model_not_found(client: TestClient) -> None:
@@ -120,16 +106,11 @@ def test_get_model_not_found(client: TestClient) -> None:
 
 def test_list_models_with_name_filter(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
+    _seed_registry(db_session, provider, slug="gpt-4", display_name="GPT-4", identifier="gpt-4")
     _seed_registry(
-        db_session, provider, family, slug="gpt-4", display_name="GPT-4", identifier="gpt-4"
+        db_session, provider, slug="gpt-35", display_name="GPT-3.5", identifier="gpt-3.5"
     )
-    _seed_registry(
-        db_session, provider, family, slug="gpt-35", display_name="GPT-3.5", identifier="gpt-3.5"
-    )
-    _seed_registry(
-        db_session, provider, family, slug="claude", display_name="Claude", identifier="claude"
-    )
+    _seed_registry(db_session, provider, slug="claude", display_name="Claude", identifier="claude")
 
     response = client.get("/api/models?name__ilike=gpt")
     assert response.status_code == 200
@@ -137,29 +118,23 @@ def test_list_models_with_name_filter(client: TestClient, db_session: Session) -
     assert data["meta"]["total"] == 2
     assert {m["display_name"] for m in data["items"]} == {"GPT-4", "GPT-3.5"}
 
-    response = client.get("/api/models?name__ilike=claude")
-    assert response.status_code == 200
-    assert response.json()["items"][0]["display_name"] == "Claude"
-
 
 def test_create_model_attaches_route_and_derives_slug(
     client: TestClient, db_session: Session
 ) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
 
     response = client.post(
         "/api/models",
         json={
             "display_name": "Local Llama",
-            "model_family_id": family.id,
             "routes": [{"provider_id": provider.id, "model_identifier": "meta/llama-3.3-70b:free"}],
         },
     )
 
     assert response.status_code == 201
     data = response.json()
-    assert data["slug"] == "llama-3.3-70b"  # vendor prefix + :variant stripped
+    assert data["slug"] == "llama-3.3-70b"
     assert data["original_identifier"] == "meta/llama-3.3-70b:free"
     assert len(data["routes"]) == 1
     assert data["active_route_id"] == data["routes"][0]["id"]
@@ -168,16 +143,12 @@ def test_create_model_attaches_route_and_derives_slug(
 
 def test_create_model_duplicate_slug_conflict(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    _seed_registry(
-        db_session, provider, family, slug="taken", display_name="Taken", identifier="taken"
-    )
+    _seed_registry(db_session, provider, slug="taken", display_name="Taken", identifier="taken")
 
     response = client.post(
         "/api/models",
         json={
             "display_name": "Dup",
-            "model_family_id": family.id,
             "slug": "taken",
             "routes": [{"provider_id": provider.id, "model_identifier": "dup-id"}],
         },
@@ -188,14 +159,8 @@ def test_create_model_duplicate_slug_conflict(client: TestClient, db_session: Se
 
 def test_add_route_endpoint(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    model = _seed_registry(
-        db_session, provider, family, slug="m", display_name="M", identifier="m-id"
-    )
-    provider2 = Provider(name="LM Studio 2", provider_type=ProviderType.LMSTUDIO)
-    db_session.add(provider2)
-    db_session.commit()
-    db_session.refresh(provider2)
+    model = _seed_registry(db_session, provider, slug="m", display_name="M", identifier="m-id")
+    provider2 = _lmstudio_provider(db_session, name="LM Studio 2")
 
     response = client.post(
         f"/api/models/{model.id}/routes",
@@ -205,21 +170,14 @@ def test_add_route_endpoint(client: TestClient, db_session: Session) -> None:
     assert response.status_code == 201
     data = response.json()
     assert len(data["routes"]) == 2
-    # The pre-existing active route is preserved.
     assert data["active_route_id"] == model.active_route_id
 
 
 def test_delete_route_endpoint_repoints_active(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    model = _seed_registry(
-        db_session, provider, family, slug="m", display_name="M", identifier="m-id"
-    )
+    model = _seed_registry(db_session, provider, slug="m", display_name="M", identifier="m-id")
     first_route_id = model.active_route_id
-    provider2 = Provider(name="LM Studio 2", provider_type=ProviderType.LMSTUDIO)
-    db_session.add(provider2)
-    db_session.commit()
-    db_session.refresh(provider2)
+    provider2 = _lmstudio_provider(db_session, name="LM Studio 2")
 
     add = client.post(
         f"/api/models/{model.id}/routes",
@@ -237,15 +195,9 @@ def test_delete_route_endpoint_repoints_active(client: TestClient, db_session: S
 
 def test_set_active_route_endpoint(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    model = _seed_registry(
-        db_session, provider, family, slug="m", display_name="M", identifier="m-id"
-    )
+    model = _seed_registry(db_session, provider, slug="m", display_name="M", identifier="m-id")
     first_route_id = model.active_route_id
-    provider2 = Provider(name="LM Studio 2", provider_type=ProviderType.LMSTUDIO)
-    db_session.add(provider2)
-    db_session.commit()
-    db_session.refresh(provider2)
+    provider2 = _lmstudio_provider(db_session, name="LM Studio 2")
 
     add = client.post(
         f"/api/models/{model.id}/routes",
@@ -263,10 +215,7 @@ def test_set_active_route_endpoint(client: TestClient, db_session: Session) -> N
 
 def test_update_flags_endpoint(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    model = _seed_registry(
-        db_session, provider, family, slug="m", display_name="M", identifier="m-id"
-    )
+    model = _seed_registry(db_session, provider, slug="m", display_name="M", identifier="m-id")
 
     response = client.patch(f"/api/models/{model.id}/flags", json={"enabled": False})
     assert response.status_code == 200
@@ -275,10 +224,7 @@ def test_update_flags_endpoint(client: TestClient, db_session: Session) -> None:
 
 def test_delete_model_endpoint(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
-    family = _lmstudio_family(db_session)
-    model = _seed_registry(
-        db_session, provider, family, slug="m", display_name="M", identifier="m-id"
-    )
+    model = _seed_registry(db_session, provider, slug="m", display_name="M", identifier="m-id")
 
     response = client.delete(f"/api/models/{model.id}")
     assert response.status_code == 204

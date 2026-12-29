@@ -3,7 +3,6 @@ import { http, HttpResponse } from "msw";
 import FragmentCreateView from "../settings/FragmentCreateView.vue";
 import TemplateCreateView from "../settings/TemplateCreateView.vue";
 import FragmentView from "../settings/FragmentView.vue";
-import ModelFamilyView from "../settings/ModelFamilyView.vue";
 import { installAppApi } from "@/test/appApi";
 import { mountView, button, pickOption } from "@/test/views";
 import { server } from "@/mocks/server";
@@ -99,7 +98,6 @@ for (const [kind, component, endpoint] of [
   });
 for (const [kind, component, key, path] of [
   ["fragment", FragmentView, "fragments", "prompt-fragments"],
-  ["family", ModelFamilyView, "families", "model-families"],
 ] as const)
   describe(`${kind} details`, () => {
     it("sends changed fields and confirms deletion", async () => {
@@ -115,14 +113,12 @@ for (const [kind, component, key, path] of [
       expect(useToastState().value.at(-1)?.title).toBe(t(`connections.${kind}.toast.noChanges`));
       await wrapper.get("input").setValue("Revised name");
       await wrapper.get("textarea").setValue("");
-      if (kind === "fragment") {
-        await wrapper.findAll("textarea")[1]!.setValue("Revised prompt");
-        await wrapper.get('input[role="switch"]').setValue(!("is_global" in row && row.is_global));
-        await pickOption(
-          wrapper.get('[aria-haspopup="listbox"]'),
-          t("connections.fragment.typeContext"),
-        );
-      } else await wrapper.findAll("input")[1]!.setValue("custom-family");
+      await wrapper.findAll("textarea")[1]!.setValue("Revised prompt");
+      await wrapper.get('input[role="switch"]').setValue(!("is_global" in row && row.is_global));
+      await pickOption(
+        wrapper.get('[aria-haspopup="listbox"]'),
+        t("connections.fragment.typeContext"),
+      );
       await button(wrapper, t("common.save")).trigger("click");
       await vi.waitFor(() => expect(requests.some((r) => r.method === "PUT")).toBe(true));
       expect(requests.find((r) => r.method === "PUT")?.body).toMatchObject({
@@ -132,11 +128,7 @@ for (const [kind, component, key, path] of [
       await button(wrapper, t("common.delete")).trigger("click");
       expect(requests.some((r) => r.method === "DELETE")).toBe(false);
       await button(wrapper, t("common.deleteConfirm")).trigger("click");
-      await vi.waitFor(() =>
-        expect(router.currentRoute.value.path).toBe(
-          kind === "fragment" ? "/loadouts" : "/connections",
-        ),
-      );
+      await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/loadouts"));
     });
     it("surfaces load, save and delete failures", async () => {
       const { db } = installAppApi();
@@ -176,41 +168,3 @@ for (const [kind, component, key, path] of [
       await button(missing.wrapper, t("common.goBack")).trigger("click");
     });
   });
-it("renders family parameter defaults, bounds and capabilities", async () => {
-  const { db } = installAppApi();
-  Object.assign(db.families[0], {
-    provider_types: [],
-    extra_metadata: {
-      supports_vision: true,
-      supports_function_calling: true,
-      supports_prompt_caching: true,
-      reasoning_mode: "adaptive",
-    },
-    unsupported_parameters: ["seed"],
-    parameters: {
-      missing: null,
-      empty: {},
-      object: { type: "object", default: { mode: "auto" } },
-      min: { type: "float", min_value: 0, default: 0 },
-      max: { type: "integer", max_value: 100 },
-      range: {
-        type: "enum",
-        min_value: 1,
-        max_value: 5,
-        default: "auto",
-        str_values: ["auto", "off"],
-      },
-    },
-  });
-  const { wrapper } = await mountView(
-    ModelFamilyView,
-    `/settings/model-families/${db.families[0].id}`,
-    "/settings/model-families/:id",
-  );
-  await vi.waitFor(() => expect(wrapper.text()).toContain(">= 0"));
-  for (const text of ["<= 100", "1 - 5", '"mode":"auto"', "unknown", "none", "auto, off", "seed"])
-    expect(wrapper.text()).toContain(text);
-  await wrapper
-    .get(`button[aria-label="${t("connections.family.backToFamilies")}"]`)
-    .trigger("click");
-});

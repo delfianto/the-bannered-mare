@@ -8,7 +8,6 @@ import { useSettingsStore } from "@/stores/settings";
 import { useAppToast } from "@/composables/useToast";
 import ModelInferenceParams from "@/components/connections/ModelInferenceParams.vue";
 import AppTooltip from "@/components/shared/AppTooltip.vue";
-import { useModelFamilies } from "@/composables/useModelFamilies";
 import ModelIdentityFields from "@/components/connections/ModelIdentityFields.vue";
 import { jsonParameterValidationKey } from "@/components/connections/jsonParameterValidation";
 import ModelRoutes from "@/components/connections/ModelRoutes.vue";
@@ -31,15 +30,11 @@ const {
   deleteRoute,
   setActiveRoute,
 } = useModel();
-const { families } = useModelFamilies({ pageSize: 100 });
 const settingsStore = useSettingsStore();
 const toast = useAppToast();
 
-// The identity form edits registry fields only — a model's provider bindings
-// live in its routes and are managed via the Routes card below.
 const form = reactive({
   display_name: "",
-  model_family_id: "",
   enabled: true,
   parameters: {} as Record<string, unknown>,
 });
@@ -56,13 +51,9 @@ watch(modelId, fetchModel, { immediate: true });
 onMounted(() => Promise.all([settingsStore.fetchProviders(), settingsStore.fetchParameterDocs()]));
 
 function resetDraft(
-  current: Pick<
-    NonNullable<typeof model.value>,
-    "display_name" | "model_family_id" | "enabled" | "parameters"
-  >,
+  current: Pick<NonNullable<typeof model.value>, "display_name" | "enabled" | "parameters">,
 ) {
   form.display_name = current.display_name;
-  form.model_family_id = current.model_family_id;
   form.enabled = current.enabled;
   form.parameters = current.parameters ? { ...current.parameters } : {};
 }
@@ -74,9 +65,10 @@ watch(
   },
 );
 
-const familyParameters = computed(() => {
-  if (!model.value?.model_family?.parameters) return {};
-  return model.value.model_family.parameters as Record<string, any>;
+const resolvedCapabilities = computed(() => model.value?.resolved_capabilities ?? null);
+const capabilityParameters = computed(() => {
+  if (!resolvedCapabilities.value?.parameters) return {};
+  return resolvedCapabilities.value.parameters as Record<string, any>;
 });
 
 function toggleEnabled() {
@@ -87,22 +79,6 @@ function onUpdateParameters(params: Record<string, unknown>) {
   form.parameters = params;
 }
 
-const selectedFamily = computed(
-  () => families.value.find((f) => f.id === form.model_family_id) ?? model.value?.model_family,
-);
-const familyItems = computed(() =>
-  [...families.value]
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((f) => ({ label: f.name, value: f.id })),
-);
-const familyName = computed(
-  () =>
-    familyItems.value.find((i) => i.value === form.model_family_id)?.label ||
-    model.value?.model_family?.name ||
-    form.model_family_id,
-);
-
-// ── Routes (the provider bindings) ───────────────────────
 function providerFor(id: string) {
   return settingsStore.providers.find((p) => p.id === id);
 }
@@ -115,8 +91,6 @@ const activeProvider = computed(() =>
   activeRoute.value ? providerFor(activeRoute.value.provider_id) : null,
 );
 const activeProviderName = computed(() => activeProvider.value?.name || "—");
-// The identifier scheme is provider-specific (the provider is the route):
-// surface the active route's provider hint alongside the status dot.
 const activeIdentifierStyle = computed(() => activeProvider.value?.identifier_style || "");
 const activeIdentifierHint = computed(() => activeProvider.value?.identifier_hint || "");
 
@@ -156,8 +130,6 @@ async function handleSave() {
   if (!model.value || invalidParameters.size) return;
   const updates: Record<string, unknown> = {};
   if (form.display_name !== model.value.display_name) updates.display_name = form.display_name;
-  if (form.model_family_id !== model.value.model_family_id)
-    updates.model_family_id = form.model_family_id;
   if (form.enabled !== model.value.enabled) updates.enabled = form.enabled;
   if (JSON.stringify(form.parameters) !== JSON.stringify(model.value.parameters ?? {}))
     updates.parameters = form.parameters;
@@ -173,11 +145,9 @@ async function handleSave() {
     const saved = await saveModel(id, updates);
     if (modelId.value !== id) return;
     if (JSON.stringify(form) === submittedDraft) resetDraft(saved);
-    // Re-fetch the full detail so the embedded model_family (and its parameter
-    // schema) reflect any family change — the PUT response omits it.
     await fetchModel(id);
     toast.success(t("connections.model.toast.updated"));
-  } catch (e) {
+  } catch {
     toast.error(t("connections.model.toast.saveFailed"));
   }
 }
@@ -196,7 +166,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
 
 <template>
   <div class="flex h-full flex-col overflow-hidden">
-    <!-- Loading overlay -->
     <div
       v-if="loading"
       class="absolute inset-0 z-50 flex items-center justify-center bg-base-100/80 backdrop-blur-sm"
@@ -207,7 +176,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
       </div>
     </div>
 
-    <!-- Error state -->
     <div v-if="error && !loading" class="flex flex-1 flex-col items-center justify-center gap-3">
       <AppIcon name="i-lucide-alert-circle" class="size-8 text-error" />
       <p class="text-sm text-muted-foreground">{{ error.message }}</p>
@@ -220,7 +188,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
     </div>
 
     <template v-if="model && model.id === modelId && !loading">
-      <!-- Header -->
       <header
         class="z-20 flex h-15 shrink-0 items-center justify-between border-b bg-base-100/80 px-6 backdrop-blur-sm"
       >
@@ -243,7 +210,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
         </div>
 
         <div class="flex items-center gap-2">
-          <!-- Delete button -->
           <button
             class="flex h-9 items-center gap-2 rounded-lg border px-4 text-sm font-medium transition-colors"
             :class="
@@ -268,7 +234,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
             }}
           </button>
 
-          <!-- Save button -->
           <button
             class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-content shadow-sm transition-all hover:shadow-[0_2px_12px_var(--color-primary)/0.3] active:scale-0.96"
             :disabled="saving || invalidParameters.size > 0"
@@ -284,25 +249,20 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
         </div>
       </header>
 
-      <!-- Content -->
       <div class="flex-1 overflow-y-auto p-6">
         <div class="mx-auto grid max-w-6xl gap-6 lg:grid-cols-5">
-          <!-- Left column (3 cols) -->
           <div class="space-y-6 lg:col-span-3">
             <ModelIdentityFields
               v-model:display-name="form.display_name"
-              v-model:family-id="form.model_family_id"
               :original-identifier="model.original_identifier"
-              :family-items="familyItems"
-              :family-name="familyName"
+              :archetype-name="resolvedCapabilities?.name"
+              :metadata-source="resolvedCapabilities?.metadata_source"
             />
 
             <ModelRoutes
               :key="model.id"
               :routes="routes"
               :active-route-id="activeRouteId"
-              :family-id="form.model_family_id"
-              :family="selectedFamily"
               :providers="settingsStore.providers"
               :saving="saving"
               :add-route="handleAddRoute"
@@ -310,7 +270,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
               @remove="handleRemoveRoute"
             />
 
-            <!-- Inference Parameters card -->
             <div class="rounded-xl border bg-base-200/50 p-5">
               <h2
                 class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -318,7 +277,7 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
                 {{ $t("connections.model.inferenceParams") }}
               </h2>
               <ModelInferenceParams
-                :family-parameters="familyParameters"
+                :family-parameters="capabilityParameters"
                 :model-parameters="form.parameters"
                 :parameter-docs="settingsStore.parameterDocs"
                 @update:model-parameters="onUpdateParameters"
@@ -326,9 +285,7 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
             </div>
           </div>
 
-          <!-- Right column (2 cols) -->
           <div class="space-y-6 lg:col-span-2">
-            <!-- Metadata card -->
             <div class="rounded-xl border bg-base-200/50 p-5">
               <h2
                 class="mb-4 font-story text-xs font-semibold tracking-[0.15em] text-muted-foreground uppercase"
@@ -336,7 +293,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
                 {{ $t("connections.model.metadata") }}
               </h2>
               <div class="space-y-3">
-                <!-- Enabled toggle -->
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-muted-foreground">{{
                     $t("connections.model.enabled")
@@ -350,7 +306,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
 
                 <div class="h-px bg-border/50" />
 
-                <!-- Active route provider status -->
                 <div class="flex items-center justify-between">
                   <span class="text-sm text-muted-foreground">{{
                     $t("connections.model.routeVia")
@@ -364,7 +319,6 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
                   </div>
                 </div>
 
-                <!-- Identifier naming scheme (depends on the active route's provider) -->
                 <div v-if="activeIdentifierStyle" class="flex items-center justify-between">
                   <span class="text-sm text-muted-foreground">{{
                     $t("connections.model.identifierFormat")
@@ -378,7 +332,36 @@ const { armed: confirmDelete, trigger: handleDelete } = useConfirmAction(async (
                   </AppTooltip>
                 </div>
 
-                <!-- Timestamps -->
+                <template v-if="resolvedCapabilities">
+                  <div class="h-px bg-border/50" />
+                  <div class="space-y-2 text-xs">
+                    <div class="flex justify-between">
+                      <span class="text-muted-foreground">Context window</span>
+                      <span class="font-mono text-foreground">{{
+                        resolvedCapabilities.context_window?.toLocaleString() ?? "Unknown"
+                      }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-muted-foreground">Max output</span>
+                      <span class="font-mono text-foreground">{{
+                        resolvedCapabilities.max_output_tokens?.toLocaleString() ?? "Unknown"
+                      }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-muted-foreground">Reasoning</span>
+                      <span class="font-mono text-foreground">{{
+                        resolvedCapabilities.reasoning_mode
+                      }}</span>
+                    </div>
+                    <div class="flex justify-between">
+                      <span class="text-muted-foreground">Vision</span>
+                      <span class="text-foreground">{{
+                        resolvedCapabilities.supports_vision ? "Yes" : "No"
+                      }}</span>
+                    </div>
+                  </div>
+                </template>
+
                 <div class="border-t border-border/50 pt-3">
                   <div class="space-y-1.5 text-2xs text-muted-foreground/60">
                     <div class="flex justify-between">

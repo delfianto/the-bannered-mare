@@ -1,4 +1,4 @@
-"""Pydantic schemas for canonical models (registry) + provider routes."""
+"""Pydantic schemas for canonical models (registry), provider routes, and capabilities."""
 
 from datetime import datetime
 from typing import Any
@@ -6,7 +6,42 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from src.core.schemas import BaseFilterParams
-from src.model_family.schemas import ModelFamilyResponse
+
+
+class CapabilityProfileResponse(BaseModel):
+    """Effective runtime capabilities resolved from archetype, live metadata, and overrides."""
+
+    archetype: str
+    name: str
+    vendor: str
+    reasoning_mode: str
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    unsupported_parameters: list[str] = Field(default_factory=list)
+    supports_vision: bool = False
+    supports_function_calling: bool = True
+    supports_prompt_caching: bool = False
+    tokenizer: dict[str, Any] | None = None
+    metadata_source: str = "archetype"
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    overrides: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class ContractArchetypeResponse(BaseModel):
+    """Metadata describing one built-in wire-contract archetype."""
+
+    archetype_id: str
+    name: str
+    vendor: str
+    reasoning_mode: str
+    default_context_window: int | None = None
+    default_max_output_tokens: int | None = None
+    unsupported_parameters: list[str] = Field(default_factory=list)
+    supports_vision: bool = False
+    supports_function_calling: bool = True
+    supports_prompt_caching: bool = False
 
 
 # ── Routes ───────────────────────────────────────────────────
@@ -23,14 +58,13 @@ class ModelRouteBase(BaseModel):
 class ModelRouteCreate(ModelRouteBase):
     """Schema for adding a route to a canonical model."""
 
-    pass
-
 
 class ModelRouteResponse(ModelRouteBase):
     """Schema for a route in responses."""
 
     id: str
     model_registry_id: str
+    upstream_available: bool = True
     created_at: datetime
     updated_at: datetime
 
@@ -60,14 +94,15 @@ class ModelBase(BaseModel):
         max_length=100,
         description="Native/canonical identifier; derived from the first route if omitted",
     )
-    model_family_id: str = Field(
-        ..., min_length=1, max_length=12, description="Link to model family"
-    )
     template_id: str | None = Field(
         default=None, max_length=12, description="Default prompt template"
     )
     parameters: dict[str, Any] = Field(
         default_factory=dict, description="Per-model parameter overrides"
+    )
+    capabilities: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Discovered capability metadata plus user overrides under 'overrides'",
     )
     enabled: bool = Field(True, description="Whether the model is available")
 
@@ -77,7 +112,6 @@ class ModelFilterParams(BaseFilterParams):
 
     name__ilike: str | None = Field(default=None, description="Search by display name")
     provider_id: str | None = Field(default=None, description="Has a route on this provider")
-    model_family_id: str | None = Field(default=None, description="Filter by model family")
     enabled: bool | None = Field(default=None, description="Filter by enabled status")
 
 
@@ -98,9 +132,9 @@ class ModelUpdate(BaseModel):
     slug: str | None = Field(default=None, min_length=1, max_length=100)
     display_name: str | None = Field(default=None, min_length=1, max_length=100)
     original_identifier: str | None = Field(default=None, min_length=1, max_length=100)
-    model_family_id: str | None = Field(default=None, min_length=1, max_length=12)
     template_id: str | None = Field(default=None, max_length=12)
     parameters: dict[str, Any] | None = None
+    capabilities: dict[str, Any] | None = None
     enabled: bool | None = None
 
 
@@ -111,20 +145,19 @@ class ModelFlagsUpdate(BaseModel):
 
 
 class ModelListResponse(BaseModel):
-    """Schema for canonical-model list responses (embeds routes for the UI)."""
+    """Schema for canonical-model list responses (embeds routes and resolved capabilities)."""
 
     id: str
     slug: str
     display_name: str
     original_identifier: str
-    model_family_id: str
     enabled: bool
     active_route_id: str | None
     routes: list[ModelRouteResponse]
+    resolved_capabilities: CapabilityProfileResponse
     created_at: datetime
     updated_at: datetime
 
-    # Computed: reachable only if the active route + its provider are enabled.
     provider_enabled: bool
 
     model_config = ConfigDict(from_attributes=True)
@@ -145,6 +178,6 @@ class ModelResponse(ModelBase):
 
 
 class ModelDetailResponse(ModelResponse):
-    """Canonical model with the embedded family."""
+    """Canonical model with full resolved capability profile."""
 
-    model_family: ModelFamilyResponse
+    resolved_capabilities: CapabilityProfileResponse

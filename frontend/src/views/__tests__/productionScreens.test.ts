@@ -26,7 +26,7 @@ describe("library and resource screens", () => {
     expect(wrapper.findAll("a").length + wrapper.findAll("button").length).toBeGreaterThan(2);
   });
 
-  it.each(["models", "providers", "model-families"])(
+  it.each(["models", "providers"])(
     "connection tab %s loads its real resource table",
     async (tab) => {
       const { db } = installAppApi();
@@ -35,12 +35,7 @@ describe("library and resource screens", () => {
         `/connections?tab=${tab}`,
         "/connections",
       );
-      const expected =
-        tab === "models"
-          ? db.models[0].display_name
-          : tab === "providers"
-            ? db.providers[0].name
-            : db.families[0].name;
+      const expected = tab === "models" ? db.models[0].display_name : db.providers[0].name;
       await vi.waitFor(() => expect(wrapper.text()).toContain(expected));
       if (tab !== "providers") expect(wrapper.find("table").exists()).toBe(true);
     },

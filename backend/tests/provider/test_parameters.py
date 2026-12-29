@@ -12,10 +12,10 @@ from src.core.persistence.enums import ReasoningMode
 from src.provider.parameters import resolve_effective_parameters, should_minimize_reasoning
 
 
-def _registry(parameters: dict[str, Any], family: Any) -> Any:
+def _registry(parameters: dict[str, Any], capabilities: Any) -> Any:
     registry = MagicMock()
     registry.parameters = parameters
-    registry.model_family = family
+    registry.resolved_capabilities = capabilities
     registry.display_name = "Test Model"
     return registry
 
@@ -115,10 +115,10 @@ def test_removes_negative_seed() -> None:
 
 
 def _registry_with_mode(mode: ReasoningMode) -> Any:
-    family = MagicMock()
-    family.reasoning_mode = mode
+    capabilities = MagicMock()
+    capabilities.reasoning_mode = mode
     registry = MagicMock()
-    registry.model_family = family
+    registry.resolved_capabilities = capabilities
     return registry
 
 

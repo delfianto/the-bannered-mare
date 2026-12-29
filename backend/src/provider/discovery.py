@@ -234,6 +234,52 @@ class OpenAIDiscoveryClient:
         raise NotImplementedError("Cloud providers do not support deleting models")
 
 
+def _parse_openrouter_model(raw: dict[str, object]) -> DiscoveredModel | None:
+    model_id = raw.get("id")
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    top_provider = raw.get("top_provider")
+    top = top_provider if isinstance(top_provider, dict) else {}
+    architecture = raw.get("architecture")
+    arch = architecture if isinstance(architecture, dict) else {}
+    raw_params = raw.get("supported_parameters")
+    supported_params = (
+        [p for p in raw_params if isinstance(p, str)] if isinstance(raw_params, list) else None
+    )
+    modalities = arch.get("input_modalities")
+    ctx = raw.get("context_length")
+    max_out = top.get("max_completion_tokens")
+    name = raw.get("name")
+    return DiscoveredModel(
+        identifier=model_id,
+        display_name=name if isinstance(name, str) and name else _humanize_model_id(model_id),
+        state="loaded",
+        max_context_length=ctx if isinstance(ctx, int) and ctx > 0 else None,
+        max_output_tokens=max_out if isinstance(max_out, int) and max_out > 0 else None,
+        supported_parameters=supported_params,
+        supports_vision=("image" in modalities) if isinstance(modalities, list) else None,
+        supports_reasoning=("reasoning" in supported_params)
+        if supported_params is not None
+        else None,
+        supports_tools=("tools" in supported_params) if supported_params is not None else None,
+        metadata_source="openrouter",
+    )
+
+
+class OpenRouterDiscoveryClient(OpenAIDiscoveryClient):
+    """OpenRouter listing preserving context, output limits, params, and modalities."""
+
+    def list_models(self, base_url: str, api_key: str | None = None) -> list[DiscoveredModel]:
+        clean_url = base_url.rstrip("/")
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        with httpx.Client(timeout=_LIST_TIMEOUT) as client:
+            resp = client.get(f"{clean_url}/models", headers=headers)
+            resp.raise_for_status()
+
+        parsed = (_parse_openrouter_model(m) for m in resp.json().get("data", []))
+        return [m for m in parsed if m is not None]
+
+
 class OpenCodeDiscoveryClient(OpenAIDiscoveryClient):
     """OpenCode Zen/Go listing.
 
@@ -348,7 +394,7 @@ _REGISTRY: dict[ProviderType, ModelDiscoveryClient] = {
     ProviderType.OPENAI: OpenAIDiscoveryClient(),
     ProviderType.ANTHROPIC: AnthropicDiscoveryClient(),
     ProviderType.GOOGLE: GoogleDiscoveryClient(),
-    ProviderType.OPENROUTER: OpenAIDiscoveryClient(),
+    ProviderType.OPENROUTER: OpenRouterDiscoveryClient(),
     ProviderType.XAI: OpenAIDiscoveryClient(),
     ProviderType.OPENCODE: OpenCodeDiscoveryClient(),
     ProviderType.OPENCODE_GO: OpenCodeDiscoveryClient(),

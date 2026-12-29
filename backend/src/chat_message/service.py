@@ -188,7 +188,7 @@ class ChatMessageService:
 
     @staticmethod
     def _tokenizer(chat: Chat) -> Tokenizer:
-        return get_tokenizer(chat.model.model_family if chat.model else None)
+        return get_tokenizer(chat.model.resolved_capabilities if chat.model else None)
 
     async def get_messages(
         self, chat_id: str, limit: int = DEFAULT_PAGE_SIZE, cursor: str | None = None

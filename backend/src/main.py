@@ -21,7 +21,6 @@ from src.core.utils.storage import ensure_storage_directories
 from src.health.router import router as health_router
 from src.lore.router import router as lore_router
 from src.model.router import router as models_router
-from src.model_family.router import router as model_families_router
 from src.persona.router import router as personas_router
 from src.preset.router import router as presets_router
 from src.profile.router import router as profiles_router
@@ -86,7 +85,6 @@ async def _domain_exception_handler(_request: Request, exc: BanneredMareExceptio
 
 app.include_router(admin_router)
 app.include_router(providers_router)
-app.include_router(model_families_router)
 app.include_router(models_router)
 app.include_router(characters_router)
 app.include_router(chats_router)

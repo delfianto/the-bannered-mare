@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from src.core.persistence import get_db
 from src.core.persistence.base_model import utc_now
 from src.core.persistence.enums import ProviderType
-from src.core.persistence.models import CatalogBootstrapState, ModelFamily, PromptTemplate, Provider
+from src.core.persistence.models import CatalogBootstrapState, PromptTemplate, Provider
 from src.main import app
 
 client = TestClient(app)
@@ -15,7 +15,6 @@ client = TestClient(app)
 
 def test_health_check_healthy_db_and_catalog(db: Session) -> None:
     db.add(Provider(name="OpenAI", provider_type=ProviderType.OPENAI))
-    db.add(ModelFamily(name="GPT", family_identifier="health.gpt", provider_types=["openai"]))
     db.add(PromptTemplate(name="Default", system_template="Sys", is_default=True))
     db.add(CatalogBootstrapState(name="catalog", status="ready", error=None, updated_at=utc_now()))
     db.commit()

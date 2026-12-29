@@ -6,9 +6,14 @@ from typing import Any
 
 
 def is_route_chain_enabled(model: Any) -> bool:
-    """True iff ``model`` has an active route and both route and provider are enabled."""
+    """True iff ``model`` has an active route that is enabled, upstream-available, and keyed to an enabled provider."""
     route = model.active_route
-    return bool(route and route.enabled and route.provider.enabled)
+    return bool(
+        route
+        and route.enabled
+        and getattr(route, "upstream_available", True)
+        and route.provider.enabled
+    )
 
 
 def route_availability_error(
@@ -26,6 +31,11 @@ def route_availability_error(
         return (
             f"The active route for model '{model.display_name}' "
             f"via provider '{route.provider.name}' is disabled."
+        )
+    if not getattr(route, "upstream_available", True):
+        return (
+            f"The active route for model '{model.display_name}' "
+            f"via provider '{route.provider.name}' is no longer listed upstream."
         )
     provider = route.provider
     if not provider.enabled:

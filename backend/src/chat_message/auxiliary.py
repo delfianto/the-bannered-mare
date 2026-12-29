@@ -147,14 +147,14 @@ class AuxiliaryGenerationService:
     @staticmethod
     def _enforce_task_budget(chat: ChatSnapshot, api_messages: list[dict[str, Any]]) -> None:
         model = chat.task_model or chat.model
-        family = model.model_family if model else None
-        tokenizer = get_tokenizer(family)
+        capabilities = model.resolved_capabilities if model else None
+        tokenizer = get_tokenizer(capabilities)
         reserved_output = resolve_reserved_output(
             chat if chat.task_model is None else _task_budget_chat(chat)
         )
         enforce_context_limit(
             api_messages,
-            family=family,
+            capabilities=capabilities,
             reserved_output=reserved_output,
             tokenizer=tokenizer,
         )

@@ -5,7 +5,6 @@ import ProviderView from "../ProviderView.vue";
 import ModelForm from "@/components/connections/ModelForm.vue";
 import { providers } from "@/mocks/data/providers";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { server } from "@/mocks/server";
 import { useToastState } from "@/composables/useToast";
 import { mountView, button } from "@/test/views";
@@ -86,12 +85,6 @@ async function setup(
           },
         ],
         meta: { has_more: false, total: 1 },
-      }),
-    ),
-    http.get("/api/model-families", () =>
-      HttpResponse.json({
-        items: allModelFamiliesMock,
-        meta: { has_more: false, total: allModelFamiliesMock.length },
       }),
     ),
   );

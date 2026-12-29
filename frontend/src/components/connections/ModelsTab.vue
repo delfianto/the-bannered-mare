@@ -5,7 +5,6 @@ import { useRouter } from "vue-router";
 import { useModels } from "@/composables/useModels";
 import { useModel } from "@/composables/useModel";
 import { useProviders } from "@/composables/useProviders";
-import { useModelFamilies } from "@/composables/useModelFamilies";
 import { useAppToast } from "@/composables/useToast";
 import { useQueryState } from "@/composables/useQueryState";
 import ModelCreateModal from "./ModelCreateModal.vue";
@@ -17,10 +16,8 @@ const { toggleFlags } = useModel();
 const toast = useAppToast();
 const { readQuery, patchQuery } = useQueryState();
 
-// Restore filters/page from the URL so they survive a detail-view round-trip.
 const initialSearch = readQuery("q") ?? "";
 const initialProvider = readQuery("provider") ?? "all";
-const initialFamily = readQuery("family") ?? "all";
 const rawStatus = readQuery("status");
 const initialStatus: "all" | "enabled" | "disabled" =
   rawStatus === "enabled" || rawStatus === "disabled" ? rawStatus : "all";
@@ -35,21 +32,17 @@ const {
   loadPage,
   search,
   filterByProvider,
-  filterByFamily,
   filterByStatus,
 } = useModels({
   initialPage,
   initialFilters: {
     name: initialSearch || undefined,
     provider_id: initialProvider === "all" ? undefined : initialProvider,
-    model_family_id: initialFamily === "all" ? undefined : initialFamily,
     enabled: initialStatus === "all" ? undefined : initialStatus === "enabled",
   },
 });
 const { providers } = useProviders();
-const { families } = useModelFamilies({ pageSize: 100 });
 
-// ── Create modal ─────────────────────────────────────────
 const showCreate = ref(false);
 
 function openCreate() {
@@ -64,13 +57,10 @@ function onCreated() {
 const searchQuery = ref(initialSearch);
 const searchFocused = ref(false);
 const selectedProvider = ref(initialProvider);
-const selectedFamily = ref(initialFamily);
 const selectedStatus = ref<"all" | "enabled" | "disabled">(initialStatus);
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
-// Each filter change resets to page 1 (the composable does the reload) and is
-// mirrored into the URL query so browser back/forward restores it.
 function handleSearch(value: string) {
   searchQuery.value = value;
   if (debounceTimer) clearTimeout(debounceTimer);
@@ -84,12 +74,6 @@ function handleProviderFilter(value: string) {
   selectedProvider.value = value;
   filterByProvider(value === "all" ? undefined : value);
   patchQuery({ provider: value === "all" ? undefined : value, page: undefined });
-}
-
-function handleFamilyFilter(value: string) {
-  selectedFamily.value = value;
-  filterByFamily(value === "all" ? undefined : value);
-  patchQuery({ family: value === "all" ? undefined : value, page: undefined });
 }
 
 function handleStatusFilter(value: string) {
@@ -110,21 +94,10 @@ const providerItems = computed(() => [
     .map((p) => ({ label: p.name, value: p.id })),
 ]);
 
-const familyItems = computed(() => [
-  { label: t("connections.allFamilies"), value: "all" },
-  ...families.value.map((f) => ({ label: f.name, value: f.id })),
-]);
-
 const providerLabel = computed(
   () =>
     providerItems.value.find((i) => i.value === selectedProvider.value)?.label ??
     t("connections.allProviders"),
-);
-
-const familyLabel = computed(
-  () =>
-    familyItems.value.find((i) => i.value === selectedFamily.value)?.label ??
-    t("connections.allFamilies"),
 );
 
 const statusItems = computed(() => [
@@ -141,12 +114,8 @@ const statusLabel = computed(
 
 const filteredModels = computed(() => models.value);
 
-// Resolve the raw FK ids to human names (both lists are already loaded above).
 function providerNameFor(id: string): string {
   return providers.value.find((p) => p.id === id)?.name ?? id;
-}
-function familyNameFor(id: string): string {
-  return families.value.find((f) => f.id === id)?.name ?? id;
 }
 
 const columns: DataTableColumn[] = [
@@ -155,16 +124,17 @@ const columns: DataTableColumn[] = [
     label: t("connections.model.name"),
     tdClass: "max-w-60 truncate font-medium text-foreground",
   },
-  { key: "family", label: t("connections.model.family"), tdClass: "text-xs text-muted-foreground" },
+  { key: "profile", label: "Profile", tdClass: "text-xs text-muted-foreground" },
   { key: "routes", label: t("connections.model.routes"), tdClass: "text-xs text-muted-foreground" },
   { key: "status", label: "Status" },
 ];
 
-// The active route decides which provider a registry runs through; the row shows
-// that provider's name plus a "+N" badge when the registry has fallback routes.
 type ModelRow = (typeof models.value)[number];
+function activeRoute(row: ModelRow) {
+  return row.routes.find((r) => r.id === row.active_route_id) ?? row.routes[0];
+}
 function activeProviderName(row: ModelRow): string {
-  const active = row.routes.find((r) => r.id === row.active_route_id) ?? row.routes[0];
+  const active = activeRoute(row);
   return active ? providerNameFor(active.provider_id) : t("connections.model.noRoutes");
 }
 
@@ -193,7 +163,6 @@ async function handleToggleEnabled(row: ModelRow) {
 
 <template>
   <div>
-    <!-- Primary action lives on the tab bar (see ConnectionsTabs) -->
     <Teleport defer to="#connections-tab-action">
       <button
         class="inline-flex items-center gap-1.5 rounded-lg border bg-base-200 px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-base-300"
@@ -204,12 +173,9 @@ async function handleToggleEnabled(row: ModelRow) {
       </button>
     </Teleport>
 
-    <!-- Create modal -->
     <ModelCreateModal :show="showCreate" @close="showCreate = false" @created="onCreated" />
 
-    <!-- Filters row -->
     <div class="mb-6 flex animate-fade-in-up flex-wrap items-center gap-2">
-      <!-- Search -->
       <div class="relative min-w-50 flex-1">
         <div
           class="flex items-center gap-2 rounded-lg border px-3 transition-all duration-200"
@@ -238,7 +204,6 @@ async function handleToggleEnabled(row: ModelRow) {
         </div>
       </div>
 
-      <!-- Provider filter (server-side via API) -->
       <SelectMenu
         :model-value="selectedProvider"
         :items="providerItems"
@@ -254,22 +219,6 @@ async function handleToggleEnabled(row: ModelRow) {
         </button>
       </SelectMenu>
 
-      <!-- Family filter (server-side via API) -->
-      <SelectMenu
-        :model-value="selectedFamily"
-        :items="familyItems"
-        value-key="value"
-        @update:model-value="handleFamilyFilter"
-      >
-        <button
-          class="flex h-9 min-w-40 items-center gap-1.5 rounded-lg border bg-base-300/40 px-3 text-sm text-muted-foreground transition-all outline-none hover:border-muted-foreground/30"
-        >
-          <AppIcon name="i-lucide-layers" class="size-3.5" />
-          {{ familyLabel }}
-        </button>
-      </SelectMenu>
-
-      <!-- Status filter (enabled/disabled, server-side via API) -->
       <SelectMenu
         :model-value="selectedStatus"
         :items="statusItems"
@@ -286,20 +235,16 @@ async function handleToggleEnabled(row: ModelRow) {
       </SelectMenu>
     </div>
 
-    <!-- Loading -->
     <div v-if="loading" class="flex items-center justify-center py-20">
       <AppIcon name="i-lucide-loader-2" class="size-6 animate-spin text-primary" />
     </div>
 
-    <!-- Error -->
     <div v-else-if="error" class="flex flex-col items-center justify-center gap-3 py-20">
       <AppIcon name="i-lucide-alert-circle" class="size-8 text-error" />
       <p class="text-sm text-muted-foreground">{{ error.message }}</p>
     </div>
 
-    <!-- Content -->
     <div v-else>
-      <!-- Empty -->
       <div
         v-if="filteredModels.length === 0"
         class="flex flex-col items-center justify-center gap-2 py-16"
@@ -308,7 +253,6 @@ async function handleToggleEnabled(row: ModelRow) {
         <p class="text-sm text-muted-foreground">{{ $t("connections.noModels") }}</p>
       </div>
 
-      <!-- Table -->
       <DataTable
         v-else
         :columns="columns"
@@ -318,11 +262,19 @@ async function handleToggleEnabled(row: ModelRow) {
         @row-click="openModel"
         @update:page="goToPage"
       >
-        <template #cell-family="{ row }">{{ familyNameFor(row.model_family_id) }}</template>
+        <template #cell-profile="{ row }">
+          {{ row.resolved_capabilities?.name ?? "—" }}
+        </template>
         <template #cell-routes="{ row }">
           <span class="inline-flex items-center gap-1.5">
             <span :class="row.routes.length === 0 ? 'text-muted-foreground/60 italic' : ''">
               {{ activeProviderName(row) }}
+            </span>
+            <span
+              v-if="activeRoute(row)?.upstream_available === false"
+              class="rounded-full bg-warning/15 px-1.5 py-0.5 text-3xs font-medium text-warning"
+            >
+              Unavailable
             </span>
             <span
               v-if="row.routes.length > 1"

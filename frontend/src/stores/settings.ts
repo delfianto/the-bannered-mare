@@ -26,7 +26,7 @@ export const useSettingsStore = defineStore("settings", () => {
 
     isLoadingDocs.value = true;
     try {
-      const { data, error } = await client.GET("/api/model-families/parameter-docs");
+      const { data, error } = await client.GET("/api/models/parameter-docs");
       if (error) throw error;
 
       if (data) {

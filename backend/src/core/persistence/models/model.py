@@ -1,15 +1,12 @@
-"""ModelRegistry, ModelRoute, and ModelFamily ORM models.
+"""ModelRegistry and ModelRoute ORM models.
 
-Three tiers describe a model:
+Two tiers describe a model:
 
-- ``ModelFamily`` — a capability group + the parameter *schema* + which provider
-  types can run it.
 - ``ModelRegistry`` — the canonical model (SKU) users pick: a provider-independent
-  identity, concrete parameter *values*, a default template, and a pointer to the
-  active route.
+  identity, concrete parameter values, resolved live/``models.dev`` capabilities
+  (plus user overrides), a default template, and a pointer to the active route.
 - ``ModelRoute`` — one provider binding (provider + the identifier that provider
-  uses). The same canonical model reachable through several providers is several
-  routes sharing one registry entry; the *provider is the route*.
+  uses) plus whether the upstream ``/models`` listing still advertises it.
 """
 
 # Bidirectional ORM relationships form TYPE_CHECKING-only import cycles with no
@@ -19,22 +16,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, final
 
-from sqlalchemy import Boolean, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, String, UniqueConstraint
 from sqlalchemy.ext.mutable import MutableDict
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.core.persistence.enums import ReasoningMode
-from src.core.persistence.models._base import BaseModel, StringList, mutable_json
+from src.core.persistence.models._base import BaseModel, mutable_json
 
 if TYPE_CHECKING:
     from src.core.persistence.models.chat import Chat
     from src.core.persistence.models.prompt import PromptTemplate
     from src.core.persistence.models.provider import Provider
+    from src.model.capabilities import CapabilityProfile
 
 
 @final
 class ModelRegistry(BaseModel):
-    """Canonical model (SKU): identity + parameter values + family + active route."""
+    """Canonical model (SKU): identity + parameter values + capabilities + active route."""
 
     __tablename__ = "model_registry"
 
@@ -53,13 +50,6 @@ class ModelRegistry(BaseModel):
         nullable=False,
         comment="Native/canonical identifier as the originating lab names it",
     )
-    model_family_id: Mapped[str] = mapped_column(
-        String(12),
-        ForeignKey("model_families.id", ondelete="RESTRICT"),
-        nullable=False,
-        index=True,
-        comment="Model family this canonical model belongs to",
-    )
     template_id: Mapped[str | None] = mapped_column(
         String(12),
         ForeignKey("prompt_templates.id", ondelete="SET NULL"),
@@ -72,6 +62,12 @@ class ModelRegistry(BaseModel):
         default=dict,
         nullable=False,
         comment="Per-model overrides for sampling and generation parameters",
+    )
+    capabilities: Mapped[dict[str, Any]] = mapped_column(
+        MutableDict.as_mutable(mutable_json()),
+        default=dict,
+        nullable=False,
+        comment="Discovered capability metadata plus user overrides under 'overrides'",
     )
     enabled: Mapped[bool] = mapped_column(
         Boolean,
@@ -94,7 +90,6 @@ class ModelRegistry(BaseModel):
         comment="The active route: which provider binding this model resolves to",
     )
 
-    model_family: Mapped[ModelFamily] = relationship(back_populates="models")
     template: Mapped[PromptTemplate | None] = relationship(back_populates="models")
     routes: Mapped[list[ModelRoute]] = relationship(
         back_populates="model_registry",
@@ -111,10 +106,25 @@ class ModelRegistry(BaseModel):
 
     @property
     def provider_enabled(self) -> bool:
-        """Reachable only if the active route exists and it + its provider are enabled."""
+        """Reachable only if active route exists, is enabled & upstream-available, and provider is enabled."""
         from src.model.availability import is_route_chain_enabled
 
         return is_route_chain_enabled(self)
+
+    @property
+    def resolved_capabilities(self) -> CapabilityProfile:
+        """Resolve effective capabilities from archetype, discovered metadata, and overrides."""
+        from src.model.capabilities import resolve_capabilities
+
+        provider_type: str | None = None
+        route = self.active_route
+        if route is not None and route.provider is not None:
+            provider_type = route.provider.provider_type.value
+        return resolve_capabilities(
+            self.original_identifier,
+            stored=self.capabilities,
+            provider_type=provider_type,
+        )
 
 
 @final
@@ -150,79 +160,14 @@ class ModelRoute(BaseModel):
     enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, nullable=False, comment="Whether this route is usable"
     )
+    upstream_available: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+        comment="Whether the upstream provider still listed this identifier on the last live sync",
+    )
 
     model_registry: Mapped[ModelRegistry] = relationship(
         back_populates="routes", foreign_keys=[model_registry_id]
     )
     provider: Mapped[Provider] = relationship(back_populates="model_routes")
-
-
-@final
-class ModelFamily(BaseModel):
-    """Defines capabilities and default parameters for a family of models"""
-
-    __tablename__ = "model_families"
-
-    name: Mapped[str] = mapped_column(
-        String(100), unique=True, nullable=False, comment="Display name of the model family"
-    )
-    family_identifier: Mapped[str] = mapped_column(
-        String(100),
-        unique=True,
-        nullable=False,
-        index=True,
-        comment="URL-safe identifier following provider/model-name pattern",
-    )
-    description: Mapped[str | None] = mapped_column(
-        Text, nullable=True, comment="Detailed description of the model family capabilities"
-    )
-    provider_types: Mapped[list[str]] = mapped_column(
-        StringList,
-        default=list,
-        nullable=False,
-        comment="List of provider types that support this family",
-    )
-    parameters: Mapped[dict[str, Any]] = mapped_column(
-        MutableDict.as_mutable(mutable_json()),
-        default=dict,
-        nullable=False,
-        comment="Schema and default values for supported parameters",
-    )
-    unsupported_parameters: Mapped[list[str]] = mapped_column(
-        StringList,
-        default=list,
-        nullable=False,
-        comment="List of parameters explicitly known to be unsupported by this family",
-    )
-    extra_metadata: Mapped[dict[str, Any] | None] = mapped_column(
-        MutableDict.as_mutable(mutable_json()),
-        nullable=True,
-        comment="Additional family-specific technical metadata",
-    )
-
-    models: Mapped[list[ModelRegistry]] = relationship(back_populates="model_family")
-
-    @property
-    def reasoning_mode(self) -> ReasoningMode:
-        """Declared reasoning capability, read from ``extra_metadata['reasoning_mode']``.
-
-        The authoritative signal for whether reasoning applies and can be disabled;
-        defaults to ``NONE`` (and tolerates an unknown value) so callers never need
-        to sniff the parameter schema.
-        """
-        raw = (self.extra_metadata or {}).get("reasoning_mode")
-        try:
-            return ReasoningMode(raw) if raw else ReasoningMode.NONE
-        except ValueError:
-            return ReasoningMode.NONE
-
-    @property
-    def context_window(self) -> int | None:
-        """Total context length in tokens, read from ``extra_metadata['context_window']``.
-
-        The ceiling history truncation budgets against; ``None`` (missing or a
-        non-positive/non-int value) means "unknown", so callers fall back to the
-        template's flat ``max_history_tokens`` instead of a real window.
-        """
-        raw = (self.extra_metadata or {}).get("context_window")
-        return raw if isinstance(raw, int) and raw > 0 else None

@@ -962,7 +962,7 @@
           "providers"
         ],
         "summary": "Persist Provider Model",
-        "description": "Persist a discovered model: attach a route to the matching (or new) canonical model.\n\nIf a route already exists for ``(provider, identifier)`` its canonical model is\nreturned. Otherwise the identifier is matched to an existing canonical model by\nits provider-independent slug (adding this provider as a new route), or a new\ncanonical model is created with a best-effort family guess \u2014 the user can correct\nthe family/slug afterward.",
+        "description": "Persist a discovered model and seed its live/models.dev capability metadata.",
         "operationId": "persist_provider_model_api_providers__provider_id__models_persist_post",
         "parameters": [
           {
@@ -1009,168 +1009,28 @@
         }
       }
     },
-    "/api/model-families/parameter-docs": {
+    "/api/models/parameter-docs": {
       "get": {
         "tags": [
-          "model-families"
+          "models"
         ],
         "summary": "Get Parameter Definitions",
-        "description": "Returns documentation for all known model parameters.",
-        "operationId": "get_parameter_definitions_api_model_families_parameter_docs_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/model-families": {
-      "get": {
-        "tags": [
-          "model-families"
-        ],
-        "summary": "List Model Families",
-        "description": "List all model families with pagination and filtering",
-        "operationId": "list_model_families_api_model_families_get",
-        "parameters": [
-          {
-            "name": "page",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Page number (1-based)",
-              "default": 1,
-              "title": "Page"
-            },
-            "description": "Page number (1-based)"
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 100,
-              "minimum": 1,
-              "description": "Items per page",
-              "default": 10,
-              "title": "Limit"
-            },
-            "description": "Items per page"
-          },
-          {
-            "name": "name__ilike",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Name  Ilike"
-            }
-          },
-          {
-            "name": "family_identifier",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Family Identifier"
-            }
-          },
-          {
-            "name": "provider_type",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Provider Type"
-            }
-          }
-        ],
+        "description": "Return user-facing documentation for known model parameters.",
+        "operationId": "get_parameter_definitions_api_models_parameter_docs_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResponse_ModelFamilyListResponse_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "model-families"
-        ],
-        "summary": "Create Model Family",
-        "description": "Create a new model family",
-        "operationId": "create_model_family_api_model_families_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ModelFamilyCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelFamilyResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "type": "object",
+                  "title": "Response Get Parameter Definitions Api Models Parameter Docs Get"
                 }
               }
             }
@@ -1178,127 +1038,25 @@
         }
       }
     },
-    "/api/model-families/{family_id}": {
+    "/api/models/archetypes": {
       "get": {
         "tags": [
-          "model-families"
+          "models"
         ],
-        "summary": "Get Model Family",
-        "description": "Get model family details by ID",
-        "operationId": "get_model_family_api_model_families__family_id__get",
-        "parameters": [
-          {
-            "name": "family_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Family Id"
-            }
-          }
-        ],
+        "summary": "Get Contract Archetypes",
+        "description": "List built-in wire-contract archetypes available as optional overrides.",
+        "operationId": "get_contract_archetypes_api_models_archetypes_get",
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ModelFamilyResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "model-families"
-        ],
-        "summary": "Update Model Family",
-        "description": "Update model family",
-        "operationId": "update_model_family_api_model_families__family_id__put",
-        "parameters": [
-          {
-            "name": "family_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Family Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ModelFamilyUpdate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ModelFamilyResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "model-families"
-        ],
-        "summary": "Delete Model Family",
-        "description": "Delete model family",
-        "operationId": "delete_model_family_api_model_families__family_id__delete",
-        "parameters": [
-          {
-            "name": "family_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Family Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "items": {
+                    "$ref": "#/components/schemas/ContractArchetypeResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Get Contract Archetypes Api Models Archetypes Get"
                 }
               }
             }
@@ -1372,22 +1130,6 @@
                 }
               ],
               "title": "Provider Id"
-            }
-          },
-          {
-            "name": "model_family_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Model Family Id"
             }
           },
           {
@@ -1477,7 +1219,7 @@
           "models"
         ],
         "summary": "Get Model",
-        "description": "Get a canonical model by ID, with the embedded model family.",
+        "description": "Get a canonical model by ID, including resolved capabilities.",
         "operationId": "get_model_api_models__model_id__get",
         "parameters": [
           {
@@ -6313,6 +6055,106 @@
         "type": "object",
         "title": "Body_update_persona_api_personas__persona_id__put"
       },
+      "CapabilityProfileResponse": {
+        "properties": {
+          "archetype": {
+            "type": "string",
+            "title": "Archetype"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "vendor": {
+            "type": "string",
+            "title": "Vendor"
+          },
+          "reasoning_mode": {
+            "type": "string",
+            "title": "Reasoning Mode"
+          },
+          "context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Context Window"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
+          "unsupported_parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsupported Parameters"
+          },
+          "supports_vision": {
+            "type": "boolean",
+            "title": "Supports Vision",
+            "default": false
+          },
+          "supports_function_calling": {
+            "type": "boolean",
+            "title": "Supports Function Calling",
+            "default": true
+          },
+          "supports_prompt_caching": {
+            "type": "boolean",
+            "title": "Supports Prompt Caching",
+            "default": false
+          },
+          "tokenizer": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokenizer"
+          },
+          "metadata_source": {
+            "type": "string",
+            "title": "Metadata Source",
+            "default": "archetype"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Parameters"
+          },
+          "overrides": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Overrides"
+          }
+        },
+        "type": "object",
+        "required": [
+          "archetype",
+          "name",
+          "vendor",
+          "reasoning_mode"
+        ],
+        "title": "CapabilityProfileResponse",
+        "description": "Effective runtime capabilities resolved from archetype, live metadata, and overrides."
+      },
       "ChapterResponse": {
         "properties": {
           "chapter_title": {
@@ -7399,6 +7241,79 @@
         "title": "ChatUpdate",
         "description": "Schema for updating a chat.\n\ntask_model_id and persona_id are nullable and clearable: sending ``null``\nresets that axis (task model \u2192 \"same as chat model\", persona \u2192 none), which\nis distinguished from \"field omitted\" via ``exclude_unset`` in the router."
       },
+      "ContractArchetypeResponse": {
+        "properties": {
+          "archetype_id": {
+            "type": "string",
+            "title": "Archetype Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "vendor": {
+            "type": "string",
+            "title": "Vendor"
+          },
+          "reasoning_mode": {
+            "type": "string",
+            "title": "Reasoning Mode"
+          },
+          "default_context_window": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Context Window"
+          },
+          "default_max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Max Output Tokens"
+          },
+          "unsupported_parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unsupported Parameters"
+          },
+          "supports_vision": {
+            "type": "boolean",
+            "title": "Supports Vision",
+            "default": false
+          },
+          "supports_function_calling": {
+            "type": "boolean",
+            "title": "Supports Function Calling",
+            "default": true
+          },
+          "supports_prompt_caching": {
+            "type": "boolean",
+            "title": "Supports Prompt Caching",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "archetype_id",
+          "name",
+          "vendor",
+          "reasoning_mode"
+        ],
+        "title": "ContractArchetypeResponse",
+        "description": "Metadata describing one built-in wire-contract archetype."
+      },
       "DataBankCreate": {
         "properties": {
           "name": {
@@ -7611,6 +7526,75 @@
               }
             ],
             "title": "Max Context Length"
+          },
+          "max_output_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Output Tokens"
+          },
+          "supported_parameters": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supported Parameters"
+          },
+          "supports_vision": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Vision"
+          },
+          "supports_reasoning": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Reasoning"
+          },
+          "supports_tools": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supports Tools"
+          },
+          "metadata_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Source"
           }
         },
         "type": "object",
@@ -7620,7 +7604,7 @@
           "state"
         ],
         "title": "DiscoveredModel",
-        "description": "A model discovered by querying a local provider's native API."
+        "description": "A model discovered by querying a provider's live model API."
       },
       "ErrorLogResponse": {
         "properties": {
@@ -9087,13 +9071,6 @@
             "title": "Original Identifier",
             "description": "Native/canonical identifier; derived from the first route if omitted"
           },
-          "model_family_id": {
-            "type": "string",
-            "maxLength": 12,
-            "minLength": 1,
-            "title": "Model Family Id",
-            "description": "Link to model family"
-          },
           "template_id": {
             "anyOf": [
               {
@@ -9112,6 +9089,12 @@
             "type": "object",
             "title": "Parameters",
             "description": "Per-model parameter overrides"
+          },
+          "capabilities": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Capabilities",
+            "description": "Discovered capability metadata plus user overrides under 'overrides'"
           },
           "enabled": {
             "type": "boolean",
@@ -9142,8 +9125,7 @@
         },
         "type": "object",
         "required": [
-          "display_name",
-          "model_family_id"
+          "display_name"
         ],
         "title": "ModelCreate",
         "description": "Schema for creating a canonical model with its initial route(s)."
@@ -9183,13 +9165,6 @@
             "title": "Original Identifier",
             "description": "Native/canonical identifier; derived from the first route if omitted"
           },
-          "model_family_id": {
-            "type": "string",
-            "maxLength": 12,
-            "minLength": 1,
-            "title": "Model Family Id",
-            "description": "Link to model family"
-          },
           "template_id": {
             "anyOf": [
               {
@@ -9208,6 +9183,12 @@
             "type": "object",
             "title": "Parameters",
             "description": "Per-model parameter overrides"
+          },
+          "capabilities": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Capabilities",
+            "description": "Discovered capability metadata plus user overrides under 'overrides'"
           },
           "enabled": {
             "type": "boolean",
@@ -9251,331 +9232,23 @@
             "type": "boolean",
             "title": "Provider Enabled"
           },
-          "model_family": {
-            "$ref": "#/components/schemas/ModelFamilyResponse"
+          "resolved_capabilities": {
+            "$ref": "#/components/schemas/CapabilityProfileResponse"
           }
         },
         "type": "object",
         "required": [
           "display_name",
-          "model_family_id",
           "id",
           "active_route_id",
           "routes",
           "created_at",
           "updated_at",
           "provider_enabled",
-          "model_family"
+          "resolved_capabilities"
         ],
         "title": "ModelDetailResponse",
-        "description": "Canonical model with the embedded family."
-      },
-      "ModelFamilyCreate": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Name",
-            "description": "Unique model family name"
-          },
-          "family_identifier": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Family Identifier",
-            "description": "URL-safe identifier following provider/model-name pattern"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description",
-            "description": "Description of the model family"
-          },
-          "provider_types": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Provider Types",
-            "description": "List of provider types this family belongs to"
-          },
-          "parameters": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Parameters",
-            "description": "Per-parameter configuration: type, default, ranges, etc."
-          },
-          "unsupported_parameters": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unsupported Parameters",
-            "description": "List of parameters explicitly known to be unsupported"
-          },
-          "extra_metadata": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extra Metadata",
-            "description": "Additional metadata about the model family"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "family_identifier"
-        ],
-        "title": "ModelFamilyCreate",
-        "description": "Schema for creating a new model family"
-      },
-      "ModelFamilyListResponse": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          },
-          "family_identifier": {
-            "type": "string",
-            "title": "Family Identifier"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "provider_types": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Provider Types"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "name",
-          "family_identifier",
-          "description",
-          "provider_types",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "ModelFamilyListResponse",
-        "description": "Schema for model family list responses (excludes heavy fields)"
-      },
-      "ModelFamilyResponse": {
-        "properties": {
-          "name": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Name",
-            "description": "Unique model family name"
-          },
-          "family_identifier": {
-            "type": "string",
-            "maxLength": 100,
-            "title": "Family Identifier",
-            "description": "URL-safe identifier following provider/model-name pattern"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description",
-            "description": "Description of the model family"
-          },
-          "provider_types": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Provider Types",
-            "description": "List of provider types this family belongs to"
-          },
-          "parameters": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Parameters",
-            "description": "Per-parameter configuration: type, default, ranges, etc."
-          },
-          "unsupported_parameters": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Unsupported Parameters",
-            "description": "List of parameters explicitly known to be unsupported"
-          },
-          "extra_metadata": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extra Metadata",
-            "description": "Additional metadata about the model family"
-          },
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "name",
-          "family_identifier",
-          "id",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "ModelFamilyResponse",
-        "description": "Schema for detailed model family responses"
-      },
-      "ModelFamilyUpdate": {
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          },
-          "family_identifier": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 100
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Family Identifier"
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Description"
-          },
-          "provider_types": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Provider Types"
-          },
-          "parameters": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parameters"
-          },
-          "unsupported_parameters": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Unsupported Parameters"
-          },
-          "extra_metadata": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Extra Metadata"
-          }
-        },
-        "type": "object",
-        "title": "ModelFamilyUpdate",
-        "description": "Schema for updating a model family"
+        "description": "Canonical model with full resolved capability profile."
       },
       "ModelFlagsUpdate": {
         "properties": {
@@ -9613,10 +9286,6 @@
             "type": "string",
             "title": "Original Identifier"
           },
-          "model_family_id": {
-            "type": "string",
-            "title": "Model Family Id"
-          },
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
@@ -9639,6 +9308,9 @@
             "type": "array",
             "title": "Routes"
           },
+          "resolved_capabilities": {
+            "$ref": "#/components/schemas/CapabilityProfileResponse"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -9660,16 +9332,16 @@
           "slug",
           "display_name",
           "original_identifier",
-          "model_family_id",
           "enabled",
           "active_route_id",
           "routes",
+          "resolved_capabilities",
           "created_at",
           "updated_at",
           "provider_enabled"
         ],
         "title": "ModelListResponse",
-        "description": "Schema for canonical-model list responses (embeds routes for the UI)."
+        "description": "Schema for canonical-model list responses (embeds routes and resolved capabilities)."
       },
       "ModelResponse": {
         "properties": {
@@ -9706,13 +9378,6 @@
             "title": "Original Identifier",
             "description": "Native/canonical identifier; derived from the first route if omitted"
           },
-          "model_family_id": {
-            "type": "string",
-            "maxLength": 12,
-            "minLength": 1,
-            "title": "Model Family Id",
-            "description": "Link to model family"
-          },
           "template_id": {
             "anyOf": [
               {
@@ -9731,6 +9396,12 @@
             "type": "object",
             "title": "Parameters",
             "description": "Per-model parameter overrides"
+          },
+          "capabilities": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Capabilities",
+            "description": "Discovered capability metadata plus user overrides under 'overrides'"
           },
           "enabled": {
             "type": "boolean",
@@ -9778,7 +9449,6 @@
         "type": "object",
         "required": [
           "display_name",
-          "model_family_id",
           "id",
           "active_route_id",
           "routes",
@@ -9849,6 +9519,11 @@
           "model_registry_id": {
             "type": "string",
             "title": "Model Registry Id"
+          },
+          "upstream_available": {
+            "type": "boolean",
+            "title": "Upstream Available",
+            "default": true
           },
           "created_at": {
             "type": "string",
@@ -9941,19 +9616,6 @@
             ],
             "title": "Original Identifier"
           },
-          "model_family_id": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 12,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model Family Id"
-          },
           "template_id": {
             "anyOf": [
               {
@@ -9977,6 +9639,18 @@
               }
             ],
             "title": "Parameters"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities"
           },
           "enabled": {
             "anyOf": [
@@ -10173,26 +9847,6 @@
           "meta"
         ],
         "title": "PaginatedResponse[MessageResponse]"
-      },
-      "PaginatedResponse_ModelFamilyListResponse_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ModelFamilyListResponse"
-            },
-            "type": "array",
-            "title": "Items"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/PaginationMeta"
-          }
-        },
-        "type": "object",
-        "required": [
-          "items",
-          "meta"
-        ],
-        "title": "PaginatedResponse[ModelFamilyListResponse]"
       },
       "PaginatedResponse_ModelListResponse_": {
         "properties": {

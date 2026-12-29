@@ -33,18 +33,9 @@ test("persists character, profile, and streamed tale through FastAPI and Postgre
   );
 
   // Register a model routed to the fake LM Studio provider and create a default loadout.
-  const familiesRes = await request.get("/api/model-families?limit=100");
-  expect(familiesRes.ok()).toBe(true);
-  const familiesData = (await familiesRes.json()) as {
-    items: { id: string; provider_types: string[] }[];
-  };
-  const compatibleFamily = familiesData.items.find((f) => f.provider_types.includes("lmstudio"));
-  expect(compatibleFamily).toBeDefined();
-
   const modelRes = await request.post("/api/models", {
     data: {
       display_name: "Smoke Test Model",
-      model_family_id: compatibleFamily!.id,
       enabled: true,
       routes: [{ provider_id: lmstudio!.id, model_identifier: "smoke-model", enabled: true }],
     },

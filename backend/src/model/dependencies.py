@@ -7,30 +7,23 @@ from src.chat_session.repository import ChatRepository
 from src.core.persistence import DbSession
 from src.model.repository import ModelRepository
 from src.model.service import ModelService
-from src.model_family.dependencies import get_model_family_service
-from src.model_family.service import ModelFamilyService
 from src.provider.dependencies import get_provider_repository
 from src.provider.repository import ProviderRepository
 
 
 def get_model_repository(db: DbSession) -> ModelRepository:
-    """Factory for ModelRepository with DB injected"""
+    """Factory for ModelRepository with DB injected."""
     return ModelRepository(db)
 
 
 def get_model_service(
     model_repo: Annotated[ModelRepository, Depends(get_model_repository)],
     provider_repo: Annotated[ProviderRepository, Depends(get_provider_repository)],
-    family_service: Annotated[ModelFamilyService, Depends(get_model_family_service)],
     db: DbSession,
 ) -> ModelService:
-    """Factory for ModelService with its cross-module read seams injected.
-
-    The concrete ``ProviderRepository`` satisfies the ``ReadPort`` the service asks
-    for; family reads go through the published ``ModelFamilyService``.
-    """
+    """Factory for ModelService with its cross-module read seams injected."""
     chat_snapshot = ChatModelSnapshotService(ChatRepository(db))
-    return ModelService(model_repo, provider_repo, family_service, chat_snapshot)
+    return ModelService(model_repo, provider_repo, chat_snapshot)
 
 
 ModelServiceDep = Annotated[ModelService, Depends(get_model_service)]

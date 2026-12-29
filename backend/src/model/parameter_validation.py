@@ -9,7 +9,7 @@ violation.
 from typing import Any
 
 from src.core.exceptions import ValidationError
-from src.model_family.models import ModelFamily
+from src.model.capabilities import CapabilityProfile
 
 # param type -> (predicate, human description of the expected type)
 _TYPE_CHECKS: dict[str, tuple[Any, str]] = {
@@ -52,24 +52,23 @@ def validate_single_parameter(name: str, value: Any, rule: dict[str, Any]) -> No
         _validate_enum_value(name, value, rule)
 
 
-def validate_parameters(parameters: dict[str, Any], model_family: ModelFamily | None) -> None:
-    """Validate parameter values against the family's parameter schema."""
-    if not parameters or not model_family:
+def validate_parameters(parameters: dict[str, Any], capabilities: CapabilityProfile | None) -> None:
+    """Validate parameter values against the resolved capability schema."""
+    if not parameters or not capabilities:
         return
 
-    family_params = model_family.parameters or {}
-    unsupported = model_family.unsupported_parameters or []
+    schema_params = capabilities.parameters or {}
+    unsupported = capabilities.unsupported_parameters or []
 
     for param_name, value in parameters.items():
         if param_name in unsupported:
             raise ValidationError(
-                f"Parameter '{param_name}' is explicitly unsupported by model family "
-                f"'{model_family.name}'."
+                f"Parameter '{param_name}' is explicitly unsupported by '{capabilities.name}'."
             )
-        if param_name not in family_params:
-            supported = ", ".join(sorted(family_params.keys()))
+        if param_name not in schema_params:
+            supported = ", ".join(sorted(schema_params.keys()))
             raise ValidationError(
-                f"Parameter '{param_name}' is not defined in model family "
-                f"'{model_family.name}'. Supported: {supported}"
+                f"Parameter '{param_name}' is not defined for '{capabilities.name}'. "
+                f"Supported: {supported}"
             )
-        validate_single_parameter(param_name, value, family_params[param_name])
+        validate_single_parameter(param_name, value, schema_params[param_name])

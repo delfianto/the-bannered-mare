@@ -38,7 +38,7 @@ def mock_registry() -> Any:
     family.unsupported_parameters = []
     registry = MagicMock()
     registry.parameters = {"temperature": 0.7}
-    registry.model_family = family
+    registry.resolved_capabilities = family
     return registry
 
 

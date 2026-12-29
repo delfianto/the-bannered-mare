@@ -3,20 +3,36 @@ import { http, HttpResponse } from "msw";
 import { server } from "@/mocks/server";
 import { useModel } from "@/composables/useModel";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
+
+const resolvedCaps = {
+  archetype: "openweight/reasoning",
+  name: "Open-Weight (Reasoning Optional)",
+  vendor: "deepseek",
+  reasoning_mode: "optional",
+  context_window: 128000,
+  max_output_tokens: 16384,
+  unsupported_parameters: [],
+  supports_vision: false,
+  supports_function_calling: true,
+  supports_prompt_caching: false,
+  metadata_source: "archetype",
+  parameters: {},
+  overrides: {},
+};
 
 function setup() {
   const row = structuredClone(allModelsMock[0]);
-  const family = structuredClone(allModelFamiliesMock.find((f) => f.id === row.model_family_id)!);
   server.use(
-    http.get("/api/models/:id", () => HttpResponse.json({ ...row, model_family: family })),
+    http.get("/api/models/:id", () =>
+      HttpResponse.json({ ...row, resolved_capabilities: resolvedCaps }),
+    ),
   );
-  return { api: useModel(), row, family };
+  return { api: useModel(), row };
 }
 
 describe("model detail and routes over HTTP", () => {
-  it("saves parameter overrides without losing embedded family metadata", async () => {
-    const { api, row, family } = setup();
+  it("saves parameter overrides without losing resolved capabilities", async () => {
+    const { api, row } = setup();
     await api.fetchModel(row.id);
     let received: unknown;
     server.use(
@@ -35,12 +51,12 @@ describe("model detail and routes over HTTP", () => {
     expect(api.model.value).toMatchObject({
       display_name: "My model",
       parameters: { temperature: 0.7 },
-      model_family: family,
+      resolved_capabilities: resolvedCaps,
     });
   });
 
-  it("adds an enabled route and preserves the loaded family", async () => {
-    const { api, row, family } = setup();
+  it("adds an enabled route and preserves resolved capabilities", async () => {
+    const { api, row } = setup();
     await api.fetchModel(row.id);
     let received: unknown;
     server.use(
@@ -59,11 +75,11 @@ describe("model detail and routes over HTTP", () => {
       enabled: true,
     });
     expect(api.model.value?.active_route_id).toBe("new-route");
-    expect(api.model.value?.model_family).toEqual(family);
+    expect(api.model.value?.resolved_capabilities).toEqual(resolvedCaps);
   });
 
   it("changes the active route and applies a returned replacement after deletion", async () => {
-    const { api, row, family } = setup();
+    const { api, row } = setup();
     await api.fetchModel(row.id);
     server.use(
       http.put("/api/models/:id/active-route", async ({ request }) => {
@@ -79,7 +95,7 @@ describe("model detail and routes over HTTP", () => {
     expect(api.model.value?.active_route_id).toBe("alternate");
     await api.deleteRoute(row.id, "alternate");
     expect(api.model.value?.active_route_id).toBe(row.active_route_id);
-    expect(api.model.value?.model_family).toEqual(family);
+    expect(api.model.value?.resolved_capabilities).toEqual(resolvedCaps);
   });
 
   it("failed route writes preserve detail and expose HTTP conflicts to the view", async () => {
@@ -114,7 +130,6 @@ describe("model detail and routes over HTTP", () => {
     expect(
       await api.createModel({
         display_name: "New",
-        model_family_id: row.model_family_id,
         enabled: true,
         routes: [],
       }),

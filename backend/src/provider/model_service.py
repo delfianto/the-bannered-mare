@@ -25,6 +25,7 @@ from src.provider.discovery_filters import (
 )
 from src.provider.model_cache import ModelListCache
 from src.provider.models import Provider, ProviderType
+from src.provider.models_dev import get_models_dev_catalog
 from src.provider.repository import ProviderRepository
 from src.provider.schemas import (
     AvailableModelsResponse,
@@ -45,6 +46,29 @@ _SEARCH_RESULT_LIMIT = 50
 # small and on the LAN, so we always fetch them fresh rather than serving a
 # stale cached state (falling back to the cache only if the box is unreachable).
 _LOCAL_PROVIDER_TYPES = frozenset({ProviderType.OLLAMA, ProviderType.LMSTUDIO})
+
+
+def _enrich_one_model(provider_type: ProviderType, model: DiscoveredModel) -> DiscoveredModel:
+    """Fill missing metadata fields from the cached ``models.dev`` catalog."""
+    entry = get_models_dev_catalog().lookup(provider_type, model.identifier)
+    if entry is None:
+        return model
+    updates: dict[str, object] = {}
+    if model.max_context_length is None and entry.context_window is not None:
+        updates["max_context_length"] = entry.context_window
+    if model.max_output_tokens is None and entry.max_output_tokens is not None:
+        updates["max_output_tokens"] = entry.max_output_tokens
+    if model.supports_vision is None and entry.supports_vision is not None:
+        updates["supports_vision"] = entry.supports_vision
+    if model.supports_reasoning is None and entry.supports_reasoning is not None:
+        updates["supports_reasoning"] = entry.supports_reasoning
+    if model.supports_tools is None and entry.supports_tools is not None:
+        updates["supports_tools"] = entry.supports_tools
+    if not updates:
+        return model
+    source = f"{model.metadata_source}+models.dev" if model.metadata_source else "models.dev"
+    updates["metadata_source"] = source
+    return model.model_copy(update=updates)
 
 
 class ProviderModelService:
@@ -171,6 +195,8 @@ class ProviderModelService:
                     return cached, True
             raise self._unreachable(provider, e) from e
 
+        models = [_enrich_one_model(provider.provider_type, m) for m in models]
+        self.repo.reconcile_route_availability(provider, {m.identifier for m in models})
         provider.last_synced_at = utc_now()
         self.repo.update(provider)
         self.uow.commit()
@@ -181,6 +207,24 @@ class ProviderModelService:
             self.model_cache.set(provider.id, models)
 
         return filter_blacklisted(models), False
+
+    def get_discovered_model(
+        self, provider_id: str, model_identifier: str
+    ) -> DiscoveredModel | None:
+        """Look up enriched metadata for one discovered model from cache or ``models.dev``."""
+        provider = self._get_provider(provider_id)
+        cached = self.model_cache.get(provider_id) if settings.discovery_cache.enabled else None
+        if cached:
+            for item in cached:
+                if item.identifier == model_identifier:
+                    return item
+        stub = DiscoveredModel(
+            identifier=model_identifier,
+            display_name="",
+            state="loaded",
+        )
+        enriched = _enrich_one_model(provider.provider_type, stub)
+        return enriched if enriched.metadata_source else None
 
     def _unreachable(self, provider: Provider, error: Exception) -> ProviderException:
         """502 for an unreachable provider. Logs the upstream detail server-side;

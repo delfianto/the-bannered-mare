@@ -5,7 +5,6 @@ import { providers } from "@/mocks/data/providers";
 import { discoveredModelsByProvider } from "@/mocks/data/discovered-models";
 import { allModelsMock } from "@/mocks/data/models-data";
 import { personas } from "@/mocks/data/personas";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { modelFamiliesParameterDocs } from "@/mocks/data/model-parameters";
 import { dataBankEntries } from "@/mocks/data/data-bank";
 import { presets } from "@/mocks/data/presets";
@@ -72,7 +71,6 @@ const db = {
   providers,
   allModelsMock,
   personas,
-  allModelFamiliesMock,
   dataBankEntries,
   presets,
   profiles,
@@ -917,12 +915,46 @@ export const handlers = [
   }),
 
   // Models List
+  http.get("/api/models/parameter-docs", async () => {
+    await delay(50);
+    return HttpResponse.json(modelFamiliesParameterDocs);
+  }),
+
+  http.get("/api/models/archetypes", async () => {
+    await delay(50);
+    return HttpResponse.json([
+      {
+        archetype_id: "anthropic/adaptive-no-sampling",
+        name: "Claude (Adaptive, No Sampling)",
+        vendor: "anthropic",
+        reasoning_mode: "optional",
+        default_context_window: 1000000,
+        default_max_output_tokens: 128000,
+        unsupported_parameters: ["temperature", "top_p", "top_k", "budget_tokens"],
+        supports_vision: true,
+        supports_function_calling: true,
+        supports_prompt_caching: true,
+      },
+      {
+        archetype_id: "openai/chat",
+        name: "OpenAI (Chat)",
+        vendor: "openai",
+        reasoning_mode: "none",
+        default_context_window: 128000,
+        default_max_output_tokens: 16384,
+        unsupported_parameters: ["top_k", "min_p", "top_a", "repetition_penalty"],
+        supports_vision: true,
+        supports_function_calling: true,
+        supports_prompt_caching: true,
+      },
+    ]);
+  }),
+
   http.get("/api/models", async ({ request }) => {
     await delay(100);
     const url = new URL(request.url);
     const nameParam = url.searchParams.get("name") || url.searchParams.get("name__ilike");
     const providerParam = url.searchParams.get("provider_id");
-    const familyParam = url.searchParams.get("model_family_id");
     const enabledParam = url.searchParams.get("enabled");
     const limit = parseInt(url.searchParams.get("limit") || "12", 10);
     const page = parseInt(url.searchParams.get("page") || "1", 10);
@@ -933,11 +965,7 @@ export const handlers = [
       items = items.filter((m) => m.display_name.toLowerCase().includes(q));
     }
     if (providerParam) {
-      // provider_id now means "has a route on that provider".
       items = items.filter((m) => m.routes.some((r) => r.provider_id === providerParam));
-    }
-    if (familyParam) {
-      items = items.filter((m) => m.model_family_id === familyParam);
     }
     if (enabledParam !== null) {
       const want = enabledParam === "true";
@@ -947,7 +975,24 @@ export const handlers = [
     const total = items.length;
     const totalPages = Math.ceil(total / limit);
     const start = (page - 1) * limit;
-    const paged = items.slice(start, start + limit);
+    const paged = items.slice(start, start + limit).map((m) => ({
+      ...m,
+      resolved_capabilities: {
+        archetype: "generic/chat",
+        name: "OpenAI-Compatible Chat",
+        vendor: "openrouter",
+        reasoning_mode: "none",
+        context_window: 128000,
+        max_output_tokens: 16384,
+        unsupported_parameters: [],
+        supports_vision: false,
+        supports_function_calling: true,
+        supports_prompt_caching: false,
+        metadata_source: "mock",
+        parameters: {},
+        overrides: {},
+      },
+    }));
 
     return HttpResponse.json({
       items: paged,
@@ -955,24 +1000,32 @@ export const handlers = [
     });
   }),
 
-  // Models Detail (Joined with Model Family)
+  // Models Detail (includes resolved capabilities)
   http.get("/api/models/:modelId", async ({ params }) => {
     const modelId = params.modelId as string;
-
-    // Find the model in the raw data
     const foundModel = db.allModelsMock.find((m) => m.id === modelId);
 
     if (!foundModel) {
       return new HttpResponse(null, { status: 404 });
     }
 
-    // Perform relational lookup for the Model Family
-    const family = db.allModelFamiliesMock.find((f) => f.id === foundModel.model_family_id);
-
-    // Construct the response with the nested family object
     const responseData = {
       ...foundModel,
-      model_family: family || null, // Should ideally always exist if data is consistent
+      resolved_capabilities: {
+        archetype: "generic/chat",
+        name: "OpenAI-Compatible Chat",
+        vendor: "openrouter",
+        reasoning_mode: "none",
+        context_window: 128000,
+        max_output_tokens: 16384,
+        unsupported_parameters: [],
+        supports_vision: false,
+        supports_function_calling: true,
+        supports_prompt_caching: false,
+        metadata_source: "mock",
+        parameters: {},
+        overrides: {},
+      },
     };
 
     await delay(100);
@@ -991,10 +1044,10 @@ export const handlers = [
       provider_id: r.provider_id,
       model_identifier: r.model_identifier,
       enabled: r.enabled ?? true,
+      upstream_available: true,
       created_at: now,
       updated_at: now,
     }));
-    // First route wins unless an explicit active provider is named.
     const active =
       routes.find((r) => r.provider_id === body.active_provider_id) ?? routes[0] ?? null;
     const firstIdentifier = routesIn[0]?.model_identifier ?? "";
@@ -1003,9 +1056,9 @@ export const handlers = [
       slug: body.slug ?? firstIdentifier,
       display_name: body.display_name,
       original_identifier: body.original_identifier ?? firstIdentifier,
-      model_family_id: body.model_family_id,
       template_id: body.template_id ?? null,
       parameters: body.parameters ?? {},
+      capabilities: body.capabilities ?? {},
       enabled: body.enabled ?? true,
       active_route_id: active?.id ?? null,
       routes,
@@ -1027,16 +1080,14 @@ export const handlers = [
       "slug",
       "display_name",
       "original_identifier",
-      "model_family_id",
       "parameters",
+      "capabilities",
       "enabled",
       "template_id",
     ]) {
       if (body[key] !== undefined) (model as any)[key] = body[key];
     }
     model.updated_at = new Date().toISOString();
-    // Real PUT returns a ModelResponse without the embedded family; the client
-    // re-fetches the detail afterwards to refresh model_family.
     await delay(200);
     return HttpResponse.json(model);
   }),
@@ -1132,79 +1183,6 @@ export const handlers = [
     if (!persona) return new HttpResponse(null, { status: 404 });
     await delay(100);
     return HttpResponse.json(persona);
-  }),
-
-  // Model Families List
-  http.get("/api/model-families", async ({ request }) => {
-    await delay(100);
-    const url = new URL(request.url);
-    const nameParam = url.searchParams.get("name");
-    const limit = parseInt(url.searchParams.get("limit") || "12", 10);
-    const page = parseInt(url.searchParams.get("page") || "1", 10);
-
-    let items = [...db.allModelFamiliesMock];
-    if (nameParam) {
-      const q = nameParam.toLowerCase();
-      items = items.filter((f) => f.name.toLowerCase().includes(q));
-    }
-
-    const total = items.length;
-    const totalPages = Math.ceil(total / limit);
-    const start = (page - 1) * limit;
-    const paged = items.slice(start, start + limit);
-
-    return HttpResponse.json({
-      items: paged,
-      meta: { total, page, limit, has_more: page < totalPages },
-    });
-  }),
-
-  // Model Families Detail
-  http.get("/api/model-families/parameter-docs", async () => {
-    await delay(50);
-    return HttpResponse.json(modelFamiliesParameterDocs);
-  }),
-
-  http.get("/api/model-families/:id", async ({ params }) => {
-    const id = params.id as string;
-    const family = db.allModelFamiliesMock.find((f) => f.id === id);
-
-    if (!family) {
-      return new HttpResponse(null, { status: 404 });
-    }
-
-    await delay(100);
-    return HttpResponse.json(family);
-  }),
-
-  // Update model family
-  http.put("/api/model-families/:id", async ({ params, request }) => {
-    const family = db.allModelFamiliesMock.find((f) => f.id === params.id);
-    if (!family) return new HttpResponse(null, { status: 404 });
-    const body = (await request.json()) as any;
-    for (const key of [
-      "name",
-      "family_identifier",
-      "description",
-      "provider_types",
-      "parameters",
-      "unsupported_parameters",
-      "extra_metadata",
-    ]) {
-      if (body[key] !== undefined) (family as any)[key] = body[key];
-    }
-    family.updated_at = new Date().toISOString();
-    await delay(200);
-    return HttpResponse.json(family);
-  }),
-
-  // Delete model family
-  http.delete("/api/model-families/:id", async ({ params }) => {
-    const idx = db.allModelFamiliesMock.findIndex((f) => f.id === params.id);
-    if (idx === -1) return new HttpResponse(null, { status: 404 });
-    db.allModelFamiliesMock.splice(idx, 1);
-    await delay(100);
-    return new HttpResponse(null, { status: 204 });
   }),
 
   // ── Data Bank ──────────────────────────────────────────────
@@ -2286,7 +2264,7 @@ export const handlers = [
         id: "err-3",
         created_at: "2026-04-06T18:30:00Z",
         error_type: "ValidationError",
-        message: "Invalid model_family_id",
+        message: "Invalid capability override",
         stack_trace: "ValidationError: Foreign key constraint failed",
         context: { path: "/api/models" },
       },

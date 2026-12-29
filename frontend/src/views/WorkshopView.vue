@@ -7,7 +7,6 @@ const sections = [
     links: [
       { label: "connections.tabs.providers", to: "/connections?tab=providers" },
       { label: "connections.tabs.models", to: "/connections?tab=models" },
-      { label: "connections.tabs.modelFamilies", to: "/connections?tab=model-families" },
     ],
   },
   {

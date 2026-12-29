@@ -155,6 +155,15 @@ class DiscoveryCacheSettings(BaseModel):
     ttl_seconds: int = 300
 
 
+class ModelsDevSettings(BaseModel):
+    """Optional community catalog (models.dev) overlay for live discovery metadata."""
+
+    enabled: bool = True
+    url: str = "https://models.dev/api.json"
+    ttl_seconds: int = 86_400
+    timeout_seconds: float = 5.0
+
+
 # The shipped placeholder database DSN. Convenient as a local/dev default, but its
 # password is public knowledge — a production deploy that boots against it is
 # effectively unauthenticated, so the production validator on Settings rejects it.
@@ -203,6 +212,7 @@ class Settings(BaseSettings):
 
     # Local provider auto-detection
     discovery_cache: DiscoveryCacheSettings = DiscoveryCacheSettings()
+    models_dev: ModelsDevSettings = ModelsDevSettings()
     ollama_host: str | None = Field(
         default=None, description="Initial base URL for the seeded Ollama provider"
     )

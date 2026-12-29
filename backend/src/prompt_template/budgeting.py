@@ -13,9 +13,10 @@ from src.core.tokenization.base import _ARRAY_OVERHEAD, _REPLY_PRIMING  # pyrigh
 from src.provider.parameters import resolve_effective_parameters
 
 if TYPE_CHECKING:
-    from src.chat_message.snapshot import ChatSnapshot, MessageSnapshot, ModelFamilySnapshot
+    from src.chat_message.snapshot import ChatSnapshot, MessageSnapshot
     from src.chat_session.models import Chat
-    from src.core.persistence.models import Message, ModelFamily
+    from src.core.persistence.models import Message
+    from src.model.capabilities import CapabilityProfile
 
 # Eviction rounds dropped-count up to EVICTION_BLOCK for prefix/KV cache reuse —
 # but ONLY when rounding preserves the pinned current/source turn.
@@ -83,13 +84,13 @@ def count_depth_injections(
 
 def compute_history_budget(
     template_cap: int | None,
-    family: ModelFamily | ModelFamilySnapshot | None,
+    capabilities: CapabilityProfile | None,
     *,
     non_history_tokens: int,
     reserved_output: int,
 ) -> int:
     """Available token budget for chat history (including framing & depth injections)."""
-    context_window = family.context_window if family else None
+    context_window = capabilities.context_window if capabilities else None
     if context_window is None:
         return template_cap or DEFAULT_MAX_HISTORY_TOKENS
     safe_context = int(context_window * CONTEXT_SAFETY_MARGIN)
@@ -167,13 +168,13 @@ def merge_trailing_instruction(
 def enforce_context_limit(
     api_messages: Sequence[dict[str, Any]],
     *,
-    family: ModelFamily | ModelFamilySnapshot | None,
+    capabilities: CapabilityProfile | None,
     reserved_output: int,
     tokenizer: Tokenizer,
 ) -> int:
     """Count the assembled messages and raise an actionable ValidationError on overflow."""
     total_input = tokenizer.count_messages(list(api_messages))
-    context_window = family.context_window if family else None
+    context_window = capabilities.context_window if capabilities else None
     if context_window is None:
         return total_input
 
@@ -197,7 +198,7 @@ def trim_rag_and_history_for_limit(
     fixed_tokens: int,
     extra_instruction_tokens: int,
     template_cap: int | None,
-    family: ModelFamily | ModelFamilySnapshot | None,
+    capabilities: CapabilityProfile | None,
     reserved_output: int,
     tokenizer: Tokenizer,
     pinned_count: int,
@@ -215,7 +216,7 @@ def trim_rag_and_history_for_limit(
     )
     budget_with_rag = compute_history_budget(
         template_cap,
-        family,
+        capabilities,
         non_history_tokens=non_history_with_rag,
         reserved_output=reserved_output,
     )
@@ -227,7 +228,7 @@ def trim_rag_and_history_for_limit(
         pinned_count=pinned_count,
     )
 
-    context_window = family.context_window if family else None
+    context_window = capabilities.context_window if capabilities else None
     if context_window is not None and rag_messages:
         safe_context = int(context_window * CONTEXT_SAFETY_MARGIN)
         input_limit = safe_context - reserved_output
@@ -240,7 +241,7 @@ def trim_rag_and_history_for_limit(
             )
             budget_without_rag = compute_history_budget(
                 template_cap,
-                family,
+                capabilities,
                 non_history_tokens=non_history_without_rag,
                 reserved_output=reserved_output,
             )

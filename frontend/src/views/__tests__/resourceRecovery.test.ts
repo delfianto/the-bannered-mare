@@ -16,7 +16,6 @@ for (const [tab, path, component, base] of [
   ["fragments", "/api/prompt-fragments/", ProfilesView, "/loadouts"],
   ["providers", "/api/providers", ConnectionsView, "/connections"],
   ["models", "/api/models", ConnectionsView, "/connections"],
-  ["model-families", "/api/model-families", ConnectionsView, "/connections"],
 ] as const) {
   it(`${tab} displays API errors and retries when a retry control is available`, async () => {
     installAppApi();

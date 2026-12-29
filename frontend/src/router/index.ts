@@ -69,11 +69,6 @@ const routes = [
     component: () => import("@/views/settings/ModelView.vue"),
   },
   {
-    path: "/settings/model-families/:id",
-    name: "model-family-edit",
-    component: () => import("@/views/settings/ModelFamilyView.vue"),
-  },
-  {
     path: "/settings/templates/create",
     name: "template-create",
     component: () => import("@/views/settings/TemplateCreateView.vue"),

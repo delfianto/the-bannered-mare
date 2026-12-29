@@ -125,13 +125,12 @@ def persist_provider_model(
     provider_id: str,
     action_data: ModelActionRequest,
     model_service: ModelServiceDep,
+    discovery_service: ProviderModelServiceDep,
 ):
-    """Persist a discovered model: attach a route to the matching (or new) canonical model.
-
-    If a route already exists for ``(provider, identifier)`` its canonical model is
-    returned. Otherwise the identifier is matched to an existing canonical model by
-    its provider-independent slug (adding this provider as a new route), or a new
-    canonical model is created with a best-effort family guess — the user can correct
-    the family/slug afterward.
-    """
-    return model_service.persist_discovered_model(provider_id, action_data.model_identifier)
+    """Persist a discovered model and seed its live/models.dev capability metadata."""
+    discovered = discovery_service.get_discovered_model(provider_id, action_data.model_identifier)
+    return model_service.persist_discovered_model(
+        provider_id,
+        action_data.model_identifier,
+        discovered=discovered,
+    )

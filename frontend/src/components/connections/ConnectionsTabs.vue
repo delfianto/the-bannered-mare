@@ -14,7 +14,6 @@ const emit = defineEmits<{
 const tabs = [
   { id: "providers", label: t("connections.tabs.providers"), icon: "i-lucide-server" },
   { id: "models", label: t("connections.tabs.models"), icon: "i-lucide-cpu" },
-  { id: "model-families", label: t("connections.tabs.modelFamilies"), icon: "i-lucide-layers" },
 ];
 </script>
 

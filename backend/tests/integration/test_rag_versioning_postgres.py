@@ -29,7 +29,6 @@ from src.core.persistence.models import (
     Character,
     DataBankEntry,
     MessageAlternative,
-    ModelFamily,
     ModelRegistry,
     ModelRoute,
     PromptTemplate,
@@ -186,20 +185,14 @@ async def test_pg_message_edit_alt_activation_and_nonblocking_sse_done(
     try:
         async with async_factory() as s:
             provider = Provider(name=f"BGRag-{id(s)}", provider_type=ProviderType.OPENAI)
-            family = ModelFamily(
-                name="BGRag Family",
-                family_identifier=f"bgrag.{id(s)}",
-                provider_types=["openai"],
-            )
             char = Character(name="Iris")
             tpl = PromptTemplate(name=f"BGRag Tpl {id(s)}", system_template="You are {{char}}.")
-            s.add_all([provider, family, char, tpl])
+            s.add_all([provider, char, tpl])
             await s.flush()
             model = ModelRegistry(
                 slug=f"bgrag-model-{id(s)}",
                 display_name="BGRag Model",
                 original_identifier="bgrag-model",
-                model_family_id=family.id,
                 template_id=tpl.id,
             )
             s.add(model)
@@ -307,14 +300,10 @@ async def test_pg_message_edit_alt_activation_and_nonblocking_sse_done(
                 template_id = chat.template_id if chat else None
                 await s.execute(delete(Chat).where(Chat.id == chat_id))
                 if model_id:
-                    model = await s.get(ModelRegistry, model_id)
-                    if model:
-                        family_id = model.model_family_id
-                        await s.execute(
-                            delete(ModelRoute).where(ModelRoute.model_registry_id == model_id)
-                        )
-                        await s.execute(delete(ModelRegistry).where(ModelRegistry.id == model_id))
-                        await s.execute(delete(ModelFamily).where(ModelFamily.id == family_id))
+                    await s.execute(
+                        delete(ModelRoute).where(ModelRoute.model_registry_id == model_id)
+                    )
+                    await s.execute(delete(ModelRegistry).where(ModelRegistry.id == model_id))
                 if template_id:
                     await s.execute(delete(PromptTemplate).where(PromptTemplate.id == template_id))
             if char_id:

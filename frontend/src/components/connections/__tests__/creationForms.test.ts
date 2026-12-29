@@ -4,7 +4,6 @@ import ModelForm from "../ModelForm.vue";
 import ProviderForm from "../ProviderForm.vue";
 import SelectMenu from "@/components/shared/SelectMenu.vue";
 import { providers } from "@/mocks/data/providers";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { button, pickOption } from "@/test/views";
 import i18n from "@/i18n";
 const t = (k: string) => i18n.global.t(k);
@@ -48,27 +47,10 @@ describe("provider creation", () => {
 });
 
 describe("model creation", () => {
-  const families = [
-    {
-      ...allModelFamiliesMock[0],
-      id: "or-family",
-      name: "Router family",
-      description: null,
-      provider_types: ["openrouter"],
-    },
-    {
-      ...allModelFamiliesMock[0],
-      id: "native-family",
-      name: "Native family",
-      description: null,
-      provider_types: ["openai"],
-    },
-  ];
-  it("family selection constrains providers and restores a compatible discovery prefill", async () => {
+  it("allows creating directly from a provider and identifier without picking a family", async () => {
     const wrapper = mount(ModelForm, {
       props: {
         providers,
-        families,
         prefill: {
           provider_id: "prov-openrouter",
           model_identifier: " meta/muse ",
@@ -78,21 +60,17 @@ describe("model creation", () => {
       attachTo: document.body,
     });
     const menus = wrapper.findAllComponents(SelectMenu);
-    expect(menus[1].get<HTMLButtonElement>("button").element.disabled).toBe(true);
-    await pickOption(menus[0].get("button"), "Router family");
-    expect(menus[1].text()).toContain("OpenRouter");
+    expect(menus[0].text()).toContain("OpenRouter");
+    expect(button(wrapper, t("connections.model.createModel")).element.disabled).toBe(false);
     await button(wrapper, t("connections.model.createModel")).trigger("click");
     expect(wrapper.emitted("submit")?.[0]).toEqual([
       {
         display_name: "Muse",
-        model_family_id: "or-family",
         enabled: true,
         routes: [{ provider_id: "prov-openrouter", model_identifier: "meta/muse", enabled: true }],
       },
     ]);
-    await pickOption(menus[0].get("button"), "Native family");
-    expect(button(wrapper, t("connections.model.createModel")).element.disabled).toBe(true);
-    await pickOption(menus[1].get("button"), "OpenAI");
+    await pickOption(menus[0].get("button"), "OpenAI");
     await wrapper.get('input[role="switch"]').setValue(false);
     await button(wrapper, t("connections.model.createModel")).trigger("click");
     expect(wrapper.emitted("submit")?.at(-1)?.[0]).toMatchObject({
@@ -102,7 +80,7 @@ describe("model creation", () => {
   });
 
   it("empty name or identifier prevents submission and saving disables duplicate submits", async () => {
-    const wrapper = mount(ModelForm, { props: { providers, families } });
+    const wrapper = mount(ModelForm, { props: { providers } });
     expect(button(wrapper, t("connections.model.createModel")).element.disabled).toBe(true);
     await wrapper.setProps({ saving: true });
     expect(button(wrapper, t("connections.model.creating")).element.disabled).toBe(true);

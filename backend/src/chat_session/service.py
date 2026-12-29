@@ -134,7 +134,7 @@ class ChatService(BaseCrudService[Chat, ChatRepository]):
             logger.warning("greeting_render_failed", character_id=character.id, exc_info=True)
             rendered = greeting
 
-        tokenizer = get_tokenizer(chat.model.model_family if chat.model else None)
+        tokenizer = get_tokenizer(chat.model.resolved_capabilities if chat.model else None)
         self.message_seeder.seed_greeting(chat.id, rendered, tokenizer.count(rendered))
         chat.preview = rendered[:50]
 

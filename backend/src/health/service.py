@@ -6,7 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from src.core.config import settings
-from src.core.persistence.models import CatalogBootstrapState, ModelFamily, PromptTemplate, Provider
+from src.core.persistence.models import CatalogBootstrapState, PromptTemplate, Provider
 
 CATALOG_STAGE_NAME = "catalog"
 
@@ -50,14 +50,13 @@ class HealthService:
                 return state.status, "Catalog initialization is still in progress."
 
             has_provider = self.db.execute(select(Provider.id).limit(1)).first() is not None
-            has_family = self.db.execute(select(ModelFamily.id).limit(1)).first() is not None
             has_default_tpl = (
                 self.db.execute(
                     select(PromptTemplate.id).where(PromptTemplate.is_default.is_(True)).limit(1)
                 ).first()
                 is not None
             )
-            if not (has_provider and has_family and has_default_tpl):
+            if not (has_provider and has_default_tpl):
                 return "incomplete", "Required catalog defaults are missing."
             return "ok", None
         except Exception as exc:

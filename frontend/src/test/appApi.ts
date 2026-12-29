@@ -4,7 +4,6 @@ import { characters } from "@/mocks/data/characters";
 import { chats } from "@/mocks/data/chats";
 import { providers } from "@/mocks/data/providers";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { presets } from "@/mocks/data/presets";
 import { profiles } from "@/mocks/data/profiles";
 import { personas } from "@/mocks/data/personas";
@@ -21,7 +20,6 @@ export function installAppApi() {
     chats,
     providers,
     models: allModelsMock,
-    families: allModelFamiliesMock,
     presets,
     profiles,
     personas,
@@ -60,7 +58,6 @@ export function installAppApi() {
     ["/api/chats", db.chats],
     ["/api/providers", db.providers],
     ["/api/models", db.models],
-    ["/api/model-families", db.families],
     ["/api/presets/", db.presets],
     ["/api/profiles/", db.profiles],
     ["/api/personas/", db.personas],
@@ -106,7 +103,24 @@ export function installAppApi() {
         return row
           ? HttpResponse.json(
               path === "/api/models"
-                ? { ...row, model_family: db.families.find((f) => f.id === row.model_family_id) }
+                ? {
+                    ...row,
+                    resolved_capabilities: {
+                      archetype: "generic/chat",
+                      name: "OpenAI-Compatible Chat",
+                      vendor: "openrouter",
+                      reasoning_mode: "none",
+                      context_window: 128000,
+                      max_output_tokens: 16384,
+                      unsupported_parameters: [],
+                      supports_vision: false,
+                      supports_function_calling: true,
+                      supports_prompt_caching: false,
+                      metadata_source: "test",
+                      parameters: {},
+                      overrides: {},
+                    },
+                  }
                 : row,
             )
           : HttpResponse.json({ detail: "Not found" }, { status: 404 });
@@ -145,7 +159,7 @@ export function installAppApi() {
     );
   }
   server.use(
-    http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+    http.get("/api/models/parameter-docs", () => HttpResponse.json({})),
     http.get("/api/prompt-templates/:id/fragments/", ({ params }) =>
       HttpResponse.json({ items: structuredClone(templateFragments.get(String(params.id)) ?? []) }),
     ),

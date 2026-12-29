@@ -96,7 +96,7 @@ function isActive(to: string) {
     );
   }
   if (to === "/connections") {
-    return route.path === to || /^\/settings\/(providers|models|model-families)\//.test(route.path);
+    return route.path === to || /^\/settings\/(providers|models)\//.test(route.path);
   }
   return route.path === to || route.path.startsWith(to + "/");
 }

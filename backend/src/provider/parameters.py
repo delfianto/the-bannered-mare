@@ -61,17 +61,17 @@ def _strip_negative_seed(effective_params: dict[str, Any]) -> None:
 def resolve_effective_parameters(
     registry: ModelRegistry | ModelSnapshot, preset_parameters: dict[str, Any] | None
 ) -> dict[str, Any]:
-    """Merge ModelFamily defaults → Model overrides → Preset overrides."""
+    """Merge capability defaults → Model overrides → Preset overrides."""
     effective_params: dict[str, Any] = {}
-    family = registry.model_family
+    capabilities = registry.resolved_capabilities
 
-    _apply_family_defaults(effective_params, family)
+    _apply_family_defaults(effective_params, capabilities)
     if registry.parameters:
         effective_params.update(cast(Any, registry.parameters))
     if preset_parameters:
         effective_params.update(preset_parameters)
 
-    _strip_unsupported_parameters(effective_params, registry, family)
+    _strip_unsupported_parameters(effective_params, registry, capabilities)
     _strip_negative_seed(effective_params)
     return effective_params
 
@@ -79,13 +79,8 @@ def resolve_effective_parameters(
 def should_minimize_reasoning(
     registry: ModelRegistry | ModelSnapshot, minimize_reasoning: bool
 ) -> bool:
-    """Whether to signal reasoning-off to the adapter for this call.
-
-    Only when the caller requested it AND the family's declared reasoning is
-    actually controllable — a non-reasoning model has nothing to disable, and an
-    always-on reasoner (e.g. minimax-m2) would only get an ignored param.
-    """
+    """Whether to signal reasoning-off to the adapter for this call."""
     if not minimize_reasoning:
         return False
-    family = registry.model_family
-    return bool(family and family.reasoning_mode == ReasoningMode.OPTIONAL)
+    capabilities = registry.resolved_capabilities
+    return bool(capabilities and capabilities.reasoning_mode == ReasoningMode.OPTIONAL)

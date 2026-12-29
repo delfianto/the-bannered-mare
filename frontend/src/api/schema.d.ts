@@ -303,13 +303,7 @@ export interface paths {
     put?: never;
     /**
      * Persist Provider Model
-     * @description Persist a discovered model: attach a route to the matching (or new) canonical model.
-     *
-     *     If a route already exists for ``(provider, identifier)`` its canonical model is
-     *     returned. Otherwise the identifier is matched to an existing canonical model by
-     *     its provider-independent slug (adding this provider as a new route), or a new
-     *     canonical model is created with a best-effort family guess — the user can correct
-     *     the family/slug afterward.
+     * @description Persist a discovered model and seed its live/models.dev capability metadata.
      */
     post: operations["persist_provider_model_api_providers__provider_id__models_persist_post"];
     delete?: never;
@@ -318,7 +312,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/model-families/parameter-docs": {
+  "/api/models/parameter-docs": {
     parameters: {
       query?: never;
       header?: never;
@@ -327,9 +321,9 @@ export interface paths {
     };
     /**
      * Get Parameter Definitions
-     * @description Returns documentation for all known model parameters.
+     * @description Return user-facing documentation for known model parameters.
      */
-    get: operations["get_parameter_definitions_api_model_families_parameter_docs_get"];
+    get: operations["get_parameter_definitions_api_models_parameter_docs_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -338,7 +332,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/model-families": {
+  "/api/models/archetypes": {
     parameters: {
       query?: never;
       header?: never;
@@ -346,45 +340,13 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * List Model Families
-     * @description List all model families with pagination and filtering
+     * Get Contract Archetypes
+     * @description List built-in wire-contract archetypes available as optional overrides.
      */
-    get: operations["list_model_families_api_model_families_get"];
+    get: operations["get_contract_archetypes_api_models_archetypes_get"];
     put?: never;
-    /**
-     * Create Model Family
-     * @description Create a new model family
-     */
-    post: operations["create_model_family_api_model_families_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/model-families/{family_id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Get Model Family
-     * @description Get model family details by ID
-     */
-    get: operations["get_model_family_api_model_families__family_id__get"];
-    /**
-     * Update Model Family
-     * @description Update model family
-     */
-    put: operations["update_model_family_api_model_families__family_id__put"];
     post?: never;
-    /**
-     * Delete Model Family
-     * @description Delete model family
-     */
-    delete: operations["delete_model_family_api_model_families__family_id__delete"];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -423,7 +385,7 @@ export interface paths {
     };
     /**
      * Get Model
-     * @description Get a canonical model by ID, with the embedded model family.
+     * @description Get a canonical model by ID, including resolved capabilities.
      */
     get: operations["get_model_api_models__model_id__get"];
     /**
@@ -1931,6 +1893,58 @@ export interface components {
       avatar?: string | null;
     };
     /**
+     * CapabilityProfileResponse
+     * @description Effective runtime capabilities resolved from archetype, live metadata, and overrides.
+     */
+    CapabilityProfileResponse: {
+      /** Archetype */
+      archetype: string;
+      /** Name */
+      name: string;
+      /** Vendor */
+      vendor: string;
+      /** Reasoning Mode */
+      reasoning_mode: string;
+      /** Context Window */
+      context_window?: number | null;
+      /** Max Output Tokens */
+      max_output_tokens?: number | null;
+      /** Unsupported Parameters */
+      unsupported_parameters?: string[];
+      /**
+       * Supports Vision
+       * @default false
+       */
+      supports_vision: boolean;
+      /**
+       * Supports Function Calling
+       * @default true
+       */
+      supports_function_calling: boolean;
+      /**
+       * Supports Prompt Caching
+       * @default false
+       */
+      supports_prompt_caching: boolean;
+      /** Tokenizer */
+      tokenizer?: {
+        [key: string]: unknown;
+      } | null;
+      /**
+       * Metadata Source
+       * @default archetype
+       */
+      metadata_source: string;
+      /** Parameters */
+      parameters?: {
+        [key: string]: unknown;
+      };
+      /** Overrides */
+      overrides?: {
+        [key: string]: unknown;
+      };
+    };
+    /**
      * ChapterResponse
      * @description Chapter metadata and the ID of its start passage.
      */
@@ -2288,6 +2302,41 @@ export interface components {
       is_bookmarked?: boolean | null;
     };
     /**
+     * ContractArchetypeResponse
+     * @description Metadata describing one built-in wire-contract archetype.
+     */
+    ContractArchetypeResponse: {
+      /** Archetype Id */
+      archetype_id: string;
+      /** Name */
+      name: string;
+      /** Vendor */
+      vendor: string;
+      /** Reasoning Mode */
+      reasoning_mode: string;
+      /** Default Context Window */
+      default_context_window?: number | null;
+      /** Default Max Output Tokens */
+      default_max_output_tokens?: number | null;
+      /** Unsupported Parameters */
+      unsupported_parameters?: string[];
+      /**
+       * Supports Vision
+       * @default false
+       */
+      supports_vision: boolean;
+      /**
+       * Supports Function Calling
+       * @default true
+       */
+      supports_function_calling: boolean;
+      /**
+       * Supports Prompt Caching
+       * @default false
+       */
+      supports_prompt_caching: boolean;
+    };
+    /**
      * DataBankCreate
      * @description Schema for creating a data bank entry
      */
@@ -2351,7 +2400,7 @@ export interface components {
     };
     /**
      * DiscoveredModel
-     * @description A model discovered by querying a local provider's native API.
+     * @description A model discovered by querying a provider's live model API.
      */
     DiscoveredModel: {
       /**
@@ -2372,6 +2421,18 @@ export interface components {
       quantization?: string | null;
       /** Max Context Length */
       max_context_length?: number | null;
+      /** Max Output Tokens */
+      max_output_tokens?: number | null;
+      /** Supported Parameters */
+      supported_parameters?: string[] | null;
+      /** Supports Vision */
+      supports_vision?: boolean | null;
+      /** Supports Reasoning */
+      supports_reasoning?: boolean | null;
+      /** Supports Tools */
+      supports_tools?: boolean | null;
+      /** Metadata Source */
+      metadata_source?: string | null;
     };
     /**
      * ErrorLogResponse
@@ -3032,11 +3093,6 @@ export interface components {
        */
       original_identifier?: string | null;
       /**
-       * Model Family Id
-       * @description Link to model family
-       */
-      model_family_id: string;
-      /**
        * Template Id
        * @description Default prompt template
        */
@@ -3046,6 +3102,13 @@ export interface components {
        * @description Per-model parameter overrides
        */
       parameters?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Capabilities
+       * @description Discovered capability metadata plus user overrides under 'overrides'
+       */
+      capabilities?: {
         [key: string]: unknown;
       };
       /**
@@ -3067,7 +3130,7 @@ export interface components {
     };
     /**
      * ModelDetailResponse
-     * @description Canonical model with the embedded family.
+     * @description Canonical model with full resolved capability profile.
      */
     ModelDetailResponse: {
       /**
@@ -3086,11 +3149,6 @@ export interface components {
        */
       original_identifier?: string | null;
       /**
-       * Model Family Id
-       * @description Link to model family
-       */
-      model_family_id: string;
-      /**
        * Template Id
        * @description Default prompt template
        */
@@ -3100,6 +3158,13 @@ export interface components {
        * @description Per-model parameter overrides
        */
       parameters?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Capabilities
+       * @description Discovered capability metadata plus user overrides under 'overrides'
+       */
+      capabilities?: {
         [key: string]: unknown;
       };
       /**
@@ -3126,159 +3191,7 @@ export interface components {
       updated_at: string;
       /** Provider Enabled */
       provider_enabled: boolean;
-      model_family: components["schemas"]["ModelFamilyResponse"];
-    };
-    /**
-     * ModelFamilyCreate
-     * @description Schema for creating a new model family
-     */
-    ModelFamilyCreate: {
-      /**
-       * Name
-       * @description Unique model family name
-       */
-      name: string;
-      /**
-       * Family Identifier
-       * @description URL-safe identifier following provider/model-name pattern
-       */
-      family_identifier: string;
-      /**
-       * Description
-       * @description Description of the model family
-       */
-      description?: string | null;
-      /**
-       * Provider Types
-       * @description List of provider types this family belongs to
-       */
-      provider_types?: string[];
-      /**
-       * Parameters
-       * @description Per-parameter configuration: type, default, ranges, etc.
-       */
-      parameters?: {
-        [key: string]: unknown;
-      };
-      /**
-       * Unsupported Parameters
-       * @description List of parameters explicitly known to be unsupported
-       */
-      unsupported_parameters?: string[];
-      /**
-       * Extra Metadata
-       * @description Additional metadata about the model family
-       */
-      extra_metadata?: {
-        [key: string]: unknown;
-      } | null;
-    };
-    /**
-     * ModelFamilyListResponse
-     * @description Schema for model family list responses (excludes heavy fields)
-     */
-    ModelFamilyListResponse: {
-      /** Id */
-      id: string;
-      /** Name */
-      name: string;
-      /** Family Identifier */
-      family_identifier: string;
-      /** Description */
-      description: string | null;
-      /** Provider Types */
-      provider_types: string[];
-      /**
-       * Created At
-       * Format: date-time
-       */
-      created_at: string;
-      /**
-       * Updated At
-       * Format: date-time
-       */
-      updated_at: string;
-    };
-    /**
-     * ModelFamilyResponse
-     * @description Schema for detailed model family responses
-     */
-    ModelFamilyResponse: {
-      /**
-       * Name
-       * @description Unique model family name
-       */
-      name: string;
-      /**
-       * Family Identifier
-       * @description URL-safe identifier following provider/model-name pattern
-       */
-      family_identifier: string;
-      /**
-       * Description
-       * @description Description of the model family
-       */
-      description?: string | null;
-      /**
-       * Provider Types
-       * @description List of provider types this family belongs to
-       */
-      provider_types?: string[];
-      /**
-       * Parameters
-       * @description Per-parameter configuration: type, default, ranges, etc.
-       */
-      parameters?: {
-        [key: string]: unknown;
-      };
-      /**
-       * Unsupported Parameters
-       * @description List of parameters explicitly known to be unsupported
-       */
-      unsupported_parameters?: string[];
-      /**
-       * Extra Metadata
-       * @description Additional metadata about the model family
-       */
-      extra_metadata?: {
-        [key: string]: unknown;
-      } | null;
-      /** Id */
-      id: string;
-      /**
-       * Created At
-       * Format: date-time
-       */
-      created_at: string;
-      /**
-       * Updated At
-       * Format: date-time
-       */
-      updated_at: string;
-    };
-    /**
-     * ModelFamilyUpdate
-     * @description Schema for updating a model family
-     */
-    ModelFamilyUpdate: {
-      /** Name */
-      name?: string | null;
-      /** Family Identifier */
-      family_identifier?: string | null;
-      /** Description */
-      description?: string | null;
-      /** Provider Types */
-      provider_types?: string[] | null;
-      /** Parameters */
-      parameters?: {
-        [key: string]: unknown;
-      } | null;
-      /** Unsupported Parameters */
-      unsupported_parameters?: string[] | null;
-      /** Extra Metadata */
-      extra_metadata?: {
-        [key: string]: unknown;
-      } | null;
+      resolved_capabilities: components["schemas"]["CapabilityProfileResponse"];
     };
     /**
      * ModelFlagsUpdate
@@ -3290,7 +3203,7 @@ export interface components {
     };
     /**
      * ModelListResponse
-     * @description Schema for canonical-model list responses (embeds routes for the UI).
+     * @description Schema for canonical-model list responses (embeds routes and resolved capabilities).
      */
     ModelListResponse: {
       /** Id */
@@ -3301,14 +3214,13 @@ export interface components {
       display_name: string;
       /** Original Identifier */
       original_identifier: string;
-      /** Model Family Id */
-      model_family_id: string;
       /** Enabled */
       enabled: boolean;
       /** Active Route Id */
       active_route_id: string | null;
       /** Routes */
       routes: components["schemas"]["ModelRouteResponse"][];
+      resolved_capabilities: components["schemas"]["CapabilityProfileResponse"];
       /**
        * Created At
        * Format: date-time
@@ -3343,11 +3255,6 @@ export interface components {
        */
       original_identifier?: string | null;
       /**
-       * Model Family Id
-       * @description Link to model family
-       */
-      model_family_id: string;
-      /**
        * Template Id
        * @description Default prompt template
        */
@@ -3357,6 +3264,13 @@ export interface components {
        * @description Per-model parameter overrides
        */
       parameters?: {
+        [key: string]: unknown;
+      };
+      /**
+       * Capabilities
+       * @description Discovered capability metadata plus user overrides under 'overrides'
+       */
+      capabilities?: {
         [key: string]: unknown;
       };
       /**
@@ -3432,6 +3346,11 @@ export interface components {
       /** Model Registry Id */
       model_registry_id: string;
       /**
+       * Upstream Available
+       * @default true
+       */
+      upstream_available: boolean;
+      /**
        * Created At
        * Format: date-time
        */
@@ -3465,12 +3384,14 @@ export interface components {
       display_name?: string | null;
       /** Original Identifier */
       original_identifier?: string | null;
-      /** Model Family Id */
-      model_family_id?: string | null;
       /** Template Id */
       template_id?: string | null;
       /** Parameters */
       parameters?: {
+        [key: string]: unknown;
+      } | null;
+      /** Capabilities */
+      capabilities?: {
         [key: string]: unknown;
       } | null;
       /** Enabled */
@@ -3528,12 +3449,6 @@ export interface components {
     PaginatedResponse_MessageResponse_: {
       /** Items */
       items: components["schemas"]["MessageResponse"][];
-      meta: components["schemas"]["PaginationMeta"];
-    };
-    /** PaginatedResponse[ModelFamilyListResponse] */
-    PaginatedResponse_ModelFamilyListResponse_: {
-      /** Items */
-      items: components["schemas"]["ModelFamilyListResponse"][];
       meta: components["schemas"]["PaginationMeta"];
     };
     /** PaginatedResponse[ModelListResponse] */
@@ -4913,7 +4828,7 @@ export interface operations {
       };
     };
   };
-  get_parameter_definitions_api_model_families_parameter_docs_get: {
+  get_parameter_definitions_api_models_parameter_docs_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -4928,90 +4843,22 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": unknown;
+          "application/json": {
+            [key: string]: {
+              [key: string]: string;
+            };
+          };
         };
       };
     };
   };
-  list_model_families_api_model_families_get: {
-    parameters: {
-      query?: {
-        /** @description Page number (1-based) */
-        page?: number;
-        /** @description Items per page */
-        limit?: number;
-        name__ilike?: string | null;
-        family_identifier?: string | null;
-        provider_type?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PaginatedResponse_ModelFamilyListResponse_"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  create_model_family_api_model_families_post: {
+  get_contract_archetypes_api_models_archetypes_get: {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ModelFamilyCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ModelFamilyResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  get_model_family_api_model_families__family_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        family_id: string;
-      };
-      cookie?: never;
-    };
     requestBody?: never;
     responses: {
       /** @description Successful Response */
@@ -5020,80 +4867,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ModelFamilyResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  update_model_family_api_model_families__family_id__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        family_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ModelFamilyUpdate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ModelFamilyResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  delete_model_family_api_model_families__family_id__delete: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        family_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      204: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content?: never;
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["ContractArchetypeResponse"][];
         };
       };
     };
@@ -5107,7 +4881,6 @@ export interface operations {
         limit?: number;
         name__ilike?: string | null;
         provider_id?: string | null;
-        model_family_id?: string | null;
         enabled?: boolean | null;
       };
       header?: never;

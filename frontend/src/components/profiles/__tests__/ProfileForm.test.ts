@@ -1,18 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mount } from "@vue/test-utils";
-import { http, HttpResponse } from "msw";
 import ProfileForm from "../ProfileForm.vue";
 import SelectMenu from "@/components/shared/SelectMenu.vue";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { presets } from "@/mocks/data/presets";
 import { personas } from "@/mocks/data/personas";
 import { promptTemplates } from "@/mocks/data/prompt-templates";
 import { profiles } from "@/mocks/data/profiles";
-import { server } from "@/mocks/server";
 import { button, pickOption } from "@/test/views";
 import i18n from "@/i18n";
 const t = (k: string) => i18n.global.t(k);
+
+const defaultCaps = {
+  archetype: "generic/chat",
+  name: "Test Profile",
+  vendor: "openai",
+  reasoning_mode: "none",
+  context_window: 128000,
+  max_output_tokens: 16384,
+  unsupported_parameters: ["temperature"],
+  supports_vision: false,
+  supports_function_calling: true,
+  supports_prompt_caching: false,
+  metadata_source: "test",
+  parameters: {},
+  overrides: {},
+};
+
 async function setup(initial = false) {
   const models = [
     {
@@ -21,6 +35,7 @@ async function setup(initial = false) {
       display_name: "Active model",
       enabled: true,
       provider_enabled: true,
+      resolved_capabilities: defaultCaps,
     },
     {
       ...allModelsMock[1],
@@ -28,6 +43,7 @@ async function setup(initial = false) {
       display_name: "Disabled model",
       enabled: false,
       provider_enabled: true,
+      resolved_capabilities: defaultCaps,
     },
     {
       ...allModelsMock[2],
@@ -35,17 +51,9 @@ async function setup(initial = false) {
       display_name: "Offline provider",
       enabled: true,
       provider_enabled: false,
+      resolved_capabilities: defaultCaps,
     },
   ];
-  server.use(
-    http.get("/api/model-families/:id", ({ params }) =>
-      HttpResponse.json({
-        ...allModelFamiliesMock[0],
-        id: params.id,
-        unsupported_parameters: ["temperature"],
-      }),
-    ),
-  );
   const listModels = models.map((m) => ({
     ...m,
     slug: m.slug ?? m.id,

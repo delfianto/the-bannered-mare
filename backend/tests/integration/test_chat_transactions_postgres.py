@@ -34,7 +34,6 @@ from src.core.persistence.enums import ProviderType
 from src.core.persistence.models import (
     Character,
     MessageAlternative,
-    ModelFamily,
     ModelRegistry,
     ModelRoute,
     PromptTemplate,
@@ -62,26 +61,20 @@ async def _seed_chat_graph(
     """Create an isolated character + provider + model + template + chat; return (chat_id, char_id)."""
     async with session_factory() as s:
         provider = Provider(name=f"PGTest-{id(s)}", provider_type=ProviderType.OPENAI)
-        family = ModelFamily(
-            name="PGTest GPT",
-            family_identifier=f"pgtest.gpt.{id(s)}",
-            provider_types=["openai"],
-            parameters={"temperature": {"type": "float", "default": 0.7}},
-        )
         char = Character(name="Lyra", description="A test bard")
         template = PromptTemplate(
             name=f"PGTest Tpl {id(s)}",
             system_template="You are {{char}}.",
             is_default=False,
         )
-        s.add_all([provider, family, char, template])
+        s.add_all([provider, char, template])
         await s.flush()
 
         model = ModelRegistry(
             slug=f"pgtest-model-{id(s)}",
             display_name="PGTest Model",
             original_identifier="pgtest-model",
-            model_family_id=family.id,
+            parameters={"temperature": 0.7},
             template_id=template.id,
         )
         s.add(model)
@@ -112,12 +105,8 @@ async def _cleanup_character(
         await s.execute(delete(Chat).where(Chat.id == chat_id))
         await s.execute(delete(Character).where(Character.id == char_id))
         if model_id:
-            model = await s.get(ModelRegistry, model_id)
-            if model:
-                family_id = model.model_family_id
-                await s.execute(delete(ModelRoute).where(ModelRoute.model_registry_id == model_id))
-                await s.execute(delete(ModelRegistry).where(ModelRegistry.id == model_id))
-                await s.execute(delete(ModelFamily).where(ModelFamily.id == family_id))
+            await s.execute(delete(ModelRoute).where(ModelRoute.model_registry_id == model_id))
+            await s.execute(delete(ModelRegistry).where(ModelRegistry.id == model_id))
         if template_id:
             await s.execute(delete(PromptTemplate).where(PromptTemplate.id == template_id))
         await s.execute(delete(Provider).where(Provider.name.like("PGTest-%")))

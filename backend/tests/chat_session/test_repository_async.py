@@ -24,8 +24,8 @@ async def test_find_by_id_with_relations_eager_loads_main_chains(
     async_sample_character: Any,
     async_sample_model: Any,
 ):
-    """character, model -> active_route -> provider, model -> model_family, and a
-    persona all come back loaded from a single query."""
+    """character, model -> active_route -> provider, and a persona all come back
+    loaded from a single query."""
     from src.persona import Persona
 
     persona = Persona(name="Traveler", description="Test persona")
@@ -58,7 +58,7 @@ async def test_find_by_id_with_relations_eager_loads_main_chains(
     assert loaded.persona is not None and loaded.persona.name == "Traveler"
 
     assert loaded.model is not None
-    assert loaded.model.model_family.family_identifier == "test.gpt"
+    assert loaded.model.resolved_capabilities.archetype == "openai/chat"
     route = loaded.model.active_route
     assert route is not None
     assert route.provider.provider_type == ProviderType.OPENAI

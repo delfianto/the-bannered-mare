@@ -52,7 +52,7 @@ def _make_gateway(
     family.unsupported_parameters = []
     registry = MagicMock()
     registry.parameters = {}
-    registry.model_family = family
+    registry.resolved_capabilities = family
 
     stream = _ByteStream(frames)
     transport = httpx.MockTransport(

@@ -1,45 +1,51 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
-import { nextTick } from "vue";
 import ModelView from "../ModelView.vue";
 import SelectMenu from "@/components/shared/SelectMenu.vue";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { providers } from "@/mocks/data/providers";
 import { useToastState } from "@/composables/useToast";
 import { server } from "@/mocks/server";
 import { mountView, button, pickOption } from "@/test/views";
 import i18n from "@/i18n";
+
 const t = (k: string) => i18n.global.t(k);
+
 afterEach(() => {
   useToastState().value = [];
   vi.restoreAllMocks();
 });
-async function setup(withJson = false) {
-  const family = {
-    ...structuredClone(allModelFamiliesMock[0]),
-    id: "family",
-    name: "Test family",
-    provider_types: ["openai", "openrouter"],
+
+function makeCapabilities(withJson = false) {
+  return {
+    archetype: "openai/chat",
+    name: "Test profile",
+    vendor: "openai",
+    reasoning_mode: "adaptive",
+    context_window: 128000,
+    max_output_tokens: 16384,
+    unsupported_parameters: [],
+    supports_vision: true,
+    supports_function_calling: true,
+    supports_prompt_caching: false,
+    metadata_source: "live-api",
     parameters: {
       temperature: { type: "float", default: 1, min_value: 0, max_value: 2 },
       ...(withJson ? { format: { type: "json", default: { mode: "text" } } } : {}),
     },
   };
-  const otherFamily = {
-    ...family,
-    id: "other-family",
-    name: "Google family",
-    provider_types: ["google"],
-  };
+}
+
+async function setup(withJson = false) {
+  const capabilities = makeCapabilities(withJson);
   let row = {
     ...structuredClone(allModelsMock[0]),
     id: "model",
     display_name: "Test model",
-    model_family_id: family.id,
-    model_family: family,
+    original_identifier: "native-model",
     enabled: true,
     parameters: { temperature: 1 },
+    resolved_capabilities: capabilities,
     routes: [
       {
         ...allModelsMock[0].routes[0],
@@ -47,6 +53,7 @@ async function setup(withJson = false) {
         provider_id: "prov-openai",
         model_registry_id: "model",
         model_identifier: "native-model",
+        upstream_available: true,
       },
     ],
     active_route_id: "r1",
@@ -59,13 +66,7 @@ async function setup(withJson = false) {
       return HttpResponse.json(row);
     }),
     http.get("/api/providers", () => HttpResponse.json({ items: providers })),
-    http.get("/api/model-families", () =>
-      HttpResponse.json({
-        items: [family, otherFamily],
-        meta: { page: 1, total: 2, has_more: false },
-      }),
-    ),
-    http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+    http.get("/api/models/parameter-docs", () => HttpResponse.json({})),
     http.put("/api/models/model", async ({ request }) => {
       const body = (await request.json()) as object;
       writes.push(body);
@@ -75,7 +76,13 @@ async function setup(withJson = false) {
     http.post("/api/models/model/routes", async ({ request }) => {
       const body = (await request.json()) as (typeof row.routes)[number];
       writes.push(body);
-      row = { ...row, routes: [...row.routes, { ...body, id: "r2", model_registry_id: "model" }] };
+      row = {
+        ...row,
+        routes: [
+          ...row.routes,
+          { ...body, id: "r2", model_registry_id: "model", upstream_available: true },
+        ],
+      };
       return HttpResponse.json(row);
     }),
     http.put("/api/models/model/active-route", async ({ request }) => {
@@ -91,19 +98,26 @@ async function setup(withJson = false) {
   );
   const host = await mountView(ModelView, "/models/model", "/models/:id");
   await vi.waitFor(() => expect(host.wrapper.find("input[readonly]").exists()).toBe(true));
-  return { ...host, writes, family, reads: () => reads };
+  return { ...host, writes, reads: () => reads };
 }
+
 describe("model settings screen", () => {
-  it("loads identity and schema defaults, and avoids unnecessary saves", async () => {
+  it("loads identity, resolved capabilities, and schema defaults, and avoids unnecessary saves", async () => {
     const { wrapper, writes } = await setup();
     expect(wrapper.text()).toContain("native-model");
+    expect(wrapper.text()).toContain("Test profile");
+    expect(wrapper.text()).toContain("live-api");
+    expect(wrapper.text()).toContain("128,000");
+    expect(wrapper.text()).toContain("16,384");
+    expect(wrapper.text()).toContain("adaptive");
+    expect(wrapper.text()).toContain("Yes");
     expect(wrapper.get<HTMLInputElement>("input[type=number]").element.value).toBe("1");
     await button(wrapper, t("common.save")).trigger("click");
     expect(useToastState().value.at(-1)?.type).toBe("info");
     expect(writes).toEqual([]);
   });
 
-  it("saves only changed registry fields and reloads full family detail", async () => {
+  it("saves only changed registry fields and reloads full model detail", async () => {
     const { wrapper, writes, reads } = await setup();
     await wrapper.get("input[type=text]:not([readonly])").setValue("Renamed");
     await wrapper.get('input[aria-label="Enabled"]').setValue(false);
@@ -118,29 +132,28 @@ describe("model settings screen", () => {
     expect(reads()).toBe(2);
   });
 
-  it("shows registry details when the family list or active provider is unavailable", async () => {
+  it("shows registry details when the active provider is unavailable", async () => {
     const model = structuredClone(allModelsMock[0]);
-    const family = { ...allModelFamiliesMock[0], name: "Embedded family" };
     server.use(
       http.get("/api/models/sparse", () =>
         HttpResponse.json({
           ...model,
           id: "sparse",
-          model_family_id: family.id,
-          model_family: family,
           active_route_id: "disconnected-route",
-          routes: model.routes.slice(0, 1),
+          routes: [{ ...model.routes[0], upstream_available: false }],
           parameters: undefined,
+          resolved_capabilities: {
+            ...makeCapabilities(),
+            name: "Fallback profile",
+          },
         }),
       ),
-      http.get("/api/model-families", () =>
-        HttpResponse.json({ items: [], meta: { has_more: false } }),
-      ),
       http.get("/api/providers", () => HttpResponse.json({ items: [] })),
-      http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+      http.get("/api/models/parameter-docs", () => HttpResponse.json({})),
     );
     const { wrapper, router } = await mountView(ModelView, "/models/sparse", "/models/:id");
-    await vi.waitFor(() => expect(wrapper.text()).toContain("Embedded family"));
+    await vi.waitFor(() => expect(wrapper.text()).toContain("Fallback profile"));
+    expect(wrapper.text()).toContain("Unavailable upstream");
     expect(wrapper.text()).toContain("—");
     await wrapper
       .get(`button[aria-label="${t("connections.model.backToModels")}"]`)
@@ -153,7 +166,7 @@ describe("model settings screen", () => {
     await wrapper.get("input[type=text]:not([readonly])").setValue("Draft name");
     await wrapper.get("input[type=number]").setValue("0.6");
     const menus = wrapper.findAllComponents(SelectMenu);
-    await pickOption(menus[1].get("button"), "OpenRouter");
+    await pickOption(menus[0].get("button"), "OpenRouter");
     await wrapper
       .get('input[placeholder="e.g. deepseek/deepseek-v4-pro"]')
       .setValue(" vendor/model ");
@@ -194,7 +207,7 @@ describe("model settings screen", () => {
     const { wrapper } = await setup();
     const draft = wrapper.get<HTMLInputElement>("input[type=text]:not([readonly])");
     await draft.setValue("Unsaved model");
-    await pickOption(wrapper.findAllComponents(SelectMenu)[1].get("button"), "OpenRouter");
+    await pickOption(wrapper.findAllComponents(SelectMenu)[0].get("button"), "OpenRouter");
     const identifier = wrapper.get<HTMLInputElement>(
       'input[placeholder="e.g. deepseek/deepseek-v4-pro"]',
     );
@@ -238,19 +251,6 @@ describe("model settings screen", () => {
     );
     expect(wrapper.findAll("input[type=radio]")).toHaveLength(2);
     expect(draft.element.value).toBe("Unsaved model");
-  });
-
-  it("family changes clear an incompatible pending route provider", async () => {
-    const { wrapper } = await setup();
-    const menus = wrapper.findAllComponents(SelectMenu);
-    await pickOption(menus[1].get("button"), "OpenRouter");
-    await wrapper
-      .get('input[placeholder="e.g. deepseek/deepseek-v4-pro"]')
-      .setValue("vendor/model");
-    expect(button(wrapper, t("connections.model.addRoute")).element.disabled).toBe(false);
-    await pickOption(menus[0].get("button"), "Google family");
-    await nextTick();
-    expect(button(wrapper, t("connections.model.addRoute")).element.disabled).toBe(true);
   });
 
   it("blocks saving invalid JSON until the parameter draft is corrected", async () => {
@@ -297,10 +297,7 @@ describe("model settings screen", () => {
         HttpResponse.json({ detail: "Model missing" }, { status: 404 }),
       ),
       http.get("/api/providers", () => HttpResponse.json({ items: providers })),
-      http.get("/api/model-families", () =>
-        HttpResponse.json({ items: [], meta: { page: 1, total: 0, has_more: false } }),
-      ),
-      http.get("/api/model-families/parameter-docs", () => HttpResponse.json({})),
+      http.get("/api/models/parameter-docs", () => HttpResponse.json({})),
     );
     const missing = await mountView(ModelView, "/models/missing", "/models/:id");
     await vi.waitFor(() => expect(missing.wrapper.text()).toContain("Model missing"));

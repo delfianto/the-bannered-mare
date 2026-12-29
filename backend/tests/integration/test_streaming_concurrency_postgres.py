@@ -27,7 +27,6 @@ from src.core.persistence.database import get_async_db_url
 from src.core.persistence.enums import ProviderType
 from src.core.persistence.models import (
     Character,
-    ModelFamily,
     ModelRegistry,
     ModelRoute,
     PromptTemplate,
@@ -62,7 +61,6 @@ async def test_pg_sse_independent_chats_and_same_chat_overlap_exact_outcomes() -
     created_chat_ids: list[str] = []
     char_id: str | None = None
     model_id: str | None = None
-    family_id: str | None = None
     template_id: str | None = None
 
     def override_get_db():
@@ -76,20 +74,14 @@ async def test_pg_sse_independent_chats_and_same_chat_overlap_exact_outcomes() -
     try:
         async with async_factory() as s:
             provider = Provider(name=f"BE10-{id(s)}", provider_type=ProviderType.OPENAI)
-            family = ModelFamily(
-                name="BE10 Family",
-                family_identifier=f"be10.{id(s)}",
-                provider_types=["openai"],
-            )
             char = Character(name="Serana")
             tpl = PromptTemplate(name=f"BE10 Tpl {id(s)}", system_template="You are {{char}}.")
-            s.add_all([provider, family, char, tpl])
+            s.add_all([provider, char, tpl])
             await s.flush()
             model = ModelRegistry(
                 slug=f"be10-model-{id(s)}",
                 display_name="BE10 Model",
                 original_identifier="be10-model",
-                model_family_id=family.id,
                 template_id=tpl.id,
             )
             s.add(model)
@@ -111,7 +103,6 @@ async def test_pg_sse_independent_chats_and_same_chat_overlap_exact_outcomes() -
             created_chat_ids = [c.id for c in chats]
             char_id = char.id
             model_id = model.id
-            family_id = family.id
             template_id = tpl.id
 
         independent_ids = created_chat_ids[:6]
@@ -249,8 +240,6 @@ async def test_pg_sse_independent_chats_and_same_chat_overlap_exact_outcomes() -
             if model_id:
                 await s.execute(delete(ModelRoute).where(ModelRoute.model_registry_id == model_id))
                 await s.execute(delete(ModelRegistry).where(ModelRegistry.id == model_id))
-            if family_id:
-                await s.execute(delete(ModelFamily).where(ModelFamily.id == family_id))
             if template_id:
                 await s.execute(delete(PromptTemplate).where(PromptTemplate.id == template_id))
             await s.execute(delete(Provider).where(Provider.name.like("BE10-%")))

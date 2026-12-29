@@ -7,7 +7,6 @@ import { profiles } from "@/mocks/data/profiles";
 import { personas } from "@/mocks/data/personas";
 import { providers } from "@/mocks/data/providers";
 import { allModelsMock } from "@/mocks/data/models-data";
-import { allModelFamiliesMock } from "@/mocks/data/model-families-data";
 import { server } from "@/mocks/server";
 import { useToastState } from "@/composables/useToast";
 import { mountView, button, pickOption } from "@/test/views";
@@ -39,7 +38,6 @@ async function setup(unfinished = false, noPersona = false, openProfileStep = tr
     http.get("/api/models", () =>
       HttpResponse.json({ items: [model], meta: { page: 1, total: 1, has_more: false } }),
     ),
-    http.get("/api/model-families/:id", () => HttpResponse.json(allModelFamiliesMock[0])),
     http.get("/api/profiles/", () =>
       HttpResponse.json({
         items: unfinished ? [{ ...profiles[0], name: "Unfinished", model_id: null }] : [],

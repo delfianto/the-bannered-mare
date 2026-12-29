@@ -29,3 +29,10 @@ class ProviderRepository(NamedRepository[Provider]):
 
         stmt = select(Provider).where(Provider.provider_type == provider_type)
         return self.db.execute(stmt).scalars().first()
+
+    def reconcile_route_availability(self, provider: Provider, live_identifiers: set[str]) -> None:
+        """Update ``upstream_available`` on existing routes to match a successful live sync."""
+        for route in provider.model_routes:
+            available = route.model_identifier in live_identifiers
+            if route.upstream_available != available:
+                route.upstream_available = available

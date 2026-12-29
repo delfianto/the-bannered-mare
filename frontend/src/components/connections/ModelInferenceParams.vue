@@ -244,7 +244,7 @@ const sections = computed(() => {
 
     <!-- Empty state -->
     <div v-if="!sections.length" class="py-6 text-center text-sm text-muted-foreground">
-      No parameters defined for this model family.
+      No parameters defined for this model profile.
     </div>
   </div>
 </template>

@@ -6,7 +6,6 @@ import type { PromptTemplate } from "@/composables/usePromptTemplates";
 import type { Preset } from "@/composables/usePresets";
 import type { Persona } from "@/composables/usePersonas";
 import type { ModelListItem } from "@/composables/useModels";
-import { useModelFamily } from "@/composables/useModelFamily";
 
 const props = defineProps<{
   initial?: Profile | null;
@@ -104,38 +103,13 @@ const taskModelOptions = computed(() => [
   ...usableModels(taskModelId.value).map((m) => ({ label: m.display_name, value: m.id })),
 ]);
 
-// Warn when the chosen preset carries sampling knobs the chosen model's family
-// rejects — the backend strips these before sending (they'd 400 native APIs), so
-// the user should know they won't take effect. Fetch the selected model's family
-// detail (the list payload omits parameters/unsupported to stay light).
-const { family: selectedFamily, fetchFamily } = useModelFamily();
-let lastFamilyId: string | null = null;
-
-watch(
-  () => modelId.value,
-  (id) => {
-    if (id === NONE) return;
-    const familyId = props.models.find((m) => m.id === id)?.model_family_id;
-    if (familyId && familyId !== lastFamilyId) {
-      lastFamilyId = familyId;
-      void fetchFamily(familyId);
-    }
-  },
-  { immediate: true },
-);
-
 const selectedPreset = computed(() => props.presets.find((p) => p.id === presetId.value) ?? null);
 
 const unsupportedParams = computed<string[]>(() => {
-  const family = selectedFamily.value;
   const preset = selectedPreset.value;
-  if (!family || !preset || modelId.value === NONE) return [];
-  // Guard against the brief window where a just-switched model's family is still
-  // loading and `selectedFamily` still holds the previous model's family.
-  const familyId = props.models.find((m) => m.id === modelId.value)?.model_family_id;
-  if (family.id !== familyId) return [];
-
-  const unsupported = new Set(family.unsupported_parameters ?? []);
+  if (!preset || modelId.value === NONE) return [];
+  const model = props.models.find((m) => m.id === modelId.value);
+  const unsupported = new Set(model?.resolved_capabilities?.unsupported_parameters ?? []);
   const presetParams = (preset.parameters ?? {}) as Record<string, unknown>;
   return Object.keys(presetParams).filter((key) => unsupported.has(key));
 });

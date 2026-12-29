@@ -23,19 +23,16 @@ describe("model list filter requests", () => {
     );
     await api.search("meta/muse");
     await api.filterByStatus(false);
-    await api.filterByFamily("family-meta");
     expect(queries.at(-1)).toEqual({
       page: "1",
       limit: "5",
       name__ilike: "meta/muse",
       provider_id: "prov-openrouter",
-      model_family_id: "family-meta",
       enabled: "false",
     });
     await api.search("");
     await api.filterByProvider(undefined);
     await api.filterByStatus(undefined);
-    await api.filterByFamily(undefined);
     expect(queries.at(-1)).toEqual({ page: "1", limit: "5" });
   });
 });

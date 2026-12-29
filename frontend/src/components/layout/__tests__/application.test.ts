@@ -51,7 +51,6 @@ it("loads every production route and preserves sidebar navigation in both layout
     "/settings",
     `/settings/providers/${db.providers[0].id}`,
     `/settings/models/${db.models[0].id}`,
-    `/settings/model-families/${db.families[0].id}`,
     "/settings/templates/create",
     `/settings/templates/${db.templates[0].id}`,
     "/settings/fragments/create",

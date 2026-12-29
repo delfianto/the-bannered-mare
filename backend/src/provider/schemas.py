@@ -45,7 +45,7 @@ def _validate_base_url(v: str | None) -> str | None:
 
 
 class DiscoveredModel(BaseModel):
-    """A model discovered by querying a local provider's native API."""
+    """A model discovered by querying a provider's live model API."""
 
     identifier: str = Field(description="Provider-native model identifier")
     display_name: str
@@ -53,6 +53,12 @@ class DiscoveredModel(BaseModel):
     size_bytes: int | None = None
     quantization: str | None = None
     max_context_length: int | None = None
+    max_output_tokens: int | None = None
+    supported_parameters: list[str] | None = None
+    supports_vision: bool | None = None
+    supports_reasoning: bool | None = None
+    supports_tools: bool | None = None
+    metadata_source: str | None = None
 
 
 class AvailableModelsResponse(BaseModel):

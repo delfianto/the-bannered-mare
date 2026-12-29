@@ -4,9 +4,12 @@ from fastapi import APIRouter, Depends, Query, status
 
 from src.core.pagination import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from src.core.schemas import PaginatedResponse, page_response
+from src.model.capabilities import list_archetypes
 from src.model.dependencies import ModelServiceDep
+from src.model.parameter_definitions import PARAMETER_DEFINITIONS
 from src.model.schemas import (
     ActiveRouteUpdate,
+    ContractArchetypeResponse,
     ModelCreate,
     ModelDetailResponse,
     ModelFilterParams,
@@ -18,6 +21,32 @@ from src.model.schemas import (
 )
 
 router = APIRouter(prefix="/api/models", tags=["models"])
+
+
+@router.get("/parameter-docs")
+def get_parameter_definitions() -> dict[str, dict[str, str]]:
+    """Return user-facing documentation for known model parameters."""
+    return PARAMETER_DEFINITIONS
+
+
+@router.get("/archetypes", response_model=list[ContractArchetypeResponse])
+def get_contract_archetypes() -> list[ContractArchetypeResponse]:
+    """List built-in wire-contract archetypes available as optional overrides."""
+    return [
+        ContractArchetypeResponse(
+            archetype_id=a.archetype_id,
+            name=a.name,
+            vendor=a.vendor,
+            reasoning_mode=a.reasoning_mode.value,
+            default_context_window=a.default_context_window,
+            default_max_output_tokens=a.default_max_output_tokens,
+            unsupported_parameters=list(a.unsupported_parameters),
+            supports_vision=a.supports_vision,
+            supports_function_calling=a.supports_function_calling,
+            supports_prompt_caching=a.supports_prompt_caching,
+        )
+        for a in list_archetypes()
+    ]
 
 
 @router.get("", response_model=PaginatedResponse[ModelListResponse])
@@ -43,7 +72,7 @@ def create_model(model_data: ModelCreate, service: ModelServiceDep):
 
 @router.get("/{model_id}", response_model=ModelDetailResponse)
 def get_model(model_id: str, service: ModelServiceDep):
-    """Get a canonical model by ID, with the embedded model family."""
+    """Get a canonical model by ID, including resolved capabilities."""
     return service.get_by_id(model_id)
 
 

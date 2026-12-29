@@ -63,7 +63,7 @@ describe("settings cache", () => {
   it("caches parameter documentation once and allows retry after failure", async () => {
     let reads = 0;
     server.use(
-      http.get("/api/model-families/parameter-docs", () => {
+      http.get("/api/models/parameter-docs", () => {
         reads++;
         return HttpResponse.json({ detail: "Oops" }, { status: 500 });
       }),
@@ -73,7 +73,7 @@ describe("settings cache", () => {
     expect(store.hasLoadedDocs).toBe(false);
     expect(store.isLoadingDocs).toBe(false);
     server.use(
-      http.get("/api/model-families/parameter-docs", () => {
+      http.get("/api/models/parameter-docs", () => {
         reads++;
         return HttpResponse.json({
           temperature: { label: "Temperature", short_info: "Sampling", detailed_info: "Details" },

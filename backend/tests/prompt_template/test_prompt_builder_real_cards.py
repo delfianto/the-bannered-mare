@@ -45,7 +45,7 @@ def _make_chat(character: Character, template: PromptTemplate) -> Any:
 
     model = MagicMock()
     model.template = None
-    model.model_family = None
+    model.resolved_capabilities = None
 
     chat = MagicMock()
     chat.character = character
