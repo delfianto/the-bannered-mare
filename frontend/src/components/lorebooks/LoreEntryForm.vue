@@ -21,8 +21,8 @@ const keysText = ref("");
 const enabled = ref(true);
 const constant = ref(false);
 const position = ref<InsertionPosition>("after_character");
-const priority = ref(100);
-const order = ref(0);
+const priority = ref<number | "">(100);
+const order = ref<number | "">(0);
 
 // Advanced matching fields aren't surfaced in this form but are preserved
 // across edits (and sensibly defaulted on create).
@@ -89,8 +89,8 @@ function onSubmit() {
     enabled: enabled.value,
     constant: constant.value,
     position: position.value,
-    priority: priority.value,
-    order: order.value,
+    priority: priority.value === "" ? 100 : priority.value,
+    order: order.value === "" ? 0 : order.value,
     ...carried.value,
   });
 }

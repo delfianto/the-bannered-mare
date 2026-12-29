@@ -79,6 +79,13 @@ it("emits switches, ordering and priority without altering advanced defaults, an
     order: 2,
     priority: 50,
   });
+  await wrapper.findAll("input[type=number]")[0].setValue("");
+  await wrapper.findAll("input[type=number]")[1].setValue("");
+  await button(wrapper, t("lorebooks.entryForm.add")).trigger("click");
+  expect(wrapper.emitted("submit")?.[1]?.[0]).toMatchObject({
+    order: 0,
+    priority: 100,
+  });
   await button(wrapper, t("common.cancel")).trigger("click");
   expect(wrapper.emitted("cancel")).toHaveLength(1);
 });
