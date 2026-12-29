@@ -1,6 +1,14 @@
 version = 1
 revision = 5
 requires-python = ">=3.14"
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+    "platform_machine == 'aarch64' and sys_platform == 'linux'",
+    "platform_machine == 'arm64' and sys_platform == 'darwin'",
+    "platform_machine == 'x86_64' and sys_platform == 'darwin'",
+    "platform_machine == 'AMD64' and sys_platform == 'win32'",
+    "platform_machine != 'AMD64' and platform_machine != 'aarch64' and platform_machine != 'arm64' and platform_machine != 'x86_64' or platform_machine == 'AMD64' and (sys_platform == 'darwin' or sys_platform == 'linux') or platform_machine == 'aarch64' and (sys_platform == 'darwin' or sys_platform == 'win32') or platform_machine == 'arm64' and (sys_platform == 'linux' or sys_platform == 'win32') or platform_machine == 'x86_64' and sys_platform == 'win32' or sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'",
+]
 
 [[package]]
 name = "aiofiles"
@@ -135,7 +143,11 @@ dependencies = [
     { name = "greenlet" },
     { name = "httpx" },
     { name = "jinja2" },
-    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "mare-core", version = "0.2.1", source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_10_12_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'" },
+    { name = "mare-core", version = "0.2.1", source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_11_0_arm64.whl" }, marker = "platform_machine == 'arm64' and sys_platform == 'darwin'" },
+    { name = "mare-core", version = "0.2.1", source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl" }, marker = "platform_machine == 'aarch64' and sys_platform == 'linux'" },
+    { name = "mare-core", version = "0.2.1", source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }, marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "mare-core", version = "0.2.1", source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-win_amd64.whl" }, marker = "platform_machine == 'AMD64' and sys_platform == 'win32'" },
     { name = "nanoid" },
     { name = "nh3" },
     { name = "pgvector" },
@@ -176,7 +188,11 @@ requires-dist = [
     { name = "greenlet", specifier = ">=3.5.6" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "jinja2", specifier = "==3.1.6" },
-    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'arm64' and sys_platform == 'darwin'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_11_0_arm64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'darwin'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_10_12_x86_64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'aarch64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'AMD64' and sys_platform == 'win32'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-win_amd64.whl" },
     { name = "nanoid", specifier = "==2.0.0" },
     { name = "nh3", specifier = "==0.3.8" },
     { name = "pgvector", specifier = "==0.5.1" },
@@ -716,10 +732,57 @@ wheels = [
 
 [[package]]
 name = "mare-core"
-version = "0.2.0"
-source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
+version = "0.2.1"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_10_12_x86_64.whl" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'darwin'",
+]
 wheels = [
-    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b179f30eb5c1e21681fa48961a168903217d905646756ca588814c3da9d43838" },
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:772cd85f50dbf8037807b4496fc749c3a9811a20681f26d85c011f72f811f830" },
+]
+
+[[package]]
+name = "mare-core"
+version = "0.2.1"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_11_0_arm64.whl" }
+resolution-markers = [
+    "platform_machine == 'arm64' and sys_platform == 'darwin'",
+]
+wheels = [
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:5889daed387defe0479e45ebc26cc0be04e1234767901bd07f4953683774a009" },
+]
+
+[[package]]
+name = "mare-core"
+version = "0.2.1"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl" }
+resolution-markers = [
+    "platform_machine == 'aarch64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1e038b0d4cffb4c9da86cdf8bb0df7d22197c05237446da5a58665622e62667e" },
+]
+
+[[package]]
+name = "mare-core"
+version = "0.2.1"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
+resolution-markers = [
+    "platform_machine == 'x86_64' and sys_platform == 'linux'",
+]
+wheels = [
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:78f20afed9d2dd9d271c63f296951fa8912031199a9a8527b84fe27c10edcb53" },
+]
+
+[[package]]
+name = "mare-core"
+version = "0.2.1"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-win_amd64.whl" }
+resolution-markers = [
+    "platform_machine == 'AMD64' and sys_platform == 'win32'",
+]
+wheels = [
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-win_amd64.whl", hash = "sha256:e7a8263dfd7808e6927c134f9daff8e5bb3b7601611a6f58ff915f5cf56f2c74" },
 ]
 
 [[package]]
