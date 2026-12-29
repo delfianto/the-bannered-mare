@@ -539,7 +539,8 @@
         "modelUnloaded": "{model} déchargé",
         "unloadFailed": "Échec du déchargement du modèle",
         "modelDeleted": "{model} supprimé",
-        "deleteFailed": "Échec de la suppression du modèle"
+        "deleteFailed": "Échec de la suppression du fournisseur",
+        "deleted": "Fournisseur supprimé"
       },
       "editTitle": "Modifier le fournisseur",
       "providerTypeReadonly": "Type de fournisseur (lecture seule)",
@@ -566,7 +567,9 @@
       "addAsModel": "Ajouter comme modèle…",
       "added": "Ajouté",
       "deleteModelAction": "Supprimer le modèle",
-      "noKeyNeeded": "Aucune clé requise"
+      "noKeyNeeded": "Aucune clé requise",
+      "deleteTitle": "Supprimer le fournisseur",
+      "deleteConfirm": "Supprimer « {name} » ? Les fournisseurs liés à des routes de modèle ne peuvent pas être supprimés."
     },
     "model": {
       "name": "Nom",

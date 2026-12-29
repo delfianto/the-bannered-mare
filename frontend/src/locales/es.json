@@ -539,7 +539,8 @@
         "modelUnloaded": "Descargado {model}",
         "unloadFailed": "Error al descargar el modelo",
         "modelDeleted": "Eliminado {model}",
-        "deleteFailed": "Error al eliminar el modelo"
+        "deleteFailed": "Error al eliminar el proveedor",
+        "deleted": "Proveedor eliminado"
       },
       "editTitle": "Editar proveedor",
       "providerTypeReadonly": "Tipo de proveedor (solo lectura)",
@@ -566,7 +567,9 @@
       "addAsModel": "Agregar como modelo…",
       "added": "Agregado",
       "deleteModelAction": "Eliminar modelo",
-      "noKeyNeeded": "No requiere clave"
+      "noKeyNeeded": "No requiere clave",
+      "deleteTitle": "Eliminar proveedor",
+      "deleteConfirm": "¿Eliminar \"{name}\"? No se pueden eliminar proveedores con rutas de modelo activas."
     },
     "model": {
       "name": "Nombre",

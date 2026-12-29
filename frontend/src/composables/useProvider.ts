@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { client } from "@/api/client";
+import { client, extractApiError } from "@/api/client";
 import { useEntityCrud } from "@/composables/useEntityCrud";
 import { useSettingsStore } from "@/stores/settings";
 import type { components } from "@/api/schema";
@@ -36,6 +36,15 @@ export function useProvider() {
     const saved = await crud.updateItem(id, body);
     await store.fetchProviders(true);
     return saved;
+  };
+  const deleteProvider = async (id: string) => {
+    const { error: apiError, response } = await client.DELETE("/api/providers/{provider_id}", {
+      params: { path: { provider_id: id } },
+    });
+    if (apiError) {
+      throw extractApiError(apiError, "Failed to delete provider", response.status);
+    }
+    await store.fetchProviders(true);
   };
 
   const availableModels = ref<DiscoveredModel[]>([]);
@@ -202,6 +211,7 @@ export function useProvider() {
     fetchProvider: crud.fetchItem,
     createProvider,
     saveProvider,
+    deleteProvider,
     availableModels,
     modelsLoading,
     syncing,

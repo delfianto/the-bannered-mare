@@ -126,7 +126,11 @@ export interface paths {
      */
     put: operations["update_provider_api_providers__provider_id__put"];
     post?: never;
-    delete?: never;
+    /**
+     * Delete Provider
+     * @description Delete a provider when no model routes reference it.
+     */
+    delete: operations["delete_provider_api_providers__provider_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -367,7 +371,7 @@ export interface paths {
     put?: never;
     /**
      * Create Model
-     * @description Create a canonical model with its initial route(s).
+     * @description Create a canonical model with its initial route(s), auto-enriching capabilities.
      */
     post: operations["create_model_api_models_post"];
     delete?: never;
@@ -5191,6 +5195,35 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ProviderResponse"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_provider_api_providers__provider_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        provider_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

@@ -131,12 +131,13 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
         return updated
 
     def delete(self, provider_id: str) -> None:
-        """Providers cannot be deleted (referential integrity); disable instead.
-
-        Raises a domain ``ConflictError`` (→ HTTP 409) rather than
-        ``NotImplementedError`` so that, if ever routed, it maps cleanly through
-        the global handler instead of surfacing as an unhandled 500.
-        """
-        raise ConflictError(
-            "Providers cannot be deleted. Use update_flags to disable the provider instead."
-        )
+        """Delete a provider when no model routes reference it; otherwise raise 409."""
+        provider = self.get_by_id(provider_id)
+        if provider.model_routes:
+            count = len(provider.model_routes)
+            raise ConflictError(
+                f"Provider '{provider.name}' cannot be deleted because {count} model route(s) "
+                "still reference it. Remove those routes or disable the provider instead."
+            )
+        self.repo.delete(provider)
+        self.uow.commit()

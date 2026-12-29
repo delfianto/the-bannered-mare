@@ -539,7 +539,8 @@
         "modelUnloaded": "Unloaded {model}",
         "unloadFailed": "Failed to unload model",
         "modelDeleted": "Deleted {model}",
-        "deleteFailed": "Failed to delete model"
+        "deleteFailed": "Failed to delete provider",
+        "deleted": "Provider deleted"
       },
       "editTitle": "Edit Provider",
       "providerTypeReadonly": "Provider Type (read-only)",
@@ -566,7 +567,9 @@
       "addAsModel": "Add as Model…",
       "added": "Added",
       "deleteModelAction": "Delete Model",
-      "noKeyNeeded": "No key needed"
+      "noKeyNeeded": "No key needed",
+      "deleteTitle": "Delete provider",
+      "deleteConfirm": "Delete \"{name}\"? Providers with existing model routes cannot be deleted."
     },
     "model": {
       "name": "Name",

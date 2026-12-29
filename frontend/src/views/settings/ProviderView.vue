@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { reactive, onMounted, watch, computed } from "vue";
+import { reactive, ref, onMounted, watch, computed } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter, useRoute } from "vue-router";
 import { useProvider } from "@/composables/useProvider";
 import { useAppToast } from "@/composables/useToast";
 import { formatDate } from "@/utils/date";
 import { routeParam } from "@/utils/route";
+import ConfirmModal from "@/components/shared/ConfirmModal.vue";
 import ProviderModelInventory from "@/components/connections/ProviderModelInventory.vue";
 import anthropicIcon from "@/assets/icons/anthropic.svg";
 import googleIcon from "@/assets/icons/google.svg";
@@ -19,9 +20,38 @@ const router = useRouter();
 const route = useRoute();
 const { t } = useI18n();
 const providerController = useProvider();
-const { provider, loading, saving, error, fetchProvider, saveProvider, fetchAvailableModels } =
-  providerController;
+const {
+  provider,
+  loading,
+  saving,
+  error,
+  fetchProvider,
+  saveProvider,
+  deleteProvider,
+  fetchAvailableModels,
+} = providerController;
 const toast = useAppToast();
+const showDeleteConfirm = ref(false);
+const deleting = ref(false);
+
+async function executeDelete() {
+  if (!provider.value) return;
+  deleting.value = true;
+  try {
+    await deleteProvider(provider.value.id);
+    toast.success(t("connections.provider.toast.deleted"));
+    showDeleteConfirm.value = false;
+    router.push({ path: "/connections", query: { tab: "providers" } });
+  } catch (e) {
+    toast.error(
+      t("connections.provider.toast.deleteFailed"),
+      e instanceof Error ? e.message : undefined,
+    );
+    showDeleteConfirm.value = false;
+  } finally {
+    deleting.value = false;
+  }
+}
 
 // Local providers (Ollama/LM Studio) have no API-key env var, so a green
 // "configured" or an amber warning both mislead — show a neutral "No key needed".
@@ -153,18 +183,28 @@ async function handleSave() {
           </div>
         </div>
 
-        <button
-          class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-content shadow-sm transition-all hover:shadow-[0_2px_12px_var(--color-primary)/0.3] active:scale-0.96"
-          :disabled="saving"
-          @click="handleSave"
-        >
-          <AppIcon
-            :name="saving ? 'i-lucide-loader-2' : 'i-lucide-save'"
-            class="size-4"
-            :class="{ 'animate-spin': saving }"
-          />
-          {{ saving ? $t("common.saving") : $t("common.save") }}
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            class="flex h-9 items-center gap-1.5 rounded-lg border border-error/30 px-3 text-sm font-medium text-error transition-colors hover:bg-error/10 disabled:opacity-50"
+            :disabled="saving || deleting"
+            @click="showDeleteConfirm = true"
+          >
+            <AppIcon name="i-lucide-trash-2" class="size-4" />
+            {{ $t("common.delete") }}
+          </button>
+          <button
+            class="flex h-9 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-medium text-primary-content shadow-sm transition-all hover:shadow-[0_2px_12px_var(--color-primary)/0.3] active:scale-0.96"
+            :disabled="saving"
+            @click="handleSave"
+          >
+            <AppIcon
+              :name="saving ? 'i-lucide-loader-2' : 'i-lucide-save'"
+              class="size-4"
+              :class="{ 'animate-spin': saving }"
+            />
+            {{ saving ? $t("common.saving") : $t("common.save") }}
+          </button>
+        </div>
       </header>
 
       <!-- Content -->
@@ -278,6 +318,18 @@ async function handleSave() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        :show="showDeleteConfirm"
+        :title="$t('connections.provider.deleteTitle')"
+        :message="$t('connections.provider.deleteConfirm', { name: provider.name })"
+        :confirm-text="$t('common.delete')"
+        :cancel-text="$t('common.cancel')"
+        :loading="deleting"
+        destructive
+        @confirm="executeDelete"
+        @close="showDeleteConfirm = false"
+      />
     </template>
   </div>
 </template>

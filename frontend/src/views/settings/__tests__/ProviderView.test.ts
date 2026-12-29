@@ -290,4 +290,30 @@ describe("provider settings screen", () => {
       ).element.value,
     ).toBe("Unsaved provider");
   });
+
+  it("deletes an unused provider and surfaces 409 conflict details when routed", async () => {
+    let failDelete = true;
+    const { wrapper, router } = await setup({
+      override: () =>
+        server.use(
+          http.delete("/api/providers/provider", () =>
+            failDelete
+              ? HttpResponse.json({ detail: "Still referenced by 1 route" }, { status: 409 })
+              : new HttpResponse(null, { status: 204 }),
+          ),
+        ),
+    });
+
+    await button(wrapper, t("common.delete")).trigger("click");
+    const confirmModal = wrapper.findComponent({ name: "ConfirmModal" });
+    confirmModal.vm.$emit("confirm");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("error"));
+    expect(useToastState().value.at(-1)?.description).toContain("Still referenced by 1 route");
+
+    failDelete = false;
+    await button(wrapper, t("common.delete")).trigger("click");
+    confirmModal.vm.$emit("confirm");
+    await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("success"));
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/connections"));
+  });
 });

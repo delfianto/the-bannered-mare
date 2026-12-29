@@ -42,6 +42,34 @@ def test_get_provider(client: TestClient, db: Session) -> None:
     assert response.json()["name"] == "GetMe"
 
 
+def test_delete_provider_zero_routes_and_conflict(client: TestClient, db: Session) -> None:
+    """DELETE /api/providers/{id} succeeds with zero routes and returns 409 when routed."""
+    unused = Provider(name="Unused", provider_type=ProviderType.OPENAI)
+    routed = Provider(name="Routed", provider_type=ProviderType.OPENAI)
+    db.add_all([unused, routed])
+    db.flush()
+    registry = ModelRegistry(
+        slug="m1",
+        display_name="M1",
+        original_identifier="m1",
+    )
+    db.add(registry)
+    db.flush()
+    db.add(
+        ModelRoute(
+            model_registry_id=registry.id,
+            provider_id=routed.id,
+            model_identifier="m1",
+        )
+    )
+    db.commit()
+
+    assert client.delete(f"/api/providers/{unused.id}").status_code == 204
+    assert client.get(f"/api/providers/{unused.id}").status_code == 404
+    assert client.delete(f"/api/providers/{routed.id}").status_code == 409
+    assert client.delete("/api/providers/does-not-exist").status_code == 404
+
+
 def _make_ollama_provider(db: Session) -> Provider:
     provider = Provider(
         name="Ollama", provider_type=ProviderType.OLLAMA, base_url="http://localhost:11434"

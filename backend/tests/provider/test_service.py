@@ -6,7 +6,7 @@ the pure discovery filters in ``test_discovery_filters.py``.
 
 import pytest
 from sqlalchemy.orm import Session
-from src.core.exceptions import BanneredMareException, ConflictError
+from src.core.exceptions import BanneredMareException, ConflictError, NotFoundError
 from src.provider import Provider, ProviderRepository, ProviderService, ProviderType
 
 
@@ -149,27 +149,51 @@ class TestProviderService:
         assert exc_info.value.status_code == 404
 
     def test_delete_provider_success(self, db: Session) -> None:
-        """Deleting a provider is blocked with a domain ConflictError (→ 409)."""
-        provider = Provider(name="OpenAI", provider_type=ProviderType.OPENAI)
+        """A provider with zero model routes can be deleted cleanly."""
+        provider = Provider(name="Unused Custom", provider_type=ProviderType.OPENAI)
         db.add(provider)
         db.commit()
         db.refresh(provider)
         provider_id = provider.id
 
         service = ProviderService(ProviderRepository(db))
+        service.delete(provider_id)
 
+        assert db.get(Provider, provider_id) is None
+
+    def test_delete_provider_with_routes_conflicts(self, db: Session) -> None:
+        """A provider still referenced by a model route cannot be deleted (409)."""
+        from src.model import ModelRegistry, ModelRoute
+
+        provider = Provider(name="Routed Provider", provider_type=ProviderType.OPENAI)
+        db.add(provider)
+        db.flush()
+        registry = ModelRegistry(
+            slug="routed-model",
+            display_name="Routed Model",
+            original_identifier="routed-model",
+        )
+        db.add(registry)
+        db.flush()
+        db.add(
+            ModelRoute(
+                model_registry_id=registry.id,
+                provider_id=provider.id,
+                model_identifier="routed-model",
+            )
+        )
+        db.commit()
+
+        service = ProviderService(ProviderRepository(db))
         with pytest.raises(ConflictError) as exc_info:
-            service.delete(provider_id)
+            service.delete(provider.id)
 
         assert exc_info.value.status_code == 409
-        assert "cannot be deleted" in exc_info.value.message.lower()
-        assert "update_flags" in exc_info.value.message.lower()
+        assert "route" in exc_info.value.message.lower()
 
     def test_delete_provider_not_found(self, db: Session) -> None:
-        """Even for non-existent providers, deletion is blocked with ConflictError."""
+        """Deleting a non-existent provider raises 404 NotFoundError."""
         service = ProviderService(ProviderRepository(db))
 
-        with pytest.raises(ConflictError) as exc_info:
+        with pytest.raises(NotFoundError):
             service.delete("nonexistent-id")
-
-        assert "cannot be deleted" in exc_info.value.message.lower()

@@ -64,6 +64,13 @@ def update_provider_flags(
     return service.update_flags(provider_id, **flag_data.model_dump())
 
 
+@router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_provider(provider_id: str, service: ProviderServiceDep):
+    """Delete a provider when no model routes reference it."""
+    service.delete(provider_id)
+    return None
+
+
 @router.get("/{provider_id}/models/available", response_model=AvailableModelsResponse)
 def list_available_models(provider_id: str, model_service: ProviderModelServiceDep):
     """List models live-detected on a local provider (Ollama/LM Studio), cache-aware"""

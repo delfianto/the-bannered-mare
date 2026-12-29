@@ -861,6 +861,27 @@ export const handlers = [
     return HttpResponse.json(provider);
   }),
 
+  // Delete provider when no model routes reference it
+  http.delete("/api/providers/:providerId", async ({ params }) => {
+    const idx = db.providers.findIndex((p) => p.id === params.providerId);
+    if (idx === -1) return new HttpResponse(null, { status: 404 });
+    const provider = db.providers[idx]!;
+    const routeCount = db.allModelsMock.reduce(
+      (sum, model) => sum + model.routes.filter((r) => r.provider_id === provider.id).length,
+      0,
+    );
+    if (routeCount > 0) {
+      return HttpResponse.json(
+        {
+          detail: `Provider '${provider.name}' cannot be deleted because ${routeCount} model route(s) still reference it.`,
+        },
+        { status: 409 },
+      );
+    }
+    db.providers.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+
   // Available models (auto-detected, cached) for local providers
   http.get("/api/providers/:providerId/models/available", async ({ params }) => {
     const provider = db.providers.find((p) => p.id === params.providerId);

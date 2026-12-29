@@ -539,7 +539,8 @@
         "modelUnloaded": "{model} entladen",
         "unloadFailed": "Modell konnte nicht entladen werden",
         "modelDeleted": "{model} gelöscht",
-        "deleteFailed": "Modell konnte nicht gelöscht werden"
+        "deleteFailed": "Anbieter konnte nicht gelöscht werden",
+        "deleted": "Anbieter gelöscht"
       },
       "editTitle": "Anbieter bearbeiten",
       "providerTypeReadonly": "Anbietertyp (nur lesbar)",
@@ -566,7 +567,9 @@
       "addAsModel": "Als Modell hinzufügen…",
       "added": "Hinzugefügt",
       "deleteModelAction": "Modell löschen",
-      "noKeyNeeded": "Kein Schlüssel nötig"
+      "noKeyNeeded": "Kein Schlüssel nötig",
+      "deleteTitle": "Anbieter löschen",
+      "deleteConfirm": "\"{name}\" löschen? Anbieter mit bestehenden Modellrouten können nicht gelöscht werden."
     },
     "model": {
       "name": "Name",

@@ -547,6 +547,40 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Delete Provider",
+        "description": "Delete a provider when no model routes reference it.",
+        "operationId": "delete_provider_api_providers__provider_id__delete",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Provider Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/providers/{provider_id}/flags": {
@@ -1177,7 +1211,7 @@
           "models"
         ],
         "summary": "Create Model",
-        "description": "Create a canonical model with its initial route(s).",
+        "description": "Create a canonical model with its initial route(s), auto-enriching capabilities.",
         "operationId": "create_model_api_models_post",
         "requestBody": {
           "required": true,

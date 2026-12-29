@@ -539,7 +539,8 @@
         "modelUnloaded": "Descarregado {model}",
         "unloadFailed": "Falha ao descarregar modelo",
         "modelDeleted": "Excluído {model}",
-        "deleteFailed": "Falha ao excluir modelo"
+        "deleteFailed": "Falha ao excluir provedor",
+        "deleted": "Provedor excluído"
       },
       "editTitle": "Editar provedor",
       "providerTypeReadonly": "Tipo de provedor (somente leitura)",
@@ -566,7 +567,9 @@
       "addAsModel": "Adicionar como modelo…",
       "added": "Adicionado",
       "deleteModelAction": "Excluir modelo",
-      "noKeyNeeded": "Sem chave necessária"
+      "noKeyNeeded": "Sem chave necessária",
+      "deleteTitle": "Excluir provedor",
+      "deleteConfirm": "Excluir \"{name}\"? Provedores com rotas de modelo não podem ser excluídos."
     },
     "model": {
       "name": "Nome",
