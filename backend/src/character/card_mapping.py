@@ -65,6 +65,14 @@ def map_card_gender(
     return None, None
 
 
+def _or_none(value: str | None) -> str | None:
+    return value or None
+
+
+def _or_none_list(value: list[str] | None) -> list[str] | None:
+    return value or None
+
+
 def build_character_from_card(card: ParsedCard) -> Character:
     """Construct an unsaved Character ORM instance from a parsed card."""
     example_list = split_example_dialogues(card.example_dialogues) or None
@@ -72,20 +80,20 @@ def build_character_from_card(card: ParsedCard) -> Character:
 
     return Character(
         name=card.name,
-        description=card.description or None,
-        personality=card.personality or None,
-        first_message=card.first_message or None,
+        description=_or_none(card.description),
+        personality=_or_none(card.personality),
+        first_message=_or_none(card.first_message),
         example_dialogues=example_list,
-        scenario=card.scenario or None,
-        system_prompt=card.system_prompt or None,
-        post_history_instructions=card.post_history_instructions or None,
-        creator_notes=card.creator_notes or None,
-        creator=card.creator or None,
-        character_version=card.character_version or None,
-        alternate_greetings=card.alternate_greetings or None,
-        tags=normalize_tags(card.tags) or None,
-        species=card.species or None,
-        age=card.age or None,
+        scenario=_or_none(card.scenario),
+        system_prompt=_or_none(card.system_prompt),
+        post_history_instructions=_or_none(card.post_history_instructions),
+        creator_notes=_or_none(card.creator_notes),
+        creator=_or_none(card.creator),
+        character_version=_or_none(card.character_version),
+        alternate_greetings=_or_none_list(card.alternate_greetings),
+        tags=_or_none_list(normalize_tags(card.tags)),
+        species=_or_none(card.species),
+        age=_or_none(card.age),
         gender=gender_enum,
         custom_gender=custom_gender,
         version=2,
