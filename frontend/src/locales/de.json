@@ -933,5 +933,77 @@
     "hoursAgo": "vor {count}h",
     "daysAgo": "vor {count}T",
     "weeksAgo": "vor {count}W"
+  },
+  "cardTools": {
+    "sectionTitle": "Kartenwerkzeuge",
+    "title": "Karten-Inspektor & Builder",
+    "tabs": {
+      "inspect": "Prüfen & Kompilieren",
+      "builder": "MARE-Builder"
+    },
+    "inspect": {
+      "pickFile": "Kartendatei wählen",
+      "pickFolder": "Rohordner wählen",
+      "publicKeyPlaceholder": "Optionaler Ed25519-Public-Key (base64url)",
+      "reanalyze": "Prüfen",
+      "importBtn": "In Bibliothek importieren",
+      "tokenRef": "Token",
+      "errors": "Fehler",
+      "warnings": "Warnung(en)",
+      "hashValid": "Hash gültig",
+      "hashInvalid": "Hash ungültig",
+      "sigValid": "Signatur gültig",
+      "sigUnverified": "Signatur ungeprüft",
+      "fields": "Extrahierte Felder",
+      "facets": "Facetten",
+      "rules": "Regeln",
+      "cast": "Besetzung",
+      "greetings": "Begrüßungen",
+      "examples": "Beispiele",
+      "lore": "Lore",
+      "htmlDetected": "Rohes HTML in der Quellbeschreibung erkannt.",
+      "tokens": "Geschätzte Tokens",
+      "diagnostics": "Diagnosen & Warnungen",
+      "container": "Container-Inhalt",
+      "mareJson": "Zusammengesetztes MARE-JSON",
+      "rawSource": "Rohes Quell-JSON"
+    },
+    "compile": {
+      "button": ".avif kompilieren",
+      "slim": "Schlank",
+      "allowErrors": "Fehler erlauben"
+    },
+    "builder": {
+      "identity": "Identität & Attribute",
+      "displayName": "Anzeigename",
+      "referenceToken": "Referenz-Token",
+      "creator": "Ersteller",
+      "species": "Spezies",
+      "gender": "Geschlecht",
+      "age": "Alter",
+      "tags": "Tags (kommagetrennt)",
+      "pronouns": "Pronomen",
+      "profile": "Profil & Szene",
+      "addFacet": "Facette hinzufügen",
+      "addRule": "Regel hinzufügen",
+      "addGreeting": "Begrüßung hinzufügen",
+      "systemPrompt": "System-Prompt",
+      "depthPrompt": "Depth-Prompt",
+      "avatar": "Avatar",
+      "extraImages": "Weitere Bilder",
+      "format": "Format",
+      "validate": "Validieren",
+      "buildDownload": "Erstellen & Laden",
+      "buildImport": "Erstellen & Importieren",
+      "nameRequired": "Anzeigename ist erforderlich."
+    },
+    "toast": {
+      "inspectFailed": "Prüfung fehlgeschlagen",
+      "compileFailed": "Kompilierung fehlgeschlagen",
+      "compiled": "MARE-Karte kompiliert",
+      "validateFailed": "Validierung fehlgeschlagen",
+      "buildFailed": "Erstellung fehlgeschlagen",
+      "built": "MARE-Artefakt erstellt"
+    }
   }
 }

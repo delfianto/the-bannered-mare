@@ -933,5 +933,77 @@
     "hoursAgo": "{count}h ago",
     "daysAgo": "{count}d ago",
     "weeksAgo": "{count}w ago"
+  },
+  "cardTools": {
+    "sectionTitle": "Card tools",
+    "title": "Card Inspector & Builder",
+    "tabs": {
+      "inspect": "Inspect & Compile",
+      "builder": "MARE Builder"
+    },
+    "inspect": {
+      "pickFile": "Select card file",
+      "pickFolder": "Select raw folder",
+      "publicKeyPlaceholder": "Optional Ed25519 public key (base64url)",
+      "reanalyze": "Inspect",
+      "importBtn": "Import to Library",
+      "tokenRef": "Token",
+      "errors": "error(s)",
+      "warnings": "warning(s)",
+      "hashValid": "Hash valid",
+      "hashInvalid": "Hash invalid",
+      "sigValid": "Signature valid",
+      "sigUnverified": "Signature unverified",
+      "fields": "Extracted fields",
+      "facets": "Facets",
+      "rules": "Rules",
+      "cast": "Cast",
+      "greetings": "Greetings",
+      "examples": "Examples",
+      "lore": "Lore",
+      "htmlDetected": "Raw HTML detected in source bio/personality.",
+      "tokens": "Estimated tokens",
+      "diagnostics": "Diagnostics & warnings",
+      "container": "Container inventory",
+      "mareJson": "Assembled MARE JSON",
+      "rawSource": "Raw source JSON"
+    },
+    "compile": {
+      "button": "Compile .avif",
+      "slim": "Slim",
+      "allowErrors": "Allow errors"
+    },
+    "builder": {
+      "identity": "Identity & attributes",
+      "displayName": "Display name",
+      "referenceToken": "Reference token",
+      "creator": "Creator",
+      "species": "Species",
+      "gender": "Gender",
+      "age": "Age",
+      "tags": "Tags (comma-separated)",
+      "pronouns": "Pronouns",
+      "profile": "Profile & scene",
+      "addFacet": "Add facet",
+      "addRule": "Add rule",
+      "addGreeting": "Add greeting",
+      "systemPrompt": "System prompt",
+      "depthPrompt": "Depth prompt",
+      "avatar": "Avatar",
+      "extraImages": "Extra images",
+      "format": "Format",
+      "validate": "Validate",
+      "buildDownload": "Build & Download",
+      "buildImport": "Build & Import",
+      "nameRequired": "Display name is required."
+    },
+    "toast": {
+      "inspectFailed": "Inspection failed",
+      "compileFailed": "Compile failed",
+      "compiled": "Compiled MARE card",
+      "validateFailed": "Validation failed",
+      "buildFailed": "Build failed",
+      "built": "Built MARE artifact"
+    }
   }
 }

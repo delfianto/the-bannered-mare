@@ -508,6 +508,166 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/characters/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Character
+     * @description Import a character from MARE `.avif`, `.aicc`, raw folder `.zip`, or TavernCard PNG/JSON.
+     */
+    post: operations["import_character_api_characters_import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/import-folder": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Import Character Folder
+     * @description Compile and import a raw MARE card folder uploaded as multiple files.
+     */
+    post: operations["import_character_folder_api_characters_import_folder_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/inspect": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Inspect Character Card
+     * @description Deep read-only inspection of any supported card file without importing.
+     */
+    post: operations["inspect_character_card_api_characters_inspect_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/inspect-folder": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Inspect Character Folder
+     * @description Deep read-only inspection of an uploaded raw MARE folder without importing.
+     */
+    post: operations["inspect_character_folder_api_characters_inspect_folder_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/compile": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Compile Character Archive
+     * @description Compile a raw MARE folder `.zip` into a self-contained `.avif` container.
+     */
+    post: operations["compile_character_archive_api_characters_compile_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/compile-folder": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Compile Character Folder
+     * @description Compile uploaded raw MARE folder files into a self-contained `.avif` container.
+     */
+    post: operations["compile_character_folder_api_characters_compile_folder_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/mare/validate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Validate Mare Builder Draft
+     * @description Validate and inspect a MARE 1.0 builder draft without saving it.
+     */
+    post: operations["validate_mare_builder_draft_api_characters_mare_validate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/mare/build": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Build Mare Card
+     * @description Build a MARE 1.0 `.avif`, raw folder `.zip`, `.mare.yaml`, or `.mare.json` artifact.
+     */
+    post: operations["build_mare_card_api_characters_mare_build_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/characters/{character_id}": {
     parameters: {
       query?: never;
@@ -590,26 +750,6 @@ export interface paths {
     get: operations["get_character_avatar_thumbnail_api_characters__character_id__avatar_thumbnail_get"];
     put?: never;
     post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/characters/import": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Import Character
-     * @description Import a character from a MARE .avif, .aicc bundle, or TavernCard V1/V2 PNG/JSON file.
-     */
-    post: operations["import_character_api_characters_import_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1869,6 +2009,77 @@ export interface components {
       /** From Cache */
       from_cache: boolean;
     };
+    /** Body_build_mare_card_api_characters_mare_build_post */
+    Body_build_mare_card_api_characters_mare_build_post: {
+      /**
+       * Payload
+       * @description JSON-encoded MareBuildRequest payload
+       */
+      payload: string;
+      /**
+       * Output Format
+       * @default avif
+       * @enum {string}
+       */
+      output_format: "avif" | "zip" | "yaml" | "json";
+      /**
+       * Slim
+       * @default false
+       */
+      slim: boolean;
+      /**
+       * Allow Errors
+       * @default false
+       */
+      allow_errors: boolean;
+      /** Signing Key */
+      signing_key?: string | null;
+      /** Avatar */
+      avatar?: string | null;
+      /** Images */
+      images?: string[] | null;
+    };
+    /** Body_compile_character_archive_api_characters_compile_post */
+    Body_compile_character_archive_api_characters_compile_post: {
+      /**
+       * File
+       * Format: binary
+       * @description ZIP archive containing a raw MARE card folder
+       */
+      file: string;
+      /**
+       * Slim
+       * @default false
+       */
+      slim: boolean;
+      /**
+       * Allow Errors
+       * @default false
+       */
+      allow_errors: boolean;
+      /** Signing Key */
+      signing_key?: string | null;
+    };
+    /** Body_compile_character_folder_api_characters_compile_folder_post */
+    Body_compile_character_folder_api_characters_compile_folder_post: {
+      /**
+       * Files
+       * @description Files from a raw MARE card folder
+       */
+      files: string[];
+      /**
+       * Slim
+       * @default false
+       */
+      slim: boolean;
+      /**
+       * Allow Errors
+       * @default false
+       */
+      allow_errors: boolean;
+      /** Signing Key */
+      signing_key?: string | null;
+    };
     /** Body_create_persona_api_personas__post */
     Body_create_persona_api_personas__post: {
       /** Name */
@@ -1888,9 +2099,17 @@ export interface components {
       /**
        * File
        * Format: binary
-       * @description MARE .avif, .aicc bundle, or TavernCard PNG/JSON file
+       * @description MARE .avif, .aicc bundle, raw folder .zip, or TavernCard PNG/JSON file
        */
       file: string;
+    };
+    /** Body_import_character_folder_api_characters_import_folder_post */
+    Body_import_character_folder_api_characters_import_folder_post: {
+      /**
+       * Files
+       * @description Files from a raw MARE card folder
+       */
+      files: string[];
     };
     /** Body_import_st_preset_api_presets_import_post */
     Body_import_st_preset_api_presets_import_post: {
@@ -1900,6 +2119,27 @@ export interface components {
        * @description SillyTavern chat-completion preset .json
        */
       file: string;
+    };
+    /** Body_inspect_character_card_api_characters_inspect_post */
+    Body_inspect_character_card_api_characters_inspect_post: {
+      /**
+       * File
+       * Format: binary
+       * @description MARE .avif, YAML/JSON, raw folder .zip, .aicc bundle, or TavernCard PNG/JSON
+       */
+      file: string;
+      /** Public Key */
+      public_key?: string | null;
+    };
+    /** Body_inspect_character_folder_api_characters_inspect_folder_post */
+    Body_inspect_character_folder_api_characters_inspect_folder_post: {
+      /**
+       * Files
+       * @description Files from a raw MARE card folder
+       */
+      files: string[];
+      /** Public Key */
+      public_key?: string | null;
     };
     /** Body_update_persona_api_personas__persona_id__put */
     Body_update_persona_api_personas__persona_id__put: {
@@ -2998,6 +3238,426 @@ export interface components {
       description?: string | null;
       /** Is Global */
       is_global?: boolean | null;
+    };
+    /**
+     * MareBehaviorRuleInput
+     * @description Optional trigger + behavior rule entry.
+     */
+    MareBehaviorRuleInput: {
+      /** Trigger */
+      trigger?: string | null;
+      /** Rule */
+      rule: string;
+    };
+    /**
+     * MareBuildRequest
+     * @description Structured input for creating/building a MARE 1.0 card via the API.
+     */
+    MareBuildRequest: {
+      /** Display Name */
+      display_name: string;
+      /** Reference Token */
+      reference_token?: string | null;
+      /** Aliases */
+      aliases?: string[];
+      /**
+       * Actor Kind
+       * @default character
+       * @enum {string}
+       */
+      actor_kind: "character" | "narrator" | "scenario" | "entity";
+      pronouns?: components["schemas"]["MarePronounsInput"] | null;
+      /** Species */
+      species?: string | null;
+      /** Gender */
+      gender?: string | null;
+      /** Custom Gender */
+      custom_gender?: string | null;
+      /** Age */
+      age?: string | null;
+      /** Tagline */
+      tagline?: string | null;
+      /**
+       * Description
+       * @default
+       */
+      description: string;
+      /** Personality Text */
+      personality_text?: string | null;
+      /** Personality */
+      personality?: components["schemas"]["MarePersonalityTraitInput"][];
+      /** Backstory */
+      backstory?: string | null;
+      /** Likes */
+      likes?: string[];
+      /** Dislikes */
+      dislikes?: string[];
+      /** Goals */
+      goals?: string[];
+      /** Fears */
+      fears?: string[];
+      /** Flaws */
+      flaws?: string[];
+      /** Quirks */
+      quirks?: string[];
+      /** Abilities */
+      abilities?: string[];
+      /** Behavior Rules */
+      behavior_rules?: components["schemas"]["MareBehaviorRuleInput"][];
+      /** Voice Style */
+      voice_style?: string | null;
+      /** Scenario */
+      scenario?: string | null;
+      /** Greetings */
+      greetings?: (components["schemas"]["MareGreetingInput"] | string)[];
+      /** Dialogue Examples */
+      dialogue_examples?: {
+        [key: string]: unknown;
+      }[];
+      /** Cast */
+      cast?: {
+        [key: string]: unknown;
+      }[];
+      /** System Prompt */
+      system_prompt?: string | null;
+      /** Post History */
+      post_history?: string | null;
+      /** Depth Prompt Text */
+      depth_prompt_text?: string | null;
+      /**
+       * Depth Prompt Depth
+       * @default 4
+       */
+      depth_prompt_depth: number;
+      /**
+       * Depth Prompt Role
+       * @default system
+       * @enum {string}
+       */
+      depth_prompt_role: "system" | "user" | "assistant";
+      /** Lore Entries */
+      lore_entries?: {
+        [key: string]: unknown;
+      }[];
+      /** Tags */
+      tags?: string[];
+      /** Content Rating */
+      content_rating?: string | null;
+      /**
+       * Creator
+       * @default unknown
+       */
+      creator: string;
+      /**
+       * License
+       * @default LicenseRef-private
+       */
+      license: string;
+      /** Version */
+      version?: string | null;
+      /** Notes */
+      notes?: string | null;
+    };
+    /**
+     * MareContainerSummary
+     * @description Container or package metadata summary.
+     */
+    MareContainerSummary: {
+      /** Primary Item Id */
+      primary_item_id?: number | null;
+      /** Card Item Id */
+      card_item_id?: number | null;
+      /** Card Json Bytes */
+      card_json_bytes?: number | null;
+      /** Card Compressed Bytes */
+      card_compressed_bytes?: number | null;
+      /** Compression Ratio */
+      compression_ratio?: number | null;
+      /** Image Count */
+      image_count: number;
+      /** Items */
+      items?: components["schemas"]["MareInspectedItem"][];
+      /** Files */
+      files?: components["schemas"]["MareInspectedFile"][];
+      /** Png Chunks */
+      png_chunks?: components["schemas"]["MarePngChunkSummary"][];
+    };
+    /**
+     * MareDiagnostic
+     * @description Single schema or semantic lint finding.
+     */
+    MareDiagnostic: {
+      /**
+       * Severity
+       * @enum {string}
+       */
+      severity: "error" | "warning";
+      /** Code */
+      code: string;
+      /** Path */
+      path: string;
+      /** Message */
+      message: string;
+    };
+    /**
+     * MareFieldCoverage
+     * @description Structured extraction and section coverage summary.
+     */
+    MareFieldCoverage: {
+      /** Display Name */
+      display_name: string;
+      /** Reference Token */
+      reference_token: string;
+      /** Aliases */
+      aliases?: string[];
+      /** Actor Kind */
+      actor_kind: string;
+      /** Species */
+      species?: string | null;
+      /** Gender */
+      gender?: string | null;
+      /** Age */
+      age?: string | null;
+      /** Pronouns */
+      pronouns?: string | null;
+      /** Has Appearance */
+      has_appearance: boolean;
+      /** Personality Facet Count */
+      personality_facet_count: number;
+      /** Used Personality Text Fallback */
+      used_personality_text_fallback: boolean;
+      /** Behavior Rule Count */
+      behavior_rule_count: number;
+      /** Cast Count */
+      cast_count: number;
+      /** Greeting Count */
+      greeting_count: number;
+      /** Dialogue Example Count */
+      dialogue_example_count: number;
+      /** Dialogue Turn Count */
+      dialogue_turn_count: number;
+      /** Lore Entry Count */
+      lore_entry_count: number;
+      /** Has System Prompt */
+      has_system_prompt: boolean;
+      /** Has Post History */
+      has_post_history: boolean;
+      /** Has Depth Prompt */
+      has_depth_prompt: boolean;
+      /** Has Voice */
+      has_voice: boolean;
+      /** Has Content Rating */
+      has_content_rating: boolean;
+      /** Tag Count */
+      tag_count: number;
+      /** Extension Keys */
+      extension_keys?: string[];
+      /** Asset Count */
+      asset_count: number;
+      /** Unparsed Html Detected */
+      unparsed_html_detected: boolean;
+    };
+    /**
+     * MareGreetingInput
+     * @description Opening scene greeting.
+     */
+    MareGreetingInput: {
+      /** Id */
+      id?: string | null;
+      /** Label */
+      label?: string | null;
+      /** Content */
+      content: string;
+    };
+    /**
+     * MareInspectedFile
+     * @description Single file inside a raw MARE folder or AICC bundle.
+     */
+    MareInspectedFile: {
+      /** Path */
+      path: string;
+      /** Role */
+      role: string;
+      /** Bytes */
+      bytes: number;
+      /** Formatted */
+      formatted?: boolean | null;
+      /** Hash Status */
+      hash_status?: string | null;
+    };
+    /**
+     * MareInspectedItem
+     * @description Single ISO-BMFF item inside a compiled MARE AVIF container.
+     */
+    MareInspectedItem: {
+      /** Id */
+      id: number;
+      /** Item Type */
+      item_type: string;
+      /** Name */
+      name: string;
+      /** Content Type */
+      content_type?: string | null;
+      /** Content Encoding */
+      content_encoding?: string | null;
+      /** Bytes */
+      bytes: number;
+      /** Width */
+      width?: number | null;
+      /** Height */
+      height?: number | null;
+      /** Is Primary */
+      is_primary: boolean;
+      /** Is Image */
+      is_image: boolean;
+      /** Hash */
+      hash: string;
+    };
+    /**
+     * MareInspectionResponse
+     * @description Read-only deep inspection report for MARE or TavernCard inputs.
+     */
+    MareInspectionResponse: {
+      /** Source Kind */
+      source_kind: string;
+      /** Source Label */
+      source_label?: string | null;
+      /** Detected Spec */
+      detected_spec: string;
+      /** Raw Bytes */
+      raw_bytes: number;
+      container?: components["schemas"]["MareContainerSummary"] | null;
+      integrity: components["schemas"]["MareIntegritySummary"];
+      lint: components["schemas"]["MareLintSummary"];
+      /** Conversion Warnings */
+      conversion_warnings?: string[];
+      fields: components["schemas"]["MareFieldCoverage"];
+      macros: components["schemas"]["MareMacroSummary"];
+      tokens: components["schemas"]["MareTokenEstimate"];
+      /** Card */
+      card: {
+        [key: string]: unknown;
+      };
+      /** Raw Source */
+      raw_source?: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /**
+     * MareIntegritySummary
+     * @description Integrity hash, signature, and asset hash verification results.
+     */
+    MareIntegritySummary: {
+      /** Hash Present */
+      hash_present: boolean;
+      /** Hash Valid */
+      hash_valid?: boolean | null;
+      /** Hash Value */
+      hash_value?: string | null;
+      /** Hash Error */
+      hash_error?: string | null;
+      /** Signature Present */
+      signature_present: boolean;
+      /** Signature Valid */
+      signature_valid?: boolean | null;
+      /** Key Id */
+      key_id?: string | null;
+      /** Signature Error */
+      signature_error?: string | null;
+      /** Assets Valid */
+      assets_valid?: boolean | null;
+      /** Asset Errors */
+      asset_errors?: string[];
+    };
+    /**
+     * MareLintSummary
+     * @description Schema and semantic lint counts plus findings.
+     */
+    MareLintSummary: {
+      /** Error Count */
+      error_count: number;
+      /** Warning Count */
+      warning_count: number;
+      /** Diagnostics */
+      diagnostics: components["schemas"]["MareDiagnostic"][];
+    };
+    /**
+     * MareMacroSummary
+     * @description Detected MARE `{macro}` and legacy `{{macro}}` occurrences.
+     */
+    MareMacroSummary: {
+      /** Mare Macros */
+      mare_macros?: {
+        [key: string]: number;
+      };
+      /** Legacy Macros */
+      legacy_macros?: {
+        [key: string]: number;
+      };
+    };
+    /**
+     * MarePersonalityTraitInput
+     * @description Structured personality facet.
+     */
+    MarePersonalityTraitInput: {
+      /** Trait */
+      trait: string;
+      /** Detail */
+      detail: string;
+    };
+    /**
+     * MarePngChunkSummary
+     * @description Single tEXt chunk present in a TavernCard PNG.
+     */
+    MarePngChunkSummary: {
+      /** Keyword */
+      keyword: string;
+      /** Bytes */
+      bytes: number;
+    };
+    /**
+     * MarePronounsInput
+     * @description Subject/object/possessive pronouns for `{char.pronoun.*}` templates.
+     */
+    MarePronounsInput: {
+      /** Subject */
+      subject: string;
+      /** Object */
+      object?: string | null;
+      /** Possessive */
+      possessive?: string | null;
+      /** Reflexive */
+      reflexive?: string | null;
+    };
+    /**
+     * MareTokenEstimate
+     * @description Approximate per-section token counts (~4 chars/token).
+     */
+    MareTokenEstimate: {
+      /** Description */
+      description: number;
+      /** Personality */
+      personality: number;
+      /** Backstory */
+      backstory: number;
+      /** Behavior Rules */
+      behavior_rules: number;
+      /** Cast */
+      cast: number;
+      /** Scenario */
+      scenario: number;
+      /** Greetings */
+      greetings: number;
+      /** Dialogue Examples */
+      dialogue_examples: number;
+      /** Prompt */
+      prompt: number;
+      /** Lore */
+      lore: number;
+      /** Total Permanent */
+      total_permanent: number;
+      /** Total All */
+      total_all: number;
     };
     /**
      * MessageBookmarkUpdate
@@ -5265,6 +5925,276 @@ export interface operations {
       };
     };
   };
+  import_character_api_characters_import_post: {
+    parameters: {
+      query?: {
+        /** @description Allow compiling raw MARE folder archives with lint errors */
+        allow_errors?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_import_character_api_characters_import_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CharacterResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  import_character_folder_api_characters_import_folder_post: {
+    parameters: {
+      query?: {
+        /** @description Allow compiling raw MARE folders with lint errors */
+        allow_errors?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_import_character_folder_api_characters_import_folder_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CharacterResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  inspect_character_card_api_characters_inspect_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_inspect_character_card_api_characters_inspect_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MareInspectionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  inspect_character_folder_api_characters_inspect_folder_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_inspect_character_folder_api_characters_inspect_folder_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MareInspectionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  compile_character_archive_api_characters_compile_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_compile_character_archive_api_characters_compile_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  compile_character_folder_api_characters_compile_folder_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_compile_character_folder_api_characters_compile_folder_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  validate_mare_builder_draft_api_characters_mare_validate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MareBuildRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MareInspectionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  build_mare_card_api_characters_mare_build_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_build_mare_card_api_characters_mare_build_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_character_api_characters__character_id__get: {
     parameters: {
       query?: never;
@@ -5440,39 +6370,6 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  import_character_api_characters_import_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "multipart/form-data": components["schemas"]["Body_import_character_api_characters_import_post"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["CharacterResponse"];
         };
       };
       /** @description Validation Error */

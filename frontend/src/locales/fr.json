@@ -933,5 +933,77 @@
     "hoursAgo": "il y a {count}h",
     "daysAgo": "il y a {count}j",
     "weeksAgo": "il y a {count}sem"
+  },
+  "cardTools": {
+    "sectionTitle": "Outils de cartes",
+    "title": "Inspecteur & créateur de cartes",
+    "tabs": {
+      "inspect": "Inspecter & compiler",
+      "builder": "Créateur MARE"
+    },
+    "inspect": {
+      "pickFile": "Choisir un fichier",
+      "pickFolder": "Choisir un dossier",
+      "publicKeyPlaceholder": "Clé publique Ed25519 facultative (base64url)",
+      "reanalyze": "Inspecter",
+      "importBtn": "Importer dans la bibliothèque",
+      "tokenRef": "Token",
+      "errors": "erreur(s)",
+      "warnings": "avertissement(s)",
+      "hashValid": "Empreinte valide",
+      "hashInvalid": "Empreinte invalide",
+      "sigValid": "Signature valide",
+      "sigUnverified": "Signature non vérifiée",
+      "fields": "Champs extraits",
+      "facets": "Facettes",
+      "rules": "Règles",
+      "cast": "Distribution",
+      "greetings": "Salutations",
+      "examples": "Exemples",
+      "lore": "Lore",
+      "htmlDetected": "HTML brut détecté dans la source.",
+      "tokens": "Tokens estimés",
+      "diagnostics": "Diagnostics & avertissements",
+      "container": "Contenu du conteneur",
+      "mareJson": "JSON MARE assemblé",
+      "rawSource": "JSON source brut"
+    },
+    "compile": {
+      "button": "Compiler .avif",
+      "slim": "Allégé",
+      "allowErrors": "Autoriser les erreurs"
+    },
+    "builder": {
+      "identity": "Identité & attributs",
+      "displayName": "Nom affiché",
+      "referenceToken": "Token de référence",
+      "creator": "Créateur",
+      "species": "Espèce",
+      "gender": "Genre",
+      "age": "Âge",
+      "tags": "Tags (séparés par des virgules)",
+      "pronouns": "Pronoms",
+      "profile": "Profil & scène",
+      "addFacet": "Ajouter une facette",
+      "addRule": "Ajouter une règle",
+      "addGreeting": "Ajouter une salutation",
+      "systemPrompt": "Prompt système",
+      "depthPrompt": "Prompt de profondeur",
+      "avatar": "Avatar",
+      "extraImages": "Images supplémentaires",
+      "format": "Format",
+      "validate": "Valider",
+      "buildDownload": "Générer & télécharger",
+      "buildImport": "Générer & importer",
+      "nameRequired": "Le nom affiché est requis."
+    },
+    "toast": {
+      "inspectFailed": "Échec de l’inspection",
+      "compileFailed": "Échec de la compilation",
+      "compiled": "Carte MARE compilée",
+      "validateFailed": "Échec de la validation",
+      "buildFailed": "Échec de la génération",
+      "built": "Artefact MARE généré"
+    }
   }
 }

@@ -19,6 +19,10 @@ const sections = [
     ],
   },
   {
+    label: "cardTools.sectionTitle",
+    links: [{ label: "cardTools.title", to: "/workshop/cards" }],
+  },
+  {
     label: "settings.tabs.logs",
     links: [{ label: "settings.tabs.logs", to: "/settings?tab=logs" }],
   },

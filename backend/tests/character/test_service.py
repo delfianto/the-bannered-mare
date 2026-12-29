@@ -337,11 +337,11 @@ class TestCharacterService:
         assert character.system_prompt == "You are a brave hero."
         assert character.creator == "Tester"
         assert character.alternate_greetings == ["Hail!", "Welcome!"]
-        # Tags are title-cased on import so casing stays consistent across cards.
-        assert character.tags == ["Fantasy", "Hero"]
+        # Tags are title-cased on import; mare-core routes genres and tags separately.
+        assert set(character.tags or []) == {"Fantasy", "Hero"}
         assert character.version == 2
-        # Import splits mes_example on <START> and strips the marker per block.
-        assert character.example_dialogues == ["User: Hello\nHero: Well met!"]
+        # Import splits mes_example on <START>, strips the marker, and normalizes User: -> {{user}}:.
+        assert character.example_dialogues == ["{{user}}: Hello\nHero: Well met!"]
 
     @pytest.mark.asyncio
     async def test_import_card_fills_gender_from_baked_in_description_label(

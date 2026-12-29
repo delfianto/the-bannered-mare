@@ -1734,7 +1734,7 @@ export const handlers = [
     const file = formData.get("file");
 
     const fileName = file instanceof File ? file.name : "imported-character";
-    const baseName = fileName.replace(/\.(json|png)$/i, "");
+    const baseName = fileName.replace(/\.(json|png|avif|aicc|zip)$/i, "");
     const slugName = baseName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
@@ -1764,6 +1764,268 @@ export const handlers = [
 
     db.characters.unshift(newChar);
     return HttpResponse.json(newChar, { status: 201 });
+  }),
+
+  http.post("/api/characters/import-folder", async () => {
+    await delay(300);
+    const newChar: Character = {
+      id: `${Date.now()}-folder-import`,
+      name: "Mock Folder Character",
+      description: "Imported from a mock raw MARE folder.",
+      personality: null,
+      first_message: "Greetings from mock mode.",
+      example_dialogues: [],
+      scenario: null,
+      post_history_instructions: null,
+      alternate_greetings: null,
+      tags: ["Imported"],
+      gender: null,
+      custom_gender: null,
+      creator: "Mock",
+      version: 1,
+      avatar: null,
+      avatar_large: null,
+      avatar_thumbnail: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    db.characters.unshift(newChar);
+    return HttpResponse.json(newChar, { status: 201 });
+  }),
+
+  http.post("/api/characters/inspect", async ({ request }) => {
+    await delay(200);
+    const formData = await request.formData();
+    const file = formData.get("file");
+    const fileName = file instanceof File ? file.name : "card.avif";
+    const fileSize = file instanceof File ? file.size : 0;
+    return HttpResponse.json({
+      source_kind: fileName.endsWith(".png")
+        ? "tavern-png"
+        : fileName.endsWith(".zip")
+          ? "mare-dir"
+          : "mare-avif",
+      source_label: fileName,
+      detected_spec: fileName.endsWith(".png") ? "chara_card_v2 2.0" : "mare 1.0.0",
+      raw_bytes: fileSize,
+      container: {
+        primary_item_id: 1,
+        card_item_id: 2,
+        card_json_bytes: 1024,
+        card_compressed_bytes: 420,
+        compression_ratio: 0.41,
+        image_count: 1,
+        items: [],
+        files: [],
+        png_chunks: [],
+      },
+      integrity: {
+        hash_present: true,
+        hash_valid: true,
+        hash_value: "sha256:mock",
+        hash_error: null,
+        signature_present: false,
+        signature_valid: null,
+        key_id: null,
+        signature_error: null,
+        assets_valid: true,
+        asset_errors: [],
+      },
+      lint: { error_count: 0, warning_count: 0, diagnostics: [] },
+      conversion_warnings: [],
+      fields: {
+        display_name: "Mock Inspected Character",
+        reference_token: "Mock",
+        aliases: [],
+        actor_kind: "character",
+        species: "Human",
+        gender: "female",
+        age: "26",
+        pronouns: "she/her",
+        has_appearance: false,
+        personality_facet_count: 1,
+        used_personality_text_fallback: false,
+        behavior_rule_count: 1,
+        cast_count: 0,
+        greeting_count: 1,
+        dialogue_example_count: 0,
+        dialogue_turn_count: 0,
+        lore_entry_count: 0,
+        has_system_prompt: false,
+        has_post_history: false,
+        has_depth_prompt: false,
+        has_voice: false,
+        has_content_rating: false,
+        tag_count: 1,
+        extension_keys: [],
+        asset_count: 1,
+        unparsed_html_detected: false,
+      },
+      macros: { mare_macros: { "{user}": 1 }, legacy_macros: {} },
+      tokens: {
+        description: 10,
+        personality: 12,
+        backstory: 0,
+        behavior_rules: 8,
+        cast: 0,
+        scenario: 0,
+        greetings: 10,
+        dialogue_examples: 0,
+        prompt: 0,
+        lore: 0,
+        total_permanent: 30,
+        total_all: 40,
+      },
+      card: { spec: "mare", spec_version: "1.0.0", identity: { display_name: "Mock" } },
+      raw_source: null,
+    });
+  }),
+
+  http.post("/api/characters/inspect-folder", async () => {
+    await delay(200);
+    return HttpResponse.json({
+      source_kind: "mare-dir",
+      source_label: "mock-folder",
+      detected_spec: "mare 1.0.0",
+      raw_bytes: 2048,
+      container: {
+        image_count: 1,
+        items: [],
+        files: [{ path: "card.yaml", role: "manifest", bytes: 512, formatted: true }],
+        png_chunks: [],
+      },
+      integrity: {
+        hash_present: false,
+        signature_present: false,
+        assets_valid: true,
+        asset_errors: [],
+      },
+      lint: { error_count: 0, warning_count: 0, diagnostics: [] },
+      conversion_warnings: [],
+      fields: {
+        display_name: "Mock Folder",
+        reference_token: "Mock",
+        aliases: [],
+        actor_kind: "character",
+        has_appearance: false,
+        personality_facet_count: 0,
+        used_personality_text_fallback: false,
+        behavior_rule_count: 0,
+        cast_count: 0,
+        greeting_count: 0,
+        dialogue_example_count: 0,
+        dialogue_turn_count: 0,
+        lore_entry_count: 0,
+        has_system_prompt: false,
+        has_post_history: false,
+        has_depth_prompt: false,
+        has_voice: false,
+        has_content_rating: false,
+        tag_count: 0,
+        extension_keys: [],
+        asset_count: 0,
+        unparsed_html_detected: false,
+      },
+      macros: { mare_macros: {}, legacy_macros: {} },
+      tokens: {
+        description: 0,
+        personality: 0,
+        backstory: 0,
+        behavior_rules: 0,
+        cast: 0,
+        scenario: 0,
+        greetings: 0,
+        dialogue_examples: 0,
+        prompt: 0,
+        lore: 0,
+        total_permanent: 0,
+        total_all: 0,
+      },
+      card: { spec: "mare", spec_version: "1.0.0" },
+      raw_source: null,
+    });
+  }),
+
+  http.post("/api/characters/mare/validate", async ({ request }) => {
+    await delay(150);
+    const body = (await request.json()) as Record<string, unknown>;
+    return HttpResponse.json({
+      source_kind: "mare-json",
+      source_label: "draft.mare.json",
+      detected_spec: "mare 1.0.0",
+      raw_bytes: JSON.stringify(body).length,
+      container: null,
+      integrity: {
+        hash_present: false,
+        signature_present: false,
+        assets_valid: null,
+        asset_errors: [],
+      },
+      lint: { error_count: 0, warning_count: 0, diagnostics: [] },
+      conversion_warnings: [],
+      fields: {
+        display_name: String(body.display_name ?? ""),
+        reference_token: String(body.reference_token ?? ""),
+        aliases: [],
+        actor_kind: "character",
+        has_appearance: false,
+        personality_facet_count: 0,
+        used_personality_text_fallback: false,
+        behavior_rule_count: 0,
+        cast_count: 0,
+        greeting_count: 0,
+        dialogue_example_count: 0,
+        dialogue_turn_count: 0,
+        lore_entry_count: 0,
+        has_system_prompt: false,
+        has_post_history: false,
+        has_depth_prompt: false,
+        has_voice: false,
+        has_content_rating: false,
+        tag_count: 0,
+        extension_keys: [],
+        asset_count: 0,
+        unparsed_html_detected: false,
+      },
+      macros: { mare_macros: {}, legacy_macros: {} },
+      tokens: {
+        description: 0,
+        personality: 0,
+        backstory: 0,
+        behavior_rules: 0,
+        cast: 0,
+        scenario: 0,
+        greetings: 0,
+        dialogue_examples: 0,
+        prompt: 0,
+        lore: 0,
+        total_permanent: 0,
+        total_all: 0,
+      },
+      card: body,
+      raw_source: null,
+    });
+  }),
+
+  http.post("/api/characters/compile", async () => {
+    await delay(200);
+    return new HttpResponse(new Uint8Array([0, 0, 0, 12]), {
+      headers: { "Content-Type": "image/avif" },
+    });
+  }),
+
+  http.post("/api/characters/compile-folder", async () => {
+    await delay(200);
+    return new HttpResponse(new Uint8Array([0, 0, 0, 12]), {
+      headers: { "Content-Type": "image/avif" },
+    });
+  }),
+
+  http.post("/api/characters/mare/build", async () => {
+    await delay(200);
+    return new HttpResponse("spec: mare\n", {
+      headers: { "Content-Type": "application/yaml" },
+    });
   }),
 
   // ── Persona CRUD ──────────────────────────────────────────

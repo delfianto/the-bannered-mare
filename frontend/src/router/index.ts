@@ -25,6 +25,11 @@ const routes = [
     component: () => import("@/views/CharacterDetailView.vue"),
   },
   { path: "/workshop", name: "workshop", component: () => import("@/views/WorkshopView.vue") },
+  {
+    path: "/workshop/cards",
+    name: "card-tools",
+    component: () => import("@/views/CardToolsView.vue"),
+  },
   { path: "/bookmarks", name: "bookmarks", component: () => import("@/views/BookmarksView.vue") },
   { path: "/memory", name: "memory", component: () => import("@/views/MemoryView.vue") },
   {

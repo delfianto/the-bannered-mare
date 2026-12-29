@@ -30,7 +30,7 @@ HEAD_FILENAME = "avatar_thumbnail.jpg"
 VERSIONS_DIRNAME = "versions"
 
 MAX_AVATAR_SIZE = 20 * 1024 * 1024  # 20MB
-ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
+ALLOWED_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
 MAX_DIMENSIONS = (4096, 4096)
 
 

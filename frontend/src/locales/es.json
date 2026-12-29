@@ -933,5 +933,77 @@
     "hoursAgo": "hace {count}h",
     "daysAgo": "hace {count}d",
     "weeksAgo": "hace {count}sem"
+  },
+  "cardTools": {
+    "sectionTitle": "Herramientas de tarjetas",
+    "title": "Inspector y constructor de tarjetas",
+    "tabs": {
+      "inspect": "Inspeccionar y compilar",
+      "builder": "Constructor MARE"
+    },
+    "inspect": {
+      "pickFile": "Seleccionar archivo",
+      "pickFolder": "Seleccionar carpeta",
+      "publicKeyPlaceholder": "Clave pública Ed25519 opcional (base64url)",
+      "reanalyze": "Inspeccionar",
+      "importBtn": "Importar a la biblioteca",
+      "tokenRef": "Token",
+      "errors": "error(es)",
+      "warnings": "aviso(s)",
+      "hashValid": "Hash válido",
+      "hashInvalid": "Hash inválido",
+      "sigValid": "Firma válida",
+      "sigUnverified": "Firma sin verificar",
+      "fields": "Campos extraídos",
+      "facets": "Facetas",
+      "rules": "Reglas",
+      "cast": "Elenco",
+      "greetings": "Saludos",
+      "examples": "Ejemplos",
+      "lore": "Lore",
+      "htmlDetected": "Se detectó HTML sin procesar en la fuente.",
+      "tokens": "Tokens estimados",
+      "diagnostics": "Diagnósticos y avisos",
+      "container": "Inventario del contenedor",
+      "mareJson": "JSON MARE ensamblado",
+      "rawSource": "JSON fuente original"
+    },
+    "compile": {
+      "button": "Compilar .avif",
+      "slim": "Ligero",
+      "allowErrors": "Permitir errores"
+    },
+    "builder": {
+      "identity": "Identidad y atributos",
+      "displayName": "Nombre visible",
+      "referenceToken": "Token de referencia",
+      "creator": "Creador",
+      "species": "Especie",
+      "gender": "Género",
+      "age": "Edad",
+      "tags": "Etiquetas (separadas por comas)",
+      "pronouns": "Pronombres",
+      "profile": "Perfil y escena",
+      "addFacet": "Añadir faceta",
+      "addRule": "Añadir regla",
+      "addGreeting": "Añadir saludo",
+      "systemPrompt": "Prompt del sistema",
+      "depthPrompt": "Prompt de profundidad",
+      "avatar": "Avatar",
+      "extraImages": "Imágenes adicionales",
+      "format": "Formato",
+      "validate": "Validar",
+      "buildDownload": "Generar y descargar",
+      "buildImport": "Generar e importar",
+      "nameRequired": "El nombre visible es obligatorio."
+    },
+    "toast": {
+      "inspectFailed": "Error al inspeccionar",
+      "compileFailed": "Error al compilar",
+      "compiled": "Tarjeta MARE compilada",
+      "validateFailed": "Error al validar",
+      "buildFailed": "Error al generar",
+      "built": "Artefacto MARE generado"
+    }
   }
 }

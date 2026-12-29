@@ -282,7 +282,7 @@ async function onFileSelected(event: Event) {
     <input
       ref="fileInputRef"
       type="file"
-      accept=".json,.png"
+      accept=".json,.png,.avif,.aicc,.zip"
       class="hidden"
       @change="onFileSelected"
     />

@@ -22,10 +22,20 @@ from src.character.card_parser import (
     parse_card_png,
 )
 from src.character.mare_bridge import (
+    build_mare_export,
+    compile_uploaded_folder,
+    compile_zip_folder,
     export_character_mare_avif,
+    has_mare_core,
+    inspect_card_bytes,
+    inspect_uploaded_folder,
     parse_aicc_bundle,
     parse_mare_avif,
+    parse_tavern_json_via_mare,
+    parse_tavern_png_via_mare,
+    validate_mare_draft,
 )
+from src.character.mare_builder import MareBuildFormat
 from src.character.models import Character
 from src.character.repository import CharacterRepository
 from src.character.schemas import CharacterFormBase
@@ -191,34 +201,42 @@ class CharacterService(BaseCrudService[Character, CharacterRepository]):
         )
 
     async def _parse_uploaded_card(
-        self, upload: UploadedFile
+        self, upload: UploadedFile, *, allow_errors: bool = False
     ) -> tuple[ParsedCard, tuple[bytes, str] | None]:
         file_data = upload.data
         filename = upload.filename.lower()
         if filename.endswith(".png"):
-            card = await to_thread.run_sync(parse_card_png, file_data)
+            parser = parse_tavern_png_via_mare if has_mare_core() else None
+            card = (
+                await to_thread.run_sync(parser, file_data, upload.filename)
+                if parser
+                else await to_thread.run_sync(parse_card_png, file_data)
+            )
             return card, (file_data, f"{card.name}.png")
         if filename.endswith(".json"):
-            return parse_card_json(file_data.decode("utf-8")), None
+            card = (
+                await to_thread.run_sync(parse_tavern_json_via_mare, file_data, upload.filename)
+                if has_mare_core()
+                else parse_card_json(file_data.decode("utf-8"))
+            )
+            return card, None
         if filename.endswith(".avif"):
             card, avatar = await to_thread.run_sync(parse_mare_avif, file_data)
-            avatar_tuple = (avatar, f"{card.name}.avif") if avatar else None
-            return card, avatar_tuple
+            return card, ((avatar, f"{card.name}.avif") if avatar else None)
         if filename.endswith(".aicc"):
             card = await to_thread.run_sync(parse_aicc_bundle, file_data, upload.filename)
             return card, None
-        raise ValidationError("Unsupported file format. Use .avif, .aicc, .png, or .json")
+        if filename.endswith(".zip"):
+            compiled = await to_thread.run_sync(
+                lambda: compile_zip_folder(file_data, allow_errors=allow_errors)
+            )
+            card, avatar = await to_thread.run_sync(parse_mare_avif, compiled)
+            return card, ((avatar, f"{card.name}.avif") if avatar else None)
+        raise ValidationError("Unsupported file format. Use .avif, .aicc, .png, .json, or .zip")
 
-    async def import_card(self, upload: UploadedFile) -> Character:
-        """Import a character from a MARE .avif, .aicc bundle, or TavernCard PNG/JSON."""
-        try:
-            card, avatar_payload = await self._parse_uploaded_card(upload)
-        except (ValueError, json.JSONDecodeError) as e:
-            logger.warning("card_parse_failed", filename=upload.filename.lower(), error=str(e))
-            raise ValidationError(
-                "Failed to parse character card: unsupported or corrupt file."
-            ) from e
-
+    async def _persist_parsed_card(
+        self, card: ParsedCard, avatar_payload: tuple[bytes, str] | None
+    ) -> Character:
         created = self.repo.create(build_character_from_card(card))
         self.lore_service.import_character_book(card.character_book, created.id, card.name)
         new_paths: tuple[str, str, str] | None = None
@@ -236,6 +254,139 @@ class CharacterService(BaseCrudService[Character, CharacterRepository]):
             entity_id=created.id,
         )
         return created
+
+    async def import_card(self, upload: UploadedFile, *, allow_errors: bool = False) -> Character:
+        """Import a character from MARE `.avif`, `.aicc`, raw folder `.zip`, or TavernCard PNG/JSON."""
+        try:
+            card, avatar_payload = await self._parse_uploaded_card(
+                upload, allow_errors=allow_errors
+            )
+        except (ValueError, json.JSONDecodeError) as e:
+            logger.warning("card_parse_failed", filename=upload.filename.lower(), error=str(e))
+            raise ValidationError(
+                "Failed to parse character card: unsupported or corrupt file."
+            ) from e
+        return await self._persist_parsed_card(card, avatar_payload)
+
+    async def import_folder(
+        self, files: list[UploadedFile], *, allow_errors: bool = False
+    ) -> Character:
+        """Compile and import a raw MARE folder uploaded as multiple files."""
+        pairs = [(f.filename, f.data) for f in files]
+        try:
+            compiled = await to_thread.run_sync(
+                lambda: compile_uploaded_folder(pairs, allow_errors=allow_errors)
+            )
+            card, avatar = await to_thread.run_sync(parse_mare_avif, compiled)
+        except ValueError as e:
+            raise ValidationError(f"Failed to compile/import raw MARE folder: {e}") from e
+        avatar_payload = (avatar, f"{card.name}.avif") if avatar else None
+        return await self._persist_parsed_card(card, avatar_payload)
+
+    async def inspect_upload(
+        self, upload: UploadedFile, *, public_key: str | None = None
+    ) -> dict[str, Any]:
+        """Deep-inspect a single uploaded card file or raw-folder `.zip` without importing."""
+        try:
+            return await to_thread.run_sync(
+                lambda: inspect_card_bytes(
+                    upload.data, source_label=upload.filename, public_key=public_key
+                )
+            )
+        except ValueError as e:
+            raise ValidationError(f"Failed to inspect card: {e}") from e
+
+    async def inspect_folder(
+        self, files: list[UploadedFile], *, public_key: str | None = None
+    ) -> dict[str, Any]:
+        """Deep-inspect an uploaded raw MARE folder without importing or compiling."""
+        pairs = [(f.filename, f.data) for f in files]
+        try:
+            return await to_thread.run_sync(
+                lambda: inspect_uploaded_folder(pairs, public_key=public_key)
+            )
+        except ValueError as e:
+            raise ValidationError(f"Failed to inspect raw MARE folder: {e}") from e
+
+    async def compile_zip_upload(
+        self,
+        upload: UploadedFile,
+        *,
+        signing_key: str | None = None,
+        slim: bool = False,
+        allow_errors: bool = False,
+    ) -> tuple[bytes, str]:
+        """Compile a raw MARE folder `.zip` into a downloadable `.avif` container."""
+        try:
+            compiled = await to_thread.run_sync(
+                lambda: compile_zip_folder(
+                    upload.data,
+                    signing_key=signing_key,
+                    slim=slim,
+                    allow_errors=allow_errors,
+                )
+            )
+        except ValueError as e:
+            raise ValidationError(f"Failed to compile raw MARE archive: {e}") from e
+        stem = Path(upload.filename).stem or "card"
+        return compiled, f"{stem}.avif"
+
+    async def compile_folder_upload(
+        self,
+        files: list[UploadedFile],
+        *,
+        signing_key: str | None = None,
+        slim: bool = False,
+        allow_errors: bool = False,
+    ) -> tuple[bytes, str]:
+        """Compile uploaded raw MARE folder files into a downloadable `.avif` container."""
+        pairs = [(f.filename, f.data) for f in files]
+        try:
+            compiled = await to_thread.run_sync(
+                lambda: compile_uploaded_folder(
+                    pairs,
+                    signing_key=signing_key,
+                    slim=slim,
+                    allow_errors=allow_errors,
+                )
+            )
+        except ValueError as e:
+            raise ValidationError(f"Failed to compile raw MARE folder: {e}") from e
+        return compiled, "card.avif"
+
+    async def validate_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate and inspect an in-memory MARE builder draft."""
+        try:
+            return await to_thread.run_sync(validate_mare_draft, payload)
+        except ValueError as e:
+            raise ValidationError(f"Invalid MARE draft: {e}") from e
+
+    async def build_mare_artifact(
+        self,
+        payload: dict[str, Any],
+        *,
+        output_format: MareBuildFormat = "avif",
+        avatar: UploadedFile | None = None,
+        extra_images: list[UploadedFile] | None = None,
+        signing_key: str | None = None,
+        slim: bool = False,
+        allow_errors: bool = False,
+    ) -> tuple[bytes, str, str]:
+        """Build a MARE 1.0 artifact from structured builder form data."""
+        try:
+            return await to_thread.run_sync(
+                lambda: build_mare_export(
+                    payload,
+                    output_format=output_format,
+                    avatar_bytes=avatar.data if avatar else None,
+                    extra_images=[img.data for img in (extra_images or [])],
+                    signing_key=signing_key,
+                    slim=slim,
+                    allow_errors=allow_errors,
+                )
+            )
+        except ValueError as e:
+            raise ValidationError(f"Failed to build MARE card: {e}") from e
 
     def export_as_json(self, character_id: str) -> str:
         """Export a character as TavernCard V2 JSON."""

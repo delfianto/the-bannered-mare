@@ -1718,6 +1718,364 @@
         }
       }
     },
+    "/api/characters/import": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Import Character",
+        "description": "Import a character from MARE `.avif`, `.aicc`, raw folder `.zip`, or TavernCard PNG/JSON.",
+        "operationId": "import_character_api_characters_import_post",
+        "parameters": [
+          {
+            "name": "allow_errors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Allow compiling raw MARE folder archives with lint errors",
+              "default": false,
+              "title": "Allow Errors"
+            },
+            "description": "Allow compiling raw MARE folder archives with lint errors"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_character_api_characters_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/import-folder": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Import Character Folder",
+        "description": "Compile and import a raw MARE card folder uploaded as multiple files.",
+        "operationId": "import_character_folder_api_characters_import_folder_post",
+        "parameters": [
+          {
+            "name": "allow_errors",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Allow compiling raw MARE folders with lint errors",
+              "default": false,
+              "title": "Allow Errors"
+            },
+            "description": "Allow compiling raw MARE folders with lint errors"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_character_folder_api_characters_import_folder_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharacterResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/inspect": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Inspect Character Card",
+        "description": "Deep read-only inspection of any supported card file without importing.",
+        "operationId": "inspect_character_card_api_characters_inspect_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_character_card_api_characters_inspect_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MareInspectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/inspect-folder": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Inspect Character Folder",
+        "description": "Deep read-only inspection of an uploaded raw MARE folder without importing.",
+        "operationId": "inspect_character_folder_api_characters_inspect_folder_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_character_folder_api_characters_inspect_folder_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MareInspectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/compile": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Compile Character Archive",
+        "description": "Compile a raw MARE folder `.zip` into a self-contained `.avif` container.",
+        "operationId": "compile_character_archive_api_characters_compile_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_compile_character_archive_api_characters_compile_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/compile-folder": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Compile Character Folder",
+        "description": "Compile uploaded raw MARE folder files into a self-contained `.avif` container.",
+        "operationId": "compile_character_folder_api_characters_compile_folder_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_compile_character_folder_api_characters_compile_folder_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/mare/validate": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Validate Mare Builder Draft",
+        "description": "Validate and inspect a MARE 1.0 builder draft without saving it.",
+        "operationId": "validate_mare_builder_draft_api_characters_mare_validate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MareBuildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MareInspectionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/mare/build": {
+      "post": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Build Mare Card",
+        "description": "Build a MARE 1.0 `.avif`, raw folder `.zip`, `.mare.yaml`, or `.mare.json` artifact.",
+        "operationId": "build_mare_card_api_characters_mare_build_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_build_mare_card_api_characters_mare_build_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/characters/{character_id}": {
       "get": {
         "tags": [
@@ -1953,48 +2311,6 @@
             "content": {
               "application/json": {
                 "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/characters/import": {
-      "post": {
-        "tags": [
-          "characters"
-        ],
-        "summary": "Import Character",
-        "description": "Import a character from a MARE .avif, .aicc bundle, or TavernCard V1/V2 PNG/JSON file.",
-        "operationId": "import_character_api_characters_import_post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_import_character_api_characters_import_post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CharacterResponse"
-                }
               }
             }
           },
@@ -5970,6 +6286,158 @@
         "title": "AvailableModelsResponse",
         "description": "Result of listing (or syncing) a provider's live model list."
       },
+      "Body_build_mare_card_api_characters_mare_build_post": {
+        "properties": {
+          "payload": {
+            "type": "string",
+            "title": "Payload",
+            "description": "JSON-encoded MareBuildRequest payload"
+          },
+          "output_format": {
+            "type": "string",
+            "enum": [
+              "avif",
+              "zip",
+              "yaml",
+              "json"
+            ],
+            "title": "Output Format",
+            "default": "avif"
+          },
+          "slim": {
+            "type": "boolean",
+            "title": "Slim",
+            "default": false
+          },
+          "allow_errors": {
+            "type": "boolean",
+            "title": "Allow Errors",
+            "default": false
+          },
+          "signing_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Key"
+          },
+          "avatar": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "binary",
+                "contentMediaType": "application/octet-stream"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar"
+          },
+          "images": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "binary",
+                  "contentMediaType": "application/octet-stream"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Images"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payload"
+        ],
+        "title": "Body_build_mare_card_api_characters_mare_build_post"
+      },
+      "Body_compile_character_archive_api_characters_compile_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "ZIP archive containing a raw MARE card folder"
+          },
+          "slim": {
+            "type": "boolean",
+            "title": "Slim",
+            "default": false
+          },
+          "allow_errors": {
+            "type": "boolean",
+            "title": "Allow Errors",
+            "default": false
+          },
+          "signing_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_compile_character_archive_api_characters_compile_post"
+      },
+      "Body_compile_character_folder_api_characters_compile_folder_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Files from a raw MARE card folder"
+          },
+          "slim": {
+            "type": "boolean",
+            "title": "Slim",
+            "default": false
+          },
+          "allow_errors": {
+            "type": "boolean",
+            "title": "Allow Errors",
+            "default": false
+          },
+          "signing_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_compile_character_folder_api_characters_compile_folder_post"
+      },
       "Body_create_persona_api_personas__post": {
         "properties": {
           "name": {
@@ -6019,7 +6487,7 @@
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "MARE .avif, .aicc bundle, or TavernCard PNG/JSON file"
+            "description": "MARE .avif, .aicc bundle, raw folder .zip, or TavernCard PNG/JSON file"
           }
         },
         "type": "object",
@@ -6027,6 +6495,25 @@
           "file"
         ],
         "title": "Body_import_character_api_characters_import_post"
+      },
+      "Body_import_character_folder_api_characters_import_folder_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Files from a raw MARE card folder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_import_character_folder_api_characters_import_folder_post"
       },
       "Body_import_st_preset_api_presets_import_post": {
         "properties": {
@@ -6043,6 +6530,63 @@
           "file"
         ],
         "title": "Body_import_st_preset_api_presets_import_post"
+      },
+      "Body_inspect_character_card_api_characters_inspect_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "MARE .avif, YAML/JSON, raw folder .zip, .aicc bundle, or TavernCard PNG/JSON"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_character_card_api_characters_inspect_post"
+      },
+      "Body_inspect_character_folder_api_characters_inspect_folder_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "format": "binary",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files",
+            "description": "Files from a raw MARE card folder"
+          },
+          "public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Public Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_inspect_character_folder_api_characters_inspect_folder_post"
       },
       "Body_update_persona_api_personas__persona_id__put": {
         "properties": {
@@ -8914,6 +9458,1244 @@
         "type": "object",
         "title": "LorebookUpdate",
         "description": "Schema for updating a lorebook"
+      },
+      "MareBehaviorRuleInput": {
+        "properties": {
+          "trigger": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trigger"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule"
+        ],
+        "title": "MareBehaviorRuleInput",
+        "description": "Optional trigger + behavior rule entry."
+      },
+      "MareBuildRequest": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Display Name"
+          },
+          "reference_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Token"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "actor_kind": {
+            "type": "string",
+            "enum": [
+              "character",
+              "narrator",
+              "scenario",
+              "entity"
+            ],
+            "title": "Actor Kind",
+            "default": "character"
+          },
+          "pronouns": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarePronounsInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Species"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "custom_gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Gender"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "tagline": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tagline"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "personality_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personality Text"
+          },
+          "personality": {
+            "items": {
+              "$ref": "#/components/schemas/MarePersonalityTraitInput"
+            },
+            "type": "array",
+            "title": "Personality"
+          },
+          "backstory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backstory"
+          },
+          "likes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Likes"
+          },
+          "dislikes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Dislikes"
+          },
+          "goals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Goals"
+          },
+          "fears": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Fears"
+          },
+          "flaws": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Flaws"
+          },
+          "quirks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Quirks"
+          },
+          "abilities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Abilities"
+          },
+          "behavior_rules": {
+            "items": {
+              "$ref": "#/components/schemas/MareBehaviorRuleInput"
+            },
+            "type": "array",
+            "title": "Behavior Rules"
+          },
+          "voice_style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Style"
+          },
+          "scenario": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario"
+          },
+          "greetings": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MareGreetingInput"
+                },
+                {
+                  "type": "string"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Greetings"
+          },
+          "dialogue_examples": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Dialogue Examples"
+          },
+          "cast": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Cast"
+          },
+          "system_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "System Prompt"
+          },
+          "post_history": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Post History"
+          },
+          "depth_prompt_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Prompt Text"
+          },
+          "depth_prompt_depth": {
+            "type": "integer",
+            "title": "Depth Prompt Depth",
+            "default": 4
+          },
+          "depth_prompt_role": {
+            "type": "string",
+            "enum": [
+              "system",
+              "user",
+              "assistant"
+            ],
+            "title": "Depth Prompt Role",
+            "default": "system"
+          },
+          "lore_entries": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Lore Entries"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "content_rating": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Rating"
+          },
+          "creator": {
+            "type": "string",
+            "title": "Creator",
+            "default": "unknown"
+          },
+          "license": {
+            "type": "string",
+            "title": "License",
+            "default": "LicenseRef-private"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name"
+        ],
+        "title": "MareBuildRequest",
+        "description": "Structured input for creating/building a MARE 1.0 card via the API."
+      },
+      "MareContainerSummary": {
+        "properties": {
+          "primary_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Primary Item Id"
+          },
+          "card_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Item Id"
+          },
+          "card_json_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Json Bytes"
+          },
+          "card_compressed_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Compressed Bytes"
+          },
+          "compression_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compression Ratio"
+          },
+          "image_count": {
+            "type": "integer",
+            "title": "Image Count"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MareInspectedItem"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MareInspectedFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "png_chunks": {
+            "items": {
+              "$ref": "#/components/schemas/MarePngChunkSummary"
+            },
+            "type": "array",
+            "title": "Png Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_count"
+        ],
+        "title": "MareContainerSummary",
+        "description": "Container or package metadata summary."
+      },
+      "MareDiagnostic": {
+        "properties": {
+          "severity": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning"
+            ],
+            "title": "Severity"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "severity",
+          "code",
+          "path",
+          "message"
+        ],
+        "title": "MareDiagnostic",
+        "description": "Single schema or semantic lint finding."
+      },
+      "MareFieldCoverage": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "reference_token": {
+            "type": "string",
+            "title": "Reference Token"
+          },
+          "aliases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Aliases"
+          },
+          "actor_kind": {
+            "type": "string",
+            "title": "Actor Kind"
+          },
+          "species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Species"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "age": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "pronouns": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pronouns"
+          },
+          "has_appearance": {
+            "type": "boolean",
+            "title": "Has Appearance"
+          },
+          "personality_facet_count": {
+            "type": "integer",
+            "title": "Personality Facet Count"
+          },
+          "used_personality_text_fallback": {
+            "type": "boolean",
+            "title": "Used Personality Text Fallback"
+          },
+          "behavior_rule_count": {
+            "type": "integer",
+            "title": "Behavior Rule Count"
+          },
+          "cast_count": {
+            "type": "integer",
+            "title": "Cast Count"
+          },
+          "greeting_count": {
+            "type": "integer",
+            "title": "Greeting Count"
+          },
+          "dialogue_example_count": {
+            "type": "integer",
+            "title": "Dialogue Example Count"
+          },
+          "dialogue_turn_count": {
+            "type": "integer",
+            "title": "Dialogue Turn Count"
+          },
+          "lore_entry_count": {
+            "type": "integer",
+            "title": "Lore Entry Count"
+          },
+          "has_system_prompt": {
+            "type": "boolean",
+            "title": "Has System Prompt"
+          },
+          "has_post_history": {
+            "type": "boolean",
+            "title": "Has Post History"
+          },
+          "has_depth_prompt": {
+            "type": "boolean",
+            "title": "Has Depth Prompt"
+          },
+          "has_voice": {
+            "type": "boolean",
+            "title": "Has Voice"
+          },
+          "has_content_rating": {
+            "type": "boolean",
+            "title": "Has Content Rating"
+          },
+          "tag_count": {
+            "type": "integer",
+            "title": "Tag Count"
+          },
+          "extension_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extension Keys"
+          },
+          "asset_count": {
+            "type": "integer",
+            "title": "Asset Count"
+          },
+          "unparsed_html_detected": {
+            "type": "boolean",
+            "title": "Unparsed Html Detected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name",
+          "reference_token",
+          "actor_kind",
+          "has_appearance",
+          "personality_facet_count",
+          "used_personality_text_fallback",
+          "behavior_rule_count",
+          "cast_count",
+          "greeting_count",
+          "dialogue_example_count",
+          "dialogue_turn_count",
+          "lore_entry_count",
+          "has_system_prompt",
+          "has_post_history",
+          "has_depth_prompt",
+          "has_voice",
+          "has_content_rating",
+          "tag_count",
+          "asset_count",
+          "unparsed_html_detected"
+        ],
+        "title": "MareFieldCoverage",
+        "description": "Structured extraction and section coverage summary."
+      },
+      "MareGreetingInput": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content"
+        ],
+        "title": "MareGreetingInput",
+        "description": "Opening scene greeting."
+      },
+      "MareInspectedFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "formatted": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formatted"
+          },
+          "hash_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "role",
+          "bytes"
+        ],
+        "title": "MareInspectedFile",
+        "description": "Single file inside a raw MARE folder or AICC bundle."
+      },
+      "MareInspectedItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "item_type": {
+            "type": "string",
+            "title": "Item Type"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "content_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Type"
+          },
+          "content_encoding": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Encoding"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "is_primary": {
+            "type": "boolean",
+            "title": "Is Primary"
+          },
+          "is_image": {
+            "type": "boolean",
+            "title": "Is Image"
+          },
+          "hash": {
+            "type": "string",
+            "title": "Hash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "item_type",
+          "name",
+          "bytes",
+          "is_primary",
+          "is_image",
+          "hash"
+        ],
+        "title": "MareInspectedItem",
+        "description": "Single ISO-BMFF item inside a compiled MARE AVIF container."
+      },
+      "MareInspectionResponse": {
+        "properties": {
+          "source_kind": {
+            "type": "string",
+            "title": "Source Kind"
+          },
+          "source_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Label"
+          },
+          "detected_spec": {
+            "type": "string",
+            "title": "Detected Spec"
+          },
+          "raw_bytes": {
+            "type": "integer",
+            "title": "Raw Bytes"
+          },
+          "container": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MareContainerSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "integrity": {
+            "$ref": "#/components/schemas/MareIntegritySummary"
+          },
+          "lint": {
+            "$ref": "#/components/schemas/MareLintSummary"
+          },
+          "conversion_warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Conversion Warnings"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/MareFieldCoverage"
+          },
+          "macros": {
+            "$ref": "#/components/schemas/MareMacroSummary"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/MareTokenEstimate"
+          },
+          "card": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Card"
+          },
+          "raw_source": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_kind",
+          "detected_spec",
+          "raw_bytes",
+          "integrity",
+          "lint",
+          "fields",
+          "macros",
+          "tokens",
+          "card"
+        ],
+        "title": "MareInspectionResponse",
+        "description": "Read-only deep inspection report for MARE or TavernCard inputs."
+      },
+      "MareIntegritySummary": {
+        "properties": {
+          "hash_present": {
+            "type": "boolean",
+            "title": "Hash Present"
+          },
+          "hash_valid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Valid"
+          },
+          "hash_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Value"
+          },
+          "hash_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Error"
+          },
+          "signature_present": {
+            "type": "boolean",
+            "title": "Signature Present"
+          },
+          "signature_valid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature Valid"
+          },
+          "key_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Id"
+          },
+          "signature_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signature Error"
+          },
+          "assets_valid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assets Valid"
+          },
+          "asset_errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Asset Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hash_present",
+          "signature_present"
+        ],
+        "title": "MareIntegritySummary",
+        "description": "Integrity hash, signature, and asset hash verification results."
+      },
+      "MareLintSummary": {
+        "properties": {
+          "error_count": {
+            "type": "integer",
+            "title": "Error Count"
+          },
+          "warning_count": {
+            "type": "integer",
+            "title": "Warning Count"
+          },
+          "diagnostics": {
+            "items": {
+              "$ref": "#/components/schemas/MareDiagnostic"
+            },
+            "type": "array",
+            "title": "Diagnostics"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error_count",
+          "warning_count",
+          "diagnostics"
+        ],
+        "title": "MareLintSummary",
+        "description": "Schema and semantic lint counts plus findings."
+      },
+      "MareMacroSummary": {
+        "properties": {
+          "mare_macros": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Mare Macros"
+          },
+          "legacy_macros": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Legacy Macros"
+          }
+        },
+        "type": "object",
+        "title": "MareMacroSummary",
+        "description": "Detected MARE `{macro}` and legacy `{{macro}}` occurrences."
+      },
+      "MarePersonalityTraitInput": {
+        "properties": {
+          "trait": {
+            "type": "string",
+            "title": "Trait"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trait",
+          "detail"
+        ],
+        "title": "MarePersonalityTraitInput",
+        "description": "Structured personality facet."
+      },
+      "MarePngChunkSummary": {
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "title": "Keyword"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "keyword",
+          "bytes"
+        ],
+        "title": "MarePngChunkSummary",
+        "description": "Single tEXt chunk present in a TavernCard PNG."
+      },
+      "MarePronounsInput": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "object": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Object"
+          },
+          "possessive": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possessive"
+          },
+          "reflexive": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reflexive"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject"
+        ],
+        "title": "MarePronounsInput",
+        "description": "Subject/object/possessive pronouns for `{char.pronoun.*}` templates."
+      },
+      "MareTokenEstimate": {
+        "properties": {
+          "description": {
+            "type": "integer",
+            "title": "Description"
+          },
+          "personality": {
+            "type": "integer",
+            "title": "Personality"
+          },
+          "backstory": {
+            "type": "integer",
+            "title": "Backstory"
+          },
+          "behavior_rules": {
+            "type": "integer",
+            "title": "Behavior Rules"
+          },
+          "cast": {
+            "type": "integer",
+            "title": "Cast"
+          },
+          "scenario": {
+            "type": "integer",
+            "title": "Scenario"
+          },
+          "greetings": {
+            "type": "integer",
+            "title": "Greetings"
+          },
+          "dialogue_examples": {
+            "type": "integer",
+            "title": "Dialogue Examples"
+          },
+          "prompt": {
+            "type": "integer",
+            "title": "Prompt"
+          },
+          "lore": {
+            "type": "integer",
+            "title": "Lore"
+          },
+          "total_permanent": {
+            "type": "integer",
+            "title": "Total Permanent"
+          },
+          "total_all": {
+            "type": "integer",
+            "title": "Total All"
+          }
+        },
+        "type": "object",
+        "required": [
+          "description",
+          "personality",
+          "backstory",
+          "behavior_rules",
+          "cast",
+          "scenario",
+          "greetings",
+          "dialogue_examples",
+          "prompt",
+          "lore",
+          "total_permanent",
+          "total_all"
+        ],
+        "title": "MareTokenEstimate",
+        "description": "Approximate per-section token counts (~4 chars/token)."
       },
       "MessageBookmarkUpdate": {
         "properties": {

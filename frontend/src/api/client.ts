@@ -114,3 +114,34 @@ export async function multipartFetch<T>(
   }
   return { data: (await response.json()) as T };
 }
+
+/**
+ * Multipart mutation returning a binary/text download blob plus the filename
+ * parsed from `Content-Disposition` (falls back to `fallbackName`).
+ */
+export async function multipartBlobFetch(
+  path: string,
+  init: { method: string; body: FormData; fallbackName: string; signal?: AbortSignal },
+): Promise<{ data?: { blob: Blob; filename: string }; error?: APIError }> {
+  const baseUrl = import.meta.env.VITE_API_URL || "";
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}${path}`, {
+      method: init.method,
+      body: init.body,
+      signal: init.signal,
+    });
+    reportResponse(response.status);
+  } catch (err) {
+    reportNetworkError();
+    return { error: new APIError(err instanceof Error ? err.message : "Network error", err) };
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => undefined);
+    return { error: extractApiError(body, `Request failed (${response.status})`, response.status) };
+  }
+  const disp = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/i.exec(disp);
+  const filename = match?.[1] ?? init.fallbackName;
+  return { data: { blob: await response.blob(), filename } };
+}
