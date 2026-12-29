@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, final
 from sqlalchemy import Boolean, DateTime, Enum, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.core.persistence.enums import ProviderType
+from src.core.persistence.enums import ProviderCapability, ProviderType
 from src.core.persistence.models._base import BaseModel, StringList
 
 if TYPE_CHECKING:
@@ -33,6 +33,9 @@ class ProviderConfig:
     # name, Ollama uses ``name:tag``. Surfaced in the UI so users know what to type.
     identifier_style: str
     identifier_hint: str
+    capabilities: tuple[ProviderCapability, ...] = (ProviderCapability.TEXT,)
+    image_env_var_name: str | None = None
+    image_base_url: str | None = None
 
 
 PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
@@ -125,6 +128,8 @@ PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
             "Model name from Arli AI's catalog — e.g. Gemma-4-31B-Derestricted or "
             "Qwen3.8-27B-Serenity."
         ),
+        capabilities=(ProviderCapability.TEXT, ProviderCapability.IMAGE),
+        image_env_var_name="ARLI_IMG_API_KEY",
     ),
     ProviderType.CUSTOM: ProviderConfig(
         display_name="Custom",
@@ -184,6 +189,12 @@ class Provider(BaseModel):
         nullable=False,
         comment="Curated allow-list of provider-native model identifiers; empty means show all",
     )
+    capabilities: Mapped[list[str]] = mapped_column(
+        StringList,
+        default=lambda: [ProviderCapability.TEXT.value],
+        nullable=False,
+        comment="Capabilities exposed by this connection (text, image, embedding)",
+    )
 
     model_routes: Mapped[list[ModelRoute]] = relationship(
         back_populates="provider", cascade="all, delete-orphan"
@@ -198,6 +209,18 @@ class Provider(BaseModel):
         return self.get_env_var_name()
 
     @property
+    def image_env_var_name(self) -> str | None:
+        if not self.has_capability(ProviderCapability.IMAGE):
+            return None
+        return self.get_env_var_name_for(ProviderCapability.IMAGE)
+
+    @property
+    def image_api_key_configured(self) -> bool | None:
+        if not self.has_capability(ProviderCapability.IMAGE):
+            return None
+        return self.has_api_key_for(ProviderCapability.IMAGE)
+
+    @property
     def identifier_style(self) -> str:
         return PROVIDER_CONFIGS[self.provider_type].identifier_style
 
@@ -205,29 +228,48 @@ class Provider(BaseModel):
     def identifier_hint(self) -> str:
         return PROVIDER_CONFIGS[self.provider_type].identifier_hint
 
-    def get_api_key(self) -> str | None:
+    def has_capability(self, capability: ProviderCapability) -> bool:
+        declared = self.capabilities or [
+            c.value for c in PROVIDER_CONFIGS[self.provider_type].capabilities
+        ]
+        return capability.value in declared
+
+    def get_env_var_name_for(self, capability: ProviderCapability) -> str | None:
+        if self.provider_type == ProviderType.CUSTOM:
+            return self.api_key_env_var
         config = PROVIDER_CONFIGS[self.provider_type]
-        env_var_name = (
-            self.api_key_env_var
-            if self.provider_type == ProviderType.CUSTOM
-            else config.env_var_name
-        )
+        if capability == ProviderCapability.IMAGE and config.image_env_var_name:
+            return config.image_env_var_name
+        return config.env_var_name
+
+    def get_api_key_for(self, capability: ProviderCapability) -> str | None:
+        env_var_name = self.get_env_var_name_for(capability)
         if not env_var_name:
             return None
         return os.getenv(env_var_name)
 
-    def get_env_var_name(self) -> str | None:
-        if self.provider_type == ProviderType.CUSTOM:
-            return self.api_key_env_var
-        return PROVIDER_CONFIGS[self.provider_type].env_var_name
-
-    def has_api_key(self) -> bool:
+    def has_api_key_for(self, capability: ProviderCapability) -> bool:
         config = PROVIDER_CONFIGS[self.provider_type]
         if not config.requires_api_key:
             return True
-        return self.get_api_key() is not None
+        return self.get_api_key_for(capability) is not None
 
-    def get_base_url(self) -> str:
+    def get_base_url_for(self, capability: ProviderCapability) -> str:
         if self.base_url:
             return self.base_url
-        return PROVIDER_CONFIGS[self.provider_type].default_base_url
+        config = PROVIDER_CONFIGS[self.provider_type]
+        if capability == ProviderCapability.IMAGE and config.image_base_url:
+            return config.image_base_url
+        return config.default_base_url
+
+    def get_api_key(self) -> str | None:
+        return self.get_api_key_for(ProviderCapability.TEXT)
+
+    def get_env_var_name(self) -> str | None:
+        return self.get_env_var_name_for(ProviderCapability.TEXT)
+
+    def has_api_key(self) -> bool:
+        return self.has_api_key_for(ProviderCapability.TEXT)
+
+    def get_base_url(self) -> str:
+        return self.get_base_url_for(ProviderCapability.TEXT)

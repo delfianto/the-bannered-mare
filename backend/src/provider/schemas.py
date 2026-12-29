@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from src.provider.models import ProviderType
+from src.provider.models import ProviderCapability, ProviderType
 
 # A CUSTOM provider's api_key_env_var is resolved with os.getenv() and sent as a
 # Bearer token to its base_url, so it must look like a *credential* variable and
@@ -115,6 +115,10 @@ class ProviderCreate(BaseModel):
         max_length=100,
         description="Environment variable name for API key (required for CUSTOM providers)",
     )
+    capabilities: list[ProviderCapability] | None = Field(
+        default=None,
+        description="Capabilities (CUSTOM providers only; built-in types are predefined)",
+    )
 
     _check_base_url = field_validator("base_url")(_validate_base_url)
     _check_api_key_env_var = field_validator("api_key_env_var")(_validate_api_key_env_var)
@@ -131,6 +135,10 @@ class ProviderUpdate(BaseModel):
         description="Environment variable name for API key (CUSTOM providers only)",
     )
     enabled: bool | None = None
+    capabilities: list[ProviderCapability] | None = Field(
+        default=None,
+        description="Capabilities (CUSTOM providers only)",
+    )
 
     _check_base_url = field_validator("base_url")(_validate_base_url)
     _check_api_key_env_var = field_validator("api_key_env_var")(_validate_api_key_env_var)
@@ -167,10 +175,22 @@ class ProviderResponse(BaseModel):
         default_factory=list,
         description="Curated allow-list of model identifiers; empty means all are shown",
     )
+    capabilities: list[ProviderCapability] = Field(
+        default_factory=lambda: [ProviderCapability.TEXT],
+        description="Service capabilities exposed by this provider (text, image, embedding)",
+    )
 
     # Runtime status fields
     api_key_configured: bool = Field(description="Whether API key is available in environment")
     env_var_name: str | None = Field(description="Expected environment variable name for API key")
+    image_env_var_name: str | None = Field(
+        default=None,
+        description="API key env var used for image generation when supported",
+    )
+    image_api_key_configured: bool | None = Field(
+        default=None,
+        description="Whether the image generation API key is set when supported",
+    )
 
     # Static naming metadata (derived from provider type). A model's identifier
     # scheme depends on its provider — the provider is the route.

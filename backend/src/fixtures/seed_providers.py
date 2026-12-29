@@ -41,17 +41,24 @@ def seed_providers(repo: ProviderRepository) -> None:
 
         existing = repo.find_by_type(provider_type)
 
+        expected_caps = [c.value for c in config.capabilities]
         if not existing:
             provider = Provider(
                 name=config.display_name,
                 provider_type=provider_type,
                 base_url=_initial_base_url(provider_type, config),
                 api_key_env_var=config.env_var_name,
+                capabilities=expected_caps,
                 enabled=True,
             )
             # Create method in BaseRepository usually adds to session
             _ = repo.create(provider)
             logger.info("provider_created", name=config.display_name)
+        elif existing.capabilities != expected_caps:
+            # Built-in capability metadata comes from PROVIDER_CONFIGS; keep
+            # existing rows aligned without touching user-editable host/enabled.
+            existing.capabilities = expected_caps
+            _ = repo.update(existing)
 
     repo.db.commit()
     logger.info("seeding_providers_completed")

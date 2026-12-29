@@ -70,6 +70,43 @@ def test_delete_provider_zero_routes_and_conflict(client: TestClient, db: Sessio
     assert client.delete("/api/providers/does-not-exist").status_code == 404
 
 
+def test_capability_filtering_and_custom_validation(client: TestClient, db: Session) -> None:
+    """Providers filter by capability; built-in capabilities stay locked."""
+    text_only = Provider(name="OpenAI", provider_type=ProviderType.OPENAI, capabilities=["text"])
+    both = Provider(
+        name="Arli AI", provider_type=ProviderType.ARLIAI, capabilities=["text", "image"]
+    )
+    db.add_all([text_only, both])
+    db.commit()
+
+    img_res = client.get("/api/providers?capability=image")
+    assert img_res.status_code == 200
+    assert [item["name"] for item in img_res.json()["items"]] == ["Arli AI"]
+
+    custom = client.post(
+        "/api/providers",
+        json={
+            "name": "Local SD",
+            "provider_type": "custom",
+            "base_url": "http://localhost:7860",
+            "api_key_env_var": "LOCAL_SD_API_KEY",
+            "capabilities": ["image"],
+        },
+    )
+    assert custom.status_code == 201
+    assert custom.json()["capabilities"] == ["image"]
+
+    rejected = client.post(
+        "/api/providers",
+        json={
+            "name": "Bad OpenAI",
+            "provider_type": "openai",
+            "capabilities": ["image"],
+        },
+    )
+    assert rejected.status_code == 422
+
+
 def _make_ollama_provider(db: Session) -> Provider:
     provider = Provider(
         name="Ollama", provider_type=ProviderType.OLLAMA, base_url="http://localhost:11434"

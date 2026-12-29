@@ -55,3 +55,8 @@ def test_falls_back_to_reason_phrase_when_body_not_json() -> None:
     """A non-JSON body doesn't blow up; the reason-phrase message is used."""
     with pytest.raises(ProviderException, match="Provider API error"):
         map_http_error(_status_error(500, text="upstream down"))
+
+
+def test_uses_top_level_message_when_error_key_absent() -> None:
+    with pytest.raises(ProviderException, match="Model not allowed"):
+        map_http_error(_status_error(403, json_body={"message": "Model not allowed"}))

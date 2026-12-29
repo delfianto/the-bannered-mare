@@ -4,7 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from src.core.persistence import NamedRepository
-from src.provider.models import Provider, ProviderType
+from src.provider.models import Provider, ProviderCapability, ProviderType
 
 
 class ProviderRepository(NamedRepository[Provider]):
@@ -13,6 +13,10 @@ class ProviderRepository(NamedRepository[Provider]):
     def __init__(self, db: Session):
         """Initialize Provider repository"""
         super().__init__(db, Provider)
+
+    def find_by_capability(self, capability: ProviderCapability) -> list[Provider]:
+        """Return providers exposing ``capability`` (filtered in Python for SQLite/PG parity)."""
+        return [p for p in self.find_all() if p.has_capability(capability)]
 
     def find_by_type(self, provider_type: str | ProviderType) -> Provider | None:
         """

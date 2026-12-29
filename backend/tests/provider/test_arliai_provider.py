@@ -29,11 +29,23 @@ class TestArliAIProviderConfig:
         assert config.identifier_style == "bare name"
 
     def test_reads_fixed_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from src.core.persistence.enums import ProviderCapability
+
         monkeypatch.setenv("ARLI_TXT_API_KEY", "sk-arli")
-        provider = Provider(name="Arli AI", provider_type=ProviderType.ARLIAI)
+        monkeypatch.setenv("ARLI_IMG_API_KEY", "sk-img")
+        provider = Provider(
+            name="Arli AI",
+            provider_type=ProviderType.ARLIAI,
+            capabilities=[ProviderCapability.TEXT.value, ProviderCapability.IMAGE.value],
+        )
         assert provider.get_env_var_name() == "ARLI_TXT_API_KEY"
         assert provider.get_api_key() == "sk-arli"
         assert provider.has_api_key() is True
+        assert provider.has_capability(ProviderCapability.IMAGE) is True
+        assert provider.get_env_var_name_for(ProviderCapability.IMAGE) == "ARLI_IMG_API_KEY"
+        assert provider.get_api_key_for(ProviderCapability.IMAGE) == "sk-img"
+        assert provider.image_env_var_name == "ARLI_IMG_API_KEY"
+        assert provider.image_api_key_configured is True
 
 
 class TestArliAIAdapter:

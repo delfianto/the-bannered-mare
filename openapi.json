@@ -401,6 +401,26 @@
         "summary": "List Providers",
         "description": "List configured model providers",
         "operationId": "list_providers_api_providers_get",
+        "parameters": [
+          {
+            "name": "capability",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ProviderCapability"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter providers by capability (text, image, embedding)",
+              "title": "Capability"
+            },
+            "description": "Filter providers by capability (text, image, embedding)"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -408,6 +428,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PaginatedResponse_ProviderResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -422,14 +452,14 @@
         "description": "Register a new model provider",
         "operationId": "create_provider_api_providers_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ProviderCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -1572,6 +1602,285 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/providers": {
+      "get": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "List Image Providers",
+        "description": "List providers exposing the image generation capability.",
+        "operationId": "list_image_providers_api_image_gen_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageProvidersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/models": {
+      "get": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "List Models",
+        "description": "List callable image generation models from the selected provider.",
+        "operationId": "list_models_api_image_gen_models_get",
+        "parameters": [
+          {
+            "name": "provider_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Image-capable provider ID; defaults to the first ready provider",
+              "title": "Provider Id"
+            },
+            "description": "Image-capable provider ID; defaults to the first ready provider"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageModelsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/txt2img": {
+      "post": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "Generate Txt2Img",
+        "description": "Generate image(s) from a text prompt.",
+        "operationId": "generate_txt2img_api_image_gen_txt2img_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImageGenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageGenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/img2img": {
+      "post": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "Generate Img2Img",
+        "description": "Generate image(s) from an initial image and text prompt.",
+        "operationId": "generate_img2img_api_image_gen_img2img_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Img2ImgRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageGenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/history": {
+      "get": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "List History",
+        "description": "List saved generated images newest-first.",
+        "operationId": "list_history_api_image_gen_history_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/image-gen/images/{image_id}": {
+      "get": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "Get Image",
+        "description": "Serve a saved generated image.",
+        "operationId": "get_image_api_image_gen_images__image_id__get",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "image-gen"
+        ],
+        "summary": "Delete Image",
+        "description": "Delete a saved generated image and its metadata sidecar.",
+        "operationId": "delete_image_api_image_gen_images__image_id__delete",
+        "parameters": [
+          {
+            "name": "image_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -8490,6 +8799,134 @@
         "title": "Gender",
         "description": "Character gender options"
       },
+      "GeneratedImageItem": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
+          },
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Prompt"
+          },
+          "negative_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompt"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "data_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Base64"
+          }
+        },
+        "type": "object",
+        "required": [
+          "content_type",
+          "model",
+          "prompt",
+          "created_at"
+        ],
+        "title": "GeneratedImageItem",
+        "description": "Metadata (and optional inline bytes) for a single generated image."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8597,6 +9034,668 @@
         ],
         "title": "HttpLogResponse",
         "description": "A single HTTP request audit record"
+      },
+      "ImageGenRequest": {
+        "properties": {
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id",
+            "description": "Image-capable provider ID; defaults to the first ready provider"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model",
+            "description": "Image model identifier"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Prompt",
+            "description": "Positive generation prompt"
+          },
+          "negative_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompt",
+            "description": "Negative prompt"
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "title": "Width",
+            "default": 1024
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "title": "Height",
+            "default": 1024
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "cfg_scale": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfg Scale"
+          },
+          "sampler_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampler Name"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "Negative or null chooses a random seed"
+          },
+          "batch_size": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "default": 1
+          },
+          "clip_skip": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Skip"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "description": "Persist generated images under STORAGE_PATH/generated_images",
+            "default": true
+          },
+          "include_base64": {
+            "type": "boolean",
+            "title": "Include Base64",
+            "description": "Include raw base64 bytes even when saved to disk",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "prompt"
+        ],
+        "title": "ImageGenRequest",
+        "description": "Shared request fields for text-to-image generation."
+      },
+      "ImageGenResponse": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "title": "Provider Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "images": {
+            "items": {
+              "$ref": "#/components/schemas/GeneratedImageItem"
+            },
+            "type": "array",
+            "title": "Images"
+          },
+          "info": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Info"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider",
+          "model",
+          "images"
+        ],
+        "title": "ImageGenResponse",
+        "description": "Response from txt2img or img2img generation."
+      },
+      "ImageHistoryResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GeneratedImageItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ImageHistoryResponse",
+        "description": "Saved generated images ordered newest-first."
+      },
+      "ImageModelDefaults": {
+        "properties": {
+          "sampler_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampler Name"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "cfg_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfg Scale"
+          },
+          "width": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width"
+          },
+          "height": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height"
+          },
+          "batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Size"
+          }
+        },
+        "type": "object",
+        "title": "ImageModelDefaults",
+        "description": "Per-model recommended generation defaults reported by the backend."
+      },
+      "ImageModelInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Type"
+          },
+          "engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine"
+          },
+          "max_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Steps"
+          },
+          "max_batch_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Batch Size"
+          },
+          "max_cfg_scale": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Cfg Scale"
+          },
+          "size_multiple": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Multiple"
+          },
+          "supports_img2img": {
+            "type": "boolean",
+            "title": "Supports Img2Img",
+            "default": true
+          },
+          "supports_inpaint": {
+            "type": "boolean",
+            "title": "Supports Inpaint",
+            "default": false
+          },
+          "recommended_prompt": {
+            "type": "string",
+            "title": "Recommended Prompt",
+            "default": ""
+          },
+          "recommended_negative_prompt": {
+            "type": "string",
+            "title": "Recommended Negative Prompt",
+            "default": ""
+          },
+          "defaults": {
+            "$ref": "#/components/schemas/ImageModelDefaults"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ImageModelInfo",
+        "description": "Metadata for a callable image generation model."
+      },
+      "ImageModelsResponse": {
+        "properties": {
+          "provider_id": {
+            "type": "string",
+            "title": "Provider Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ImageModelInfo"
+            },
+            "type": "array",
+            "title": "Models"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider_id",
+          "provider",
+          "configured",
+          "models"
+        ],
+        "title": "ImageModelsResponse",
+        "description": "Available generation models from the selected image provider."
+      },
+      "ImageProviderSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "provider_type": {
+            "type": "string",
+            "title": "Provider Type"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "env_var_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Env Var Name"
+          },
+          "api_key_configured": {
+            "type": "boolean",
+            "title": "Api Key Configured"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported",
+            "description": "Whether the backend ships an image generation adapter for this provider_type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "provider_type",
+          "base_url",
+          "api_key_configured",
+          "enabled",
+          "supported"
+        ],
+        "title": "ImageProviderSummary",
+        "description": "A provider connection that exposes image generation."
+      },
+      "ImageProvidersResponse": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ImageProviderSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "items"
+        ],
+        "title": "ImageProvidersResponse",
+        "description": "Image-capable providers registered in the unified providers table."
+      },
+      "Img2ImgRequest": {
+        "properties": {
+          "provider_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Id",
+            "description": "Image-capable provider ID; defaults to the first ready provider"
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Model",
+            "description": "Image model identifier"
+          },
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Prompt",
+            "description": "Positive generation prompt"
+          },
+          "negative_prompt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Negative Prompt",
+            "description": "Negative prompt"
+          },
+          "width": {
+            "type": "integer",
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "title": "Width",
+            "default": 1024
+          },
+          "height": {
+            "type": "integer",
+            "maximum": 2048.0,
+            "minimum": 64.0,
+            "title": "Height",
+            "default": 1024
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
+          },
+          "cfg_scale": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 30.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cfg Scale"
+          },
+          "sampler_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sampler Name"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "Negative or null chooses a random seed"
+          },
+          "batch_size": {
+            "type": "integer",
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Batch Size",
+            "default": 1
+          },
+          "clip_skip": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clip Skip"
+          },
+          "save": {
+            "type": "boolean",
+            "title": "Save",
+            "description": "Persist generated images under STORAGE_PATH/generated_images",
+            "default": true
+          },
+          "include_base64": {
+            "type": "boolean",
+            "title": "Include Base64",
+            "description": "Include raw base64 bytes even when saved to disk",
+            "default": false
+          },
+          "init_image_base64": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Init Image Base64",
+            "description": "Base64 image (data URI prefix accepted)"
+          },
+          "denoising_strength": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Denoising Strength",
+            "default": 0.7
+          },
+          "mask_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Base64",
+            "description": "Optional inpainting mask (base64)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "prompt",
+          "init_image_base64"
+        ],
+        "title": "Img2ImgRequest",
+        "description": "Request fields for image-to-image generation."
       },
       "InsertionPosition": {
         "type": "string",
@@ -12746,6 +13845,16 @@
         "title": "PromptTemplateUpdate",
         "description": "Schema for updating a prompt template"
       },
+      "ProviderCapability": {
+        "type": "string",
+        "enum": [
+          "text",
+          "image",
+          "embedding"
+        ],
+        "title": "ProviderCapability",
+        "description": "Service capabilities a provider connection can offer."
+      },
       "ProviderCreate": {
         "properties": {
           "name": {
@@ -12783,6 +13892,21 @@
             ],
             "title": "Api Key Env Var",
             "description": "Environment variable name for API key (required for CUSTOM providers)"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProviderCapability"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities",
+            "description": "Capabilities (CUSTOM providers only; built-in types are predefined)"
           }
         },
         "type": "object",
@@ -12880,6 +14004,14 @@
             "title": "Allowed Models",
             "description": "Curated allow-list of model identifiers; empty means all are shown"
           },
+          "capabilities": {
+            "items": {
+              "$ref": "#/components/schemas/ProviderCapability"
+            },
+            "type": "array",
+            "title": "Capabilities",
+            "description": "Service capabilities exposed by this provider (text, image, embedding)"
+          },
           "api_key_configured": {
             "type": "boolean",
             "title": "Api Key Configured",
@@ -12896,6 +14028,30 @@
             ],
             "title": "Env Var Name",
             "description": "Expected environment variable name for API key"
+          },
+          "image_env_var_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Env Var Name",
+            "description": "API key env var used for image generation when supported"
+          },
+          "image_api_key_configured": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Api Key Configured",
+            "description": "Whether the image generation API key is set when supported"
           },
           "identifier_style": {
             "type": "string",
@@ -12992,6 +14148,21 @@
               }
             ],
             "title": "Enabled"
+          },
+          "capabilities": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProviderCapability"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities",
+            "description": "Capabilities (CUSTOM providers only)"
           }
         },
         "type": "object",

@@ -74,8 +74,9 @@ automatically using your chat ID (or a generated UUID when none is passed).
 Syncing Arli AI pulls your key-scoped models from `/v1/models` and fills in context window,
 vision, reasoning, and quantization metadata from Arli AI's public `/model/all` endpoint.
 `top_a` is stripped automatically before requests are sent because Arli AI's API does not accept
-it. Use your **text** API key (`ARLI_TXT_API_KEY`); Arli AI's separate image key
-(`ARLI_IMG_API_KEY`) is not used yet because The Bannered Mare does not include image generation.
+it. Arli AI registers both `text` (`ARLI_TXT_API_KEY`) and `image` (`ARLI_IMG_API_KEY`)
+capabilities on the same provider entry; `/api/image-gen/*` resolves image-capable providers from
+the unified `providers` table.
 :::
 
 ## Step 2: Sync and add models in the UI

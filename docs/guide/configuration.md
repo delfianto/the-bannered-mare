@@ -29,7 +29,8 @@ API keys are read strictly from server environment variables and never saved to 
 - `GOOGLE_API_KEY`
 - `OPENCODE_ZEN_API_KEY`
 - `OPENCODE_GO_API_KEY`
-- `ARLI_TXT_API_KEY` *(text generation; `ARLI_IMG_API_KEY` is not used yet)*
+- `ARLI_TXT_API_KEY` *(text generation)*
+- `ARLI_IMG_API_KEY` *(image generation via `/api/image-gen/*`)*
 
 Custom OpenAI-compatible providers can point at any environment variable name you configure.
 

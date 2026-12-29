@@ -6,6 +6,7 @@ from src.core.schemas import PaginatedResponse, collection_response
 from src.model.dependencies import ModelServiceDep
 from src.model.schemas import ModelResponse
 from src.provider.dependencies import ProviderModelServiceDep, ProviderServiceDep
+from src.provider.models import ProviderCapability
 from src.provider.schemas import (
     AvailableModelsResponse,
     ModelActionRequest,
@@ -22,9 +23,15 @@ router = APIRouter(prefix="/api/providers", tags=["providers"])
 
 
 @router.get("", response_model=PaginatedResponse[ProviderResponse])
-def list_providers(service: ProviderServiceDep):
+def list_providers(
+    service: ProviderServiceDep,
+    capability: ProviderCapability | None = Query(
+        default=None,
+        description="Filter providers by capability (text, image, embedding)",
+    ),
+):
     """List configured model providers"""
-    return collection_response(service.list_all())
+    return collection_response(service.list_all(capability=capability))
 
 
 @router.post("", response_model=ProviderResponse, status_code=status.HTTP_201_CREATED)
@@ -35,6 +42,7 @@ def create_provider(provider_data: ProviderCreate, service: ProviderServiceDep):
         provider_type=provider_data.provider_type,
         base_url=provider_data.base_url,
         api_key_env_var=provider_data.api_key_env_var,
+        capabilities=provider_data.capabilities,
     )
 
 
@@ -53,6 +61,7 @@ def update_provider(provider_id: str, provider_data: ProviderUpdate, service: Pr
         base_url=provider_data.base_url,
         api_key_env_var=provider_data.api_key_env_var,
         enabled=provider_data.enabled,
+        capabilities=provider_data.capabilities,
     )
 
 

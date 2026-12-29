@@ -134,8 +134,11 @@ export const providers: Provider[] = [
     enabled: true,
     created_at: NOW,
     updated_at: NOW,
+    capabilities: ["text", "image"],
     api_key_configured: true,
     env_var_name: "ARLI_TXT_API_KEY",
+    image_env_var_name: "ARLI_IMG_API_KEY",
+    image_api_key_configured: true,
     identifier_style: "bare name",
     identifier_hint:
       "Model name from Arli AI's catalog — e.g. Gemma-4-31B-Derestricted or Qwen3.8-27B-Serenity.",

@@ -221,6 +221,7 @@ GOOGLE_API_KEY=
 OPENCODE_ZEN_API_KEY=
 OPENCODE_GO_API_KEY=
 ARLI_TXT_API_KEY=
+ARLI_IMG_API_KEY=
 
 # Optional: host-local LLM servers (reached from inside Docker via host.docker.internal).
 # OLLAMA_HOST=http://host.docker.internal:11434

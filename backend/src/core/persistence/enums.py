@@ -27,6 +27,14 @@ class ProviderType(enum.StrEnum):
     CUSTOM = "custom"
 
 
+class ProviderCapability(enum.StrEnum):
+    """Service capabilities a provider connection can offer."""
+
+    TEXT = "text"
+    IMAGE = "image"
+    EMBEDDING = "embedding"
+
+
 class ReasoningMode(enum.StrEnum):
     """Whether a model family reasons, and whether that reasoning can be disabled.
 

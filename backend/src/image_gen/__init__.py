@@ -1,0 +1,1 @@
+"""Image generation vertical slice."""

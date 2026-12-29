@@ -18,6 +18,7 @@ from src.core.persistence.database import (
 from src.core.persistence.enums import (
     InsertionPosition,
     MessageRole,
+    ProviderCapability,
     ProviderType,
     SecondaryLogic,
 )
@@ -92,6 +93,7 @@ __all__ = [
     "TemplateFragment",
     "MessageRole",
     "ProviderType",
+    "ProviderCapability",
     "PROVIDER_CONFIGS",
     "ProviderConfig",
     "DEFAULT_COMPONENT_ORDER",

@@ -168,6 +168,17 @@ class ModelsDevSettings(BaseModel):
     timeout_seconds: float = 5.0
 
 
+class ImageGenSettings(BaseModel):
+    """Runtime defaults for image generation (providers live in the providers table)."""
+
+    enabled: bool = True
+    timeout_seconds: float = 180.0
+    default_width: int = 1024
+    default_height: int = 1024
+    default_steps: int = 20
+    default_cfg_scale: float = 6.0
+
+
 # The shipped placeholder database DSN. Convenient as a local/dev default, but its
 # password is public knowledge — a production deploy that boots against it is
 # effectively unauthenticated, so the production validator on Settings rejects it.
@@ -217,6 +228,7 @@ class Settings(BaseSettings):
     # Local provider auto-detection
     discovery_cache: DiscoveryCacheSettings = DiscoveryCacheSettings()
     models_dev: ModelsDevSettings = ModelsDevSettings()
+    image_gen: ImageGenSettings = ImageGenSettings()
     ollama_host: str | None = Field(
         default=None, description="Initial base URL for the seeded Ollama provider"
     )

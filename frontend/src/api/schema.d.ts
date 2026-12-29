@@ -488,6 +488,130 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/image-gen/providers": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Image Providers
+     * @description List providers exposing the image generation capability.
+     */
+    get: operations["list_image_providers_api_image_gen_providers_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/image-gen/models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Models
+     * @description List callable image generation models from the selected provider.
+     */
+    get: operations["list_models_api_image_gen_models_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/image-gen/txt2img": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Generate Txt2Img
+     * @description Generate image(s) from a text prompt.
+     */
+    post: operations["generate_txt2img_api_image_gen_txt2img_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/image-gen/img2img": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Generate Img2Img
+     * @description Generate image(s) from an initial image and text prompt.
+     */
+    post: operations["generate_img2img_api_image_gen_img2img_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/image-gen/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List History
+     * @description List saved generated images newest-first.
+     */
+    get: operations["list_history_api_image_gen_history_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/image-gen/images/{image_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Image
+     * @description Serve a saved generated image.
+     */
+    get: operations["get_image_api_image_gen_images__image_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Image
+     * @description Delete a saved generated image and its metadata sidecar.
+     */
+    delete: operations["delete_image_api_image_gen_images__image_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/characters": {
     parameters: {
       query?: never;
@@ -2820,6 +2944,38 @@ export interface components {
      * @enum {string}
      */
     Gender: "male" | "female" | "non-binary" | "others";
+    /**
+     * GeneratedImageItem
+     * @description Metadata (and optional inline bytes) for a single generated image.
+     */
+    GeneratedImageItem: {
+      /** Id */
+      id?: string | null;
+      /** Url */
+      url?: string | null;
+      /** Content Type */
+      content_type: string;
+      /** Width */
+      width?: number | null;
+      /** Height */
+      height?: number | null;
+      /** Seed */
+      seed?: number | null;
+      /** Provider Id */
+      provider_id?: string | null;
+      /** Provider */
+      provider?: string | null;
+      /** Model */
+      model: string;
+      /** Prompt */
+      prompt: string;
+      /** Negative Prompt */
+      negative_prompt?: string | null;
+      /** Created At */
+      created_at: string;
+      /** Data Base64 */
+      data_base64?: string | null;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -2859,6 +3015,289 @@ export interface components {
       response_body: {
         [key: string]: unknown;
       } | null;
+    };
+    /**
+     * ImageGenRequest
+     * @description Shared request fields for text-to-image generation.
+     */
+    ImageGenRequest: {
+      /**
+       * Provider Id
+       * @description Image-capable provider ID; defaults to the first ready provider
+       */
+      provider_id?: string | null;
+      /**
+       * Model
+       * @description Image model identifier
+       */
+      model: string;
+      /**
+       * Prompt
+       * @description Positive generation prompt
+       */
+      prompt: string;
+      /**
+       * Negative Prompt
+       * @description Negative prompt
+       */
+      negative_prompt?: string | null;
+      /**
+       * Width
+       * @default 1024
+       */
+      width: number;
+      /**
+       * Height
+       * @default 1024
+       */
+      height: number;
+      /** Steps */
+      steps?: number | null;
+      /** Cfg Scale */
+      cfg_scale?: number | null;
+      /** Sampler Name */
+      sampler_name?: string | null;
+      /**
+       * Seed
+       * @description Negative or null chooses a random seed
+       */
+      seed?: number | null;
+      /**
+       * Batch Size
+       * @default 1
+       */
+      batch_size: number;
+      /** Clip Skip */
+      clip_skip?: number | null;
+      /**
+       * Save
+       * @description Persist generated images under STORAGE_PATH/generated_images
+       * @default true
+       */
+      save: boolean;
+      /**
+       * Include Base64
+       * @description Include raw base64 bytes even when saved to disk
+       * @default false
+       */
+      include_base64: boolean;
+    };
+    /**
+     * ImageGenResponse
+     * @description Response from txt2img or img2img generation.
+     */
+    ImageGenResponse: {
+      /** Provider Id */
+      provider_id: string;
+      /** Provider */
+      provider: string;
+      /** Model */
+      model: string;
+      /** Images */
+      images: components["schemas"]["GeneratedImageItem"][];
+      /** Info */
+      info?: {
+        [key: string]: unknown;
+      } | null;
+    };
+    /**
+     * ImageHistoryResponse
+     * @description Saved generated images ordered newest-first.
+     */
+    ImageHistoryResponse: {
+      /** Items */
+      items: components["schemas"]["GeneratedImageItem"][];
+    };
+    /**
+     * ImageModelDefaults
+     * @description Per-model recommended generation defaults reported by the backend.
+     */
+    ImageModelDefaults: {
+      /** Sampler Name */
+      sampler_name?: string | null;
+      /** Steps */
+      steps?: number | null;
+      /** Cfg Scale */
+      cfg_scale?: number | null;
+      /** Width */
+      width?: number | null;
+      /** Height */
+      height?: number | null;
+      /** Batch Size */
+      batch_size?: number | null;
+    };
+    /**
+     * ImageModelInfo
+     * @description Metadata for a callable image generation model.
+     */
+    ImageModelInfo: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Model Type */
+      model_type?: string | null;
+      /** Engine */
+      engine?: string | null;
+      /** Max Steps */
+      max_steps?: number | null;
+      /** Max Batch Size */
+      max_batch_size?: number | null;
+      /** Max Cfg Scale */
+      max_cfg_scale?: number | null;
+      /** Size Multiple */
+      size_multiple?: number | null;
+      /**
+       * Supports Img2Img
+       * @default true
+       */
+      supports_img2img: boolean;
+      /**
+       * Supports Inpaint
+       * @default false
+       */
+      supports_inpaint: boolean;
+      /**
+       * Recommended Prompt
+       * @default
+       */
+      recommended_prompt: string;
+      /**
+       * Recommended Negative Prompt
+       * @default
+       */
+      recommended_negative_prompt: string;
+      defaults?: components["schemas"]["ImageModelDefaults"];
+    };
+    /**
+     * ImageModelsResponse
+     * @description Available generation models from the selected image provider.
+     */
+    ImageModelsResponse: {
+      /** Provider Id */
+      provider_id: string;
+      /** Provider */
+      provider: string;
+      /** Configured */
+      configured: boolean;
+      /** Models */
+      models: components["schemas"]["ImageModelInfo"][];
+    };
+    /**
+     * ImageProviderSummary
+     * @description A provider connection that exposes image generation.
+     */
+    ImageProviderSummary: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Provider Type */
+      provider_type: string;
+      /** Base Url */
+      base_url: string;
+      /** Env Var Name */
+      env_var_name?: string | null;
+      /** Api Key Configured */
+      api_key_configured: boolean;
+      /** Enabled */
+      enabled: boolean;
+      /**
+       * Supported
+       * @description Whether the backend ships an image generation adapter for this provider_type
+       */
+      supported: boolean;
+    };
+    /**
+     * ImageProvidersResponse
+     * @description Image-capable providers registered in the unified providers table.
+     */
+    ImageProvidersResponse: {
+      /** Enabled */
+      enabled: boolean;
+      /** Items */
+      items: components["schemas"]["ImageProviderSummary"][];
+    };
+    /**
+     * Img2ImgRequest
+     * @description Request fields for image-to-image generation.
+     */
+    Img2ImgRequest: {
+      /**
+       * Provider Id
+       * @description Image-capable provider ID; defaults to the first ready provider
+       */
+      provider_id?: string | null;
+      /**
+       * Model
+       * @description Image model identifier
+       */
+      model: string;
+      /**
+       * Prompt
+       * @description Positive generation prompt
+       */
+      prompt: string;
+      /**
+       * Negative Prompt
+       * @description Negative prompt
+       */
+      negative_prompt?: string | null;
+      /**
+       * Width
+       * @default 1024
+       */
+      width: number;
+      /**
+       * Height
+       * @default 1024
+       */
+      height: number;
+      /** Steps */
+      steps?: number | null;
+      /** Cfg Scale */
+      cfg_scale?: number | null;
+      /** Sampler Name */
+      sampler_name?: string | null;
+      /**
+       * Seed
+       * @description Negative or null chooses a random seed
+       */
+      seed?: number | null;
+      /**
+       * Batch Size
+       * @default 1
+       */
+      batch_size: number;
+      /** Clip Skip */
+      clip_skip?: number | null;
+      /**
+       * Save
+       * @description Persist generated images under STORAGE_PATH/generated_images
+       * @default true
+       */
+      save: boolean;
+      /**
+       * Include Base64
+       * @description Include raw base64 bytes even when saved to disk
+       * @default false
+       */
+      include_base64: boolean;
+      /**
+       * Init Image Base64
+       * @description Base64 image (data URI prefix accepted)
+       */
+      init_image_base64: string;
+      /**
+       * Denoising Strength
+       * @default 0.7
+       */
+      denoising_strength: number;
+      /**
+       * Mask Base64
+       * @description Optional inpainting mask (base64)
+       */
+      mask_base64?: string | null;
     };
     /**
      * InsertionPosition
@@ -4553,6 +4992,12 @@ export interface components {
       max_history_tokens?: number | null;
     };
     /**
+     * ProviderCapability
+     * @description Service capabilities a provider connection can offer.
+     * @enum {string}
+     */
+    ProviderCapability: "text" | "image" | "embedding";
+    /**
      * ProviderCreate
      * @description Schema for creating a new provider
      */
@@ -4574,6 +5019,11 @@ export interface components {
        * @description Environment variable name for API key (required for CUSTOM providers)
        */
       api_key_env_var?: string | null;
+      /**
+       * Capabilities
+       * @description Capabilities (CUSTOM providers only; built-in types are predefined)
+       */
+      capabilities?: components["schemas"]["ProviderCapability"][] | null;
     };
     /**
      * ProviderFlagsUpdate
@@ -4626,6 +5076,11 @@ export interface components {
        */
       allowed_models?: string[];
       /**
+       * Capabilities
+       * @description Service capabilities exposed by this provider (text, image, embedding)
+       */
+      capabilities?: components["schemas"]["ProviderCapability"][];
+      /**
        * Api Key Configured
        * @description Whether API key is available in environment
        */
@@ -4635,6 +5090,16 @@ export interface components {
        * @description Expected environment variable name for API key
        */
       env_var_name: string | null;
+      /**
+       * Image Env Var Name
+       * @description API key env var used for image generation when supported
+       */
+      image_env_var_name?: string | null;
+      /**
+       * Image Api Key Configured
+       * @description Whether the image generation API key is set when supported
+       */
+      image_api_key_configured?: boolean | null;
       /**
        * Identifier Style
        * @description Short label for this provider's model-identifier scheme (e.g. vendor/model)
@@ -4679,6 +5144,11 @@ export interface components {
       api_key_env_var?: string | null;
       /** Enabled */
       enabled?: boolean | null;
+      /**
+       * Capabilities
+       * @description Capabilities (CUSTOM providers only)
+       */
+      capabilities?: components["schemas"]["ProviderCapability"][] | null;
     };
     /**
      * RAGSearchRequest
@@ -5091,7 +5561,10 @@ export interface operations {
   };
   list_providers_api_providers_get: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description Filter providers by capability (text, image, embedding) */
+        capability?: components["schemas"]["ProviderCapability"] | null;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -5105,6 +5578,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["PaginatedResponse_ProviderResponse_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -5876,6 +6358,215 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["ModelResponse"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_image_providers_api_image_gen_providers_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageProvidersResponse"];
+        };
+      };
+    };
+  };
+  list_models_api_image_gen_models_get: {
+    parameters: {
+      query?: {
+        /** @description Image-capable provider ID; defaults to the first ready provider */
+        provider_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageModelsResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  generate_txt2img_api_image_gen_txt2img_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ImageGenRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageGenResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  generate_img2img_api_image_gen_img2img_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Img2ImgRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageGenResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_history_api_image_gen_history_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ImageHistoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_image_api_image_gen_images__image_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        image_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_image_api_image_gen_images__image_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        image_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       /** @description Validation Error */
       422: {

@@ -305,6 +305,7 @@ def ensure_storage_directories() -> None:
     directories = [
         os.path.join(settings.storage_path, "characters"),
         os.path.join(settings.storage_path, "personas"),
+        os.path.join(settings.storage_path, "generated_images"),
         os.path.join(settings.storage_path, "temp"),
     ]
     for directory in directories:

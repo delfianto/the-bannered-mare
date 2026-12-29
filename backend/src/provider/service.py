@@ -11,12 +11,12 @@ from src.core.base_service import BaseCrudService, apply_update
 from src.core.exceptions import ConflictError, ValidationError
 from src.core.logging import get_logger
 from src.core.persistence import UnitOfWork
-from src.provider.models import Provider, ProviderType
+from src.provider.models import PROVIDER_CONFIGS, Provider, ProviderCapability, ProviderType
 from src.provider.repository import ProviderRepository
 
 logger = get_logger(__name__)
 
-_EDITABLE = {"name", "base_url", "api_key_env_var", "enabled"}
+_EDITABLE = {"name", "base_url", "api_key_env_var", "enabled", "capabilities"}
 
 
 class ProviderService(BaseCrudService[Provider, ProviderRepository]):
@@ -26,8 +26,10 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
         # Fallback keeps direct `ProviderService(...)` construction (tests) valid.
         super().__init__(provider_repo, uow or UnitOfWork(provider_repo.db), "Provider")
 
-    def list_all(self) -> list[Provider]:
-        """List all providers (insertion order)."""
+    def list_all(self, capability: ProviderCapability | None = None) -> list[Provider]:
+        """List all providers, optionally filtered by capability."""
+        if capability is not None:
+            return self.repo.find_by_capability(capability)
         return self.repo.find_all()
 
     def create(
@@ -36,6 +38,7 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
         provider_type: ProviderType,
         base_url: str | None = None,
         api_key_env_var: str | None = None,
+        capabilities: list[ProviderCapability] | None = None,
     ) -> Provider:
         """Create a new provider"""
         if provider_type == ProviderType.CUSTOM:
@@ -51,11 +54,20 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
             if not base_url:
                 raise ValidationError("Custom providers must specify base_url")
 
-        elif api_key_env_var:
-            raise ValidationError(
-                f"Cannot specify api_key_env_var for {provider_type.value} provider. "
-                f"This provider uses predefined environment variable"
-            )
+            resolved_capabilities = [c.value for c in (capabilities or [ProviderCapability.TEXT])]
+
+        else:
+            if api_key_env_var:
+                raise ValidationError(
+                    f"Cannot specify api_key_env_var for {provider_type.value} provider. "
+                    f"This provider uses predefined environment variable"
+                )
+            if capabilities is not None:
+                raise ValidationError(
+                    f"Cannot specify capabilities for {provider_type.value} provider. "
+                    "Built-in providers use predefined capabilities."
+                )
+            resolved_capabilities = [c.value for c in PROVIDER_CONFIGS[provider_type].capabilities]
 
         existing = self.repo.find_by_name(name)
         if existing:
@@ -66,6 +78,7 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
             provider_type=provider_type,
             base_url=base_url,
             api_key_env_var=api_key_env_var,
+            capabilities=resolved_capabilities,
         )
 
         created = self.repo.create(provider)
@@ -87,6 +100,7 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
         base_url: str | None = None,
         api_key_env_var: str | None = None,
         enabled: bool | None = None,
+        capabilities: list[ProviderCapability] | None = None,
     ) -> Provider:
         """Update provider"""
         provider = self.get_by_id(provider_id)
@@ -104,11 +118,18 @@ class ProviderService(BaseCrudService[Provider, ProviderRepository]):
                     "underscores (e.g., MY_CUSTOM_API_KEY)"
                 )
 
+        if capabilities is not None and provider.provider_type != ProviderType.CUSTOM:
+            raise ValidationError(
+                f"Cannot update capabilities for {provider.provider_type.value} provider. "
+                "Built-in providers use predefined capabilities."
+            )
+
         patch = {
             "name": name,
             "base_url": base_url,
             "api_key_env_var": api_key_env_var,
             "enabled": enabled,
+            "capabilities": [c.value for c in capabilities] if capabilities is not None else None,
         }
         apply_update(provider, {k: v for k, v in patch.items() if v is not None}, _EDITABLE)
 
