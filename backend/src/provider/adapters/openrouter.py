@@ -12,6 +12,43 @@ def _to_cached_block(text: str) -> list[dict[str, Any]]:
     return [{"type": "text", "text": text, "cache_control": _CACHE_CONTROL}]
 
 
+def _translate_openrouter_params(parameters: dict[str, Any]) -> dict[str, Any]:
+    """Translate native provider parameter names to OpenRouter equivalents."""
+    # Registry parameters use the native provider's names. Translate the
+    # output budget and effort when the same model takes an OpenRouter route.
+    translated = dict(parameters)
+    if "max_output_tokens" in translated:
+        translated.setdefault("max_tokens", translated["max_output_tokens"])
+    if "effort" in translated:
+        translated.setdefault("reasoning_effort", translated["effort"])
+    if "thinking_level" in translated:
+        translated.setdefault("reasoning_effort", translated["thinking_level"])
+    thinking = translated.get("thinking")
+    if isinstance(thinking, dict) and thinking.get("type") == "disabled":
+        translated.pop("reasoning_effort", None)
+    return translated
+
+
+def _apply_anthropic_cache_breakpoints(payload: dict[str, Any], model: str) -> None:
+    """Attach Anthropic prompt-cache breakpoints on system scaffolding and history tail."""
+    if not model.startswith("anthropic/"):
+        return
+
+    msgs = payload["messages"]
+    if not msgs:
+        return
+
+    for msg in msgs:
+        if msg.get("role") == "system" and isinstance(msg.get("content"), str):
+            msg["content"] = _to_cached_block(msg["content"])
+            break
+
+    # Skip if the last message is the same system message we just marked.
+    last = msgs[-1]
+    if isinstance(last.get("content"), str):
+        last["content"] = _to_cached_block(last["content"])
+
+
 class OpenRouterAdapter(OpenAIAdapter):
     """Adapter for OpenRouter's OpenAI-compatible ``/chat/completions`` endpoint.
 
@@ -45,37 +82,7 @@ class OpenRouterAdapter(OpenAIAdapter):
         parameters: dict[str, Any],
         minimize_reasoning: bool = False,
     ) -> dict[str, Any]:
-        # Registry parameters use the native provider's names. Translate the
-        # output budget and effort when the same model takes an OpenRouter route.
-        translated = dict(parameters)
-        if "max_output_tokens" in translated:
-            translated.setdefault("max_tokens", translated["max_output_tokens"])
-        if "effort" in translated:
-            translated.setdefault("reasoning_effort", translated["effort"])
-        if "thinking_level" in translated:
-            translated.setdefault("reasoning_effort", translated["thinking_level"])
-        thinking = translated.get("thinking")
-        if isinstance(thinking, dict) and thinking.get("type") == "disabled":
-            translated.pop("reasoning_effort", None)
+        translated = _translate_openrouter_params(parameters)
         payload = super().build_payload(messages, model, stream, translated, minimize_reasoning)
-
-        if not model.startswith("anthropic/"):
-            return payload
-
-        msgs = payload["messages"]
-        if not msgs:
-            return payload
-
-        # First system message → cached scaffolding breakpoint.
-        for msg in msgs:
-            if msg.get("role") == "system" and isinstance(msg.get("content"), str):
-                msg["content"] = _to_cached_block(msg["content"])
-                break
-
-        # Last message → history-tail breakpoint. Skip if it's the same as the
-        # system message we just marked (single-message edge case).
-        last = msgs[-1]
-        if isinstance(last.get("content"), str):
-            last["content"] = _to_cached_block(last["content"])
-
+        _apply_anthropic_cache_breakpoints(payload, model)
         return payload
