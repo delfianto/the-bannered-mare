@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from src.provider.adapters.base import (
+from src.provider.text.adapters.base import (
     CompletionResponse,
     ProviderAdapter,
     StreamChunk,

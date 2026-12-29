@@ -8,11 +8,11 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from src.core.persistence.enums import ProviderCapability, ProviderType
 from src.core.persistence.models.provider import Provider
-from src.image_gen.adapters.base import RawImageResult
 from src.image_gen.dependencies import get_image_gen_service
 from src.image_gen.schemas import ImageModelInfo
 from src.image_gen.service import ImageGenService
 from src.main import app
+from src.provider.image.adapters.base import RawImageResult
 
 
 def _png_bytes(width: int = 32, height: int = 24) -> bytes:

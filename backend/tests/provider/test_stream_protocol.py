@@ -21,8 +21,8 @@ from src.core.exceptions import ProviderException, ProviderStreamInterruptedErro
 from src.core.persistence.enums import ProviderType
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
-from src.provider.gateway import ProviderGateway
 from src.provider.models import Provider
+from src.provider.text.gateway import ProviderGateway
 
 
 class _ByteStream(httpx.AsyncByteStream):

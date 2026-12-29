@@ -9,7 +9,7 @@ from typing import Any
 from unittest.mock import MagicMock
 
 from src.core.persistence.enums import ReasoningMode
-from src.provider.parameters import resolve_effective_parameters, should_minimize_reasoning
+from src.provider.text.parameters import resolve_effective_parameters, should_minimize_reasoning
 
 
 def _registry(parameters: dict[str, Any], capabilities: Any) -> Any:

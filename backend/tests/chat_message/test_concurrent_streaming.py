@@ -21,7 +21,7 @@ from src.chat_session.models import Chat
 from src.core.persistence import get_async_db, get_db
 from src.main import app
 from src.provider import Provider
-from src.provider.adapters import StreamChunk
+from src.provider.text.adapters import StreamChunk
 from src.rag.dependencies import get_retrieval_service
 
 _CONCURRENCY = 10

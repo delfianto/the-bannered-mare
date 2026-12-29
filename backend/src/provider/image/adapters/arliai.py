@@ -13,13 +13,13 @@ from src.core.logging import get_logger
 from src.core.persistence.enums import ProviderCapability
 from src.core.persistence.models.provider import Provider
 from src.core.utils.provider_http import map_http_error, strip_v1_suffix
-from src.image_gen.adapters.base import RawImageResult
 from src.image_gen.schemas import (
     ImageGenRequest,
     ImageModelDefaults,
     ImageModelInfo,
     Img2ImgRequest,
 )
+from src.provider.image.adapters.base import RawImageResult
 
 logger = get_logger(__name__)
 

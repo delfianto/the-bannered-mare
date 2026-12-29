@@ -11,7 +11,7 @@ from src.provider import (
     ProviderRepository,
     ProviderType,
 )
-from src.provider.model_cache import ModelListCache
+from src.provider.text.model_cache import ModelListCache
 
 
 class _FakeDiscoveryClient:
@@ -77,9 +77,9 @@ class TestProviderModelService:
         db.commit()
         db.refresh(provider)
 
-        import src.provider.model_service
+        import src.provider.text.model_service
 
-        monkeypatch.setattr(src.provider.model_service, "get_discovery_client", lambda x: None)
+        monkeypatch.setattr(src.provider.text.model_service, "get_discovery_client", lambda x: None)
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
         with pytest.raises(BanneredMareException) as exc_info:
@@ -98,7 +98,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -123,7 +123,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -145,7 +145,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -161,7 +161,7 @@ class TestProviderModelService:
         provider = self._make_ollama_provider(db)
         fake_client = _FakeDiscoveryClient(models=[])
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -180,7 +180,7 @@ class TestProviderModelService:
         provider = self._make_ollama_provider(db)
         fake_client = _FakeDiscoveryClient(models=[])
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
         monkeypatch.setattr(settings.discovery_cache, "enabled", False)
 
@@ -195,7 +195,7 @@ class TestProviderModelService:
         provider = self._make_ollama_provider(db)
         fake_client = _FakeDiscoveryClient(error=httpx.ConnectError("connection refused"))
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -209,7 +209,7 @@ class TestProviderModelService:
         provider = self._make_ollama_provider(db)
         fake_client = _FakeDiscoveryClient(models=[])
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -227,7 +227,7 @@ class TestProviderModelService:
         provider = self._make_ollama_provider(db)
         fake_client = _FakeDiscoveryClient(models=[])
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -255,7 +255,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -274,7 +274,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -299,7 +299,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -319,7 +319,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -337,7 +337,7 @@ class TestProviderModelService:
         ]
         fake_client = _FakeDiscoveryClient(models=many)
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -356,7 +356,7 @@ class TestProviderModelService:
             ]
         )
         monkeypatch.setattr(
-            "src.provider.model_service.get_discovery_client", lambda _t: fake_client
+            "src.provider.text.model_service.get_discovery_client", lambda _t: fake_client
         )
 
         service = ProviderModelService(ProviderRepository(db), ModelListCache())

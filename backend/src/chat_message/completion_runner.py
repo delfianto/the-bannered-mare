@@ -25,8 +25,8 @@ from src.core.exceptions import (
 from src.core.logging.logger_config import get_logger
 from src.core.tokenization import Tokenizer
 from src.core.utils.reasoning import parse_reasoning_tags
-from src.provider.adapters.base import StreamChunk, TokenUsage
-from src.provider.completion_outcome import CompletionOutcome
+from src.provider.text.adapters.base import StreamChunk, TokenUsage
+from src.provider.text.completion_outcome import CompletionOutcome
 
 logger = get_logger(__name__)
 

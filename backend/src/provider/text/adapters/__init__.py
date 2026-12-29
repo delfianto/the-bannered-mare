@@ -1,20 +1,20 @@
 """Provider adapter registry."""
 
 from src.core.persistence.enums import ProviderType
-from src.provider.adapters.anthropic import AnthropicAdapter
-from src.provider.adapters.arliai import ArliAIAdapter
-from src.provider.adapters.base import (
+from src.provider.text.adapters.anthropic import AnthropicAdapter
+from src.provider.text.adapters.arliai import ArliAIAdapter
+from src.provider.text.adapters.base import (
     CompletionResponse,
     ProviderAdapter,
     StreamChunk,
     TokenUsage,
 )
-from src.provider.adapters.gemini import GeminiAdapter
-from src.provider.adapters.lmstudio import LMStudioAdapter
-from src.provider.adapters.ollama import OllamaAdapter
-from src.provider.adapters.openai import OpenAIAdapter
-from src.provider.adapters.opencode import OpenCodeGoAdapter
-from src.provider.adapters.openrouter import OpenRouterAdapter
+from src.provider.text.adapters.gemini import GeminiAdapter
+from src.provider.text.adapters.lmstudio import LMStudioAdapter
+from src.provider.text.adapters.ollama import OllamaAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.opencode import OpenCodeGoAdapter
+from src.provider.text.adapters.openrouter import OpenRouterAdapter
 
 _REGISTRY: dict[ProviderType, type[ProviderAdapter]] = {
     ProviderType.OPENAI: OpenAIAdapter,

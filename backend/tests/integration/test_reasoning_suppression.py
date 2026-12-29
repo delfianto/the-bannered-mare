@@ -15,8 +15,8 @@ import os
 import httpx
 import pytest
 from src.core.persistence.enums import ProviderType, ReasoningMode
-from src.provider.adapters.lmstudio import strip_v1_suffix
-from src.provider.gateway import ProviderGateway
+from src.core.utils.provider_http import strip_v1_suffix
+from src.provider.text.gateway import ProviderGateway
 
 from tests.integration.conftest import (
     _lmstudio_host,

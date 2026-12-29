@@ -17,15 +17,7 @@ from src.core.exceptions import ProviderException, ValidationError
 from src.core.logging import get_logger
 from src.core.persistence import UnitOfWork
 from src.core.persistence.base_model import utc_now
-from src.provider.discovery import get_discovery_client
-from src.provider.discovery_filters import (
-    apply_allow_list,
-    dedupe_preserving_order,
-    filter_blacklisted,
-)
-from src.provider.model_cache import ModelListCache
 from src.provider.models import Provider, ProviderType
-from src.provider.models_dev import get_models_dev_catalog
 from src.provider.repository import ProviderRepository
 from src.provider.schemas import (
     AvailableModelsResponse,
@@ -33,6 +25,14 @@ from src.provider.schemas import (
     ModelActionResponse,
     ModelSearchResponse,
 )
+from src.provider.text.discovery import get_discovery_client
+from src.provider.text.discovery_filters import (
+    apply_allow_list,
+    dedupe_preserving_order,
+    filter_blacklisted,
+)
+from src.provider.text.model_cache import ModelListCache
+from src.provider.text.models_dev import get_models_dev_catalog
 
 logger = get_logger(__name__)
 

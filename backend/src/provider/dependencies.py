@@ -5,10 +5,10 @@ from typing import Annotated
 from fastapi import Depends
 
 from src.core.persistence import DbSession
-from src.provider.model_cache import ModelListCache, get_model_list_cache
-from src.provider.model_service import ProviderModelService
 from src.provider.repository import ProviderRepository
 from src.provider.service import ProviderService
+from src.provider.text.model_cache import ModelListCache, get_model_list_cache
+from src.provider.text.model_service import ProviderModelService
 
 
 def get_provider_repository(db: DbSession) -> ProviderRepository:

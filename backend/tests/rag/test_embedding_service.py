@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 from src.core.config import EmbeddingSettings
-from src.rag.embedding_service import BATCH_SIZE, EmbeddingService
+from src.provider.embedding.embedding_service import BATCH_SIZE, EmbeddingService
 
 
 # These providers/models don't use EmbeddingGemma's prompt prefixes, so the helpers
@@ -73,7 +73,9 @@ async def test_embed_ollama():
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client):
+    with patch(
+        "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+    ):
         result = await service.embed_documents(["hello", "world"])
 
     assert result == embeddings
@@ -103,7 +105,9 @@ async def test_embed_openai(monkeypatch):
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client):
+    with patch(
+        "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+    ):
         result = await service.embed_documents(["hello", "world"])
 
     assert result == [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]
@@ -131,7 +135,9 @@ async def test_embed_llamacpp_applies_embeddinggemma_prefixes():
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client):
+    with patch(
+        "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+    ):
         doc_result = await service.embed_documents(["the dragon guards the keep"])
         query_result = await service.embed_query("who guards the keep?")
 
@@ -163,7 +169,9 @@ async def test_embed_huggingface():
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client):
+    with patch(
+        "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+    ):
         result = await service.embed_documents(["hello", "world"])
 
     assert result == embeddings
@@ -200,7 +208,9 @@ async def test_embed_batching():
     mock_client.__aenter__ = AsyncMock(return_value=mock_client)
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
-    with patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client):
+    with patch(
+        "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+    ):
         result = await service.embed_documents(texts)
 
     assert call_count == 2
@@ -221,7 +231,9 @@ async def test_embed_error_handling():
     mock_client.__aexit__ = AsyncMock(return_value=False)
 
     with (
-        patch("src.rag.embedding_service.httpx.AsyncClient", return_value=mock_client),
+        patch(
+            "src.provider.embedding.embedding_service.httpx.AsyncClient", return_value=mock_client
+        ),
         pytest.raises(httpx.HTTPStatusError),
     ):
         await service.embed_documents(["fail"])

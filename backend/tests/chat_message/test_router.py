@@ -28,7 +28,7 @@ from src.core.persistence import get_db
 from src.core.persistence.models import MessageAlternative
 from src.main import app
 from src.provider import Provider
-from src.provider.adapters import CompletionResponse, TokenUsage
+from src.provider.text.adapters import CompletionResponse, TokenUsage
 
 
 @asynccontextmanager

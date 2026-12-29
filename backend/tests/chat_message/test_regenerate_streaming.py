@@ -10,7 +10,7 @@ from src.chat_session.models import Chat
 from src.core.persistence import get_db
 from src.main import app
 from src.provider import Provider
-from src.provider.adapters import StreamChunk
+from src.provider.text.adapters import StreamChunk
 
 
 @pytest.mark.asyncio

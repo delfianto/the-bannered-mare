@@ -4,8 +4,8 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from src.provider.adapters import CompletionResponse
-from src.provider.gateway import ProviderGateway
+from src.provider.text.adapters import CompletionResponse
+from src.provider.text.gateway import ProviderGateway
 
 
 @pytest.fixture

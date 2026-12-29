@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 from src.core.config import RerankSettings
-from src.rag.rerank_service import RerankService
+from src.provider.embedding.rerank_service import RerankService
 
 
 def _mock_response(json_data: Any, status_code: int = 200) -> MagicMock:
@@ -37,7 +37,7 @@ async def test_rerank_reorders_and_caps_top_n():
     ranked = [{"index": 2, "score": 0.9}, {"index": 0, "score": 0.5}, {"index": 1, "score": 0.1}]
     mock_client = _client(_mock_response(ranked))
 
-    with patch("src.rag.rerank_service.httpx.AsyncClient", return_value=mock_client):
+    with patch("src.provider.embedding.rerank_service.httpx.AsyncClient", return_value=mock_client):
         ranked = await service.rerank("who guards the keep?", ["a", "b", "c"], top_n=2)
 
     assert ranked == [(2, 0.9), (0, 0.5)]  # (index, score), best-first, capped at top_n
@@ -51,7 +51,7 @@ async def test_rerank_reorders_and_caps_top_n():
 @pytest.mark.asyncio
 async def test_rerank_empty_texts_makes_no_call():
     service = RerankService(RerankSettings())
-    with patch("src.rag.rerank_service.httpx.AsyncClient") as mock_cls:
+    with patch("src.provider.embedding.rerank_service.httpx.AsyncClient") as mock_cls:
         ranked = await service.rerank("q", [], top_n=5)
     assert ranked == []
     mock_cls.assert_not_called()
@@ -64,7 +64,7 @@ async def test_rerank_propagates_http_error():
     mock_client = _client(_mock_response({}, status_code=500))
 
     with (
-        patch("src.rag.rerank_service.httpx.AsyncClient", return_value=mock_client),
+        patch("src.provider.embedding.rerank_service.httpx.AsyncClient", return_value=mock_client),
         pytest.raises(httpx.HTTPStatusError),
     ):
         await service.rerank("q", ["a", "b"], top_n=5)

@@ -2,8 +2,8 @@
 
 from typing import Any
 
-from src.provider.adapters.lmstudio import strip_v1_suffix
-from src.provider.adapters.openai import OpenAIAdapter
+from src.core.utils.provider_http import strip_v1_suffix
+from src.provider.text.adapters.openai import OpenAIAdapter
 
 
 class ArliAIAdapter(OpenAIAdapter):

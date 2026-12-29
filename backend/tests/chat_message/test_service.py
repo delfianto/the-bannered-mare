@@ -21,7 +21,7 @@ from src.core.persistence.enums import ProviderType
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
 from src.provider import Provider
-from src.provider.adapters import CompletionResponse, StreamChunk, TokenUsage
+from src.provider.text.adapters import CompletionResponse, StreamChunk, TokenUsage
 
 
 class TestChatMessageService:

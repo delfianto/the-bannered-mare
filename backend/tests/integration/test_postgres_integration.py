@@ -27,7 +27,7 @@ from src.core.persistence.models import (
     Provider,
 )
 from src.fixtures.service import seed_database
-from src.rag.embedding_service import EmbeddingService
+from src.provider.embedding.embedding_service import EmbeddingService
 from src.rag.indexing import active_embedding_config
 from src.rag.models import DataBankEntry
 from src.rag.repository_async import AsyncEmbeddingRepository

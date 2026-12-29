@@ -11,7 +11,7 @@ from src.core.exceptions import (
     ProviderInvalidRequestError,
     ProviderRateLimitError,
 )
-from src.provider.http_errors import map_http_error
+from src.core.utils.provider_http import map_http_error
 
 _NO_JSON = object()
 

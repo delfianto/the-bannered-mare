@@ -1,6 +1,6 @@
 """Ollama adapter — extends OpenAI-compatible adapter with local-server defaults."""
 
-from src.provider.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
 
 
 class OllamaAdapter(OpenAIAdapter):

@@ -5,12 +5,12 @@ import hashlib
 from src.core.config import settings
 from src.core.logging.logger_config import get_logger
 from src.core.persistence import AsyncUnitOfWork, gen_id
+from src.provider.embedding.embedding_service import EmbeddingService
+from src.provider.embedding.rerank_service import RerankService
 from src.rag.chunker import chunk_text
-from src.rag.embedding_service import EmbeddingService
 from src.rag.indexing import active_embedding_config, embedding_config_key
 from src.rag.models import Embedding
 from src.rag.repository_async import AsyncEmbeddingRepository
-from src.rag.rerank_service import RerankService
 from src.rag.schemas import RetrievedChunk
 
 logger = get_logger(__name__)

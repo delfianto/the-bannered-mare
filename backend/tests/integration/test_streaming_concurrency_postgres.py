@@ -33,7 +33,7 @@ from src.core.persistence.models import (
     Provider,
 )
 from src.main import app
-from src.provider.adapters.base import StreamChunk
+from src.provider.text.adapters.base import StreamChunk
 from src.rag.dependencies import get_retrieval_service
 
 pytestmark = [pytest.mark.postgres, pytest.mark.integration]

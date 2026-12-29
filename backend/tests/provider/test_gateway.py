@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 from src.core.exceptions import ProviderAuthError, ProviderRateLimitError, ProviderTimeoutError
-from src.provider.adapters import CompletionResponse, TokenUsage
-from src.provider.gateway import ProviderGateway
+from src.provider.text.adapters import CompletionResponse, TokenUsage
+from src.provider.text.gateway import ProviderGateway
 
 
 @pytest.fixture

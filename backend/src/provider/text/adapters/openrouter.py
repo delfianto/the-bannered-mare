@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from src.provider.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
 
 _CACHE_CONTROL: dict[str, str] = {"type": "ephemeral"}
 

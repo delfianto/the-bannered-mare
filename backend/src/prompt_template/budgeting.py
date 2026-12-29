@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from src.core.exceptions import ValidationError
 from src.core.tokenization import Tokenizer, narrative_digest
 from src.core.tokenization.base import _ARRAY_OVERHEAD, _REPLY_PRIMING  # pyright: ignore[reportPrivateUsage]
-from src.provider.parameters import resolve_effective_parameters
+from src.provider.text.parameters import resolve_effective_parameters
 
 if TYPE_CHECKING:
     from src.chat_message.snapshot import ChatSnapshot, MessageSnapshot

@@ -1,6 +1,6 @@
 """Tests for the provider-agnostic completion-outcome classifier."""
 
-from src.provider.completion_outcome import CompletionOutcome, classify_completion
+from src.provider.text.completion_outcome import CompletionOutcome, classify_completion
 
 
 def test_content_present_is_usable() -> None:

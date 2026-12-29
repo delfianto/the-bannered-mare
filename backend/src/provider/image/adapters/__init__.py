@@ -3,8 +3,8 @@
 from src.core.exceptions import ValidationError
 from src.core.persistence.enums import ProviderType
 from src.core.persistence.models.provider import Provider
-from src.image_gen.adapters.arliai import ArliAIImageAdapter
-from src.image_gen.adapters.base import ImageGenAdapter, RawImageResult
+from src.provider.image.adapters.arliai import ArliAIImageAdapter
+from src.provider.image.adapters.base import ImageGenAdapter, RawImageResult
 
 _REGISTRY: dict[ProviderType, type[ArliAIImageAdapter]] = {
     ProviderType.ARLIAI: ArliAIImageAdapter,

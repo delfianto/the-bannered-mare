@@ -7,7 +7,7 @@ Run with: pytest tests/integration/ -v
 """
 
 import pytest
-from src.provider.adapters import CompletionResponse, StreamChunk
+from src.provider.text.adapters import CompletionResponse, StreamChunk
 
 from tests.integration.conftest import (
     SIMPLE_MESSAGES,

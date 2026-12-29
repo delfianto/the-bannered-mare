@@ -3,7 +3,7 @@
 from unittest.mock import MagicMock, patch
 
 from src.core.persistence.enums import ProviderType
-from src.provider.discovery import (
+from src.provider.text.discovery import (
     AnthropicDiscoveryClient,
     GoogleDiscoveryClient,
     LMStudioDiscoveryClient,

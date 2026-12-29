@@ -19,9 +19,9 @@ from src.core.exceptions import (
     ProviderTimeoutError,
 )
 from src.core.logging.logger_config import get_logger
-from src.provider.adapters.base import TokenUsage
-from src.provider.completion_outcome import CompletionOutcome, classify_completion
-from src.provider.gateway import ProviderGateway
+from src.provider.text.adapters.base import TokenUsage
+from src.provider.text.completion_outcome import CompletionOutcome, classify_completion
+from src.provider.text.gateway import ProviderGateway
 
 logger = get_logger(__name__)
 

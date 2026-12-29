@@ -13,7 +13,7 @@ import httpx
 
 from src.core.logging import get_logger
 from src.core.persistence.enums import ProviderType
-from src.provider.adapters.lmstudio import strip_v1_suffix
+from src.core.utils.provider_http import strip_v1_suffix
 from src.provider.schemas import DiscoveredModel
 
 logger = get_logger(__name__)

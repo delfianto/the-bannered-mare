@@ -1,14 +1,14 @@
 """Unit tests for provider adapters — pure data transformation, no mocking needed."""
 
 from src.core.persistence.enums import ProviderType
-from src.provider.adapters import get_adapter
-from src.provider.adapters.anthropic import AnthropicAdapter
-from src.provider.adapters.base import TokenUsage
-from src.provider.adapters.gemini import GeminiAdapter
-from src.provider.adapters.lmstudio import LMStudioAdapter, strip_v1_suffix
-from src.provider.adapters.ollama import OllamaAdapter
-from src.provider.adapters.openai import OpenAIAdapter
-from src.provider.adapters.openrouter import OpenRouterAdapter
+from src.provider.text.adapters import get_adapter
+from src.provider.text.adapters.anthropic import AnthropicAdapter
+from src.provider.text.adapters.base import TokenUsage
+from src.provider.text.adapters.gemini import GeminiAdapter
+from src.provider.text.adapters.lmstudio import LMStudioAdapter, strip_v1_suffix
+from src.provider.text.adapters.ollama import OllamaAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.openrouter import OpenRouterAdapter
 
 
 class TestTokenUsage:

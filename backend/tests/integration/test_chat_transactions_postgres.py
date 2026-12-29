@@ -39,7 +39,7 @@ from src.lore.repository import LoreEntryRepository, LoreRepository
 from src.lore.service import LoreService
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
-from src.provider.adapters.base import CompletionResponse, StreamChunk, TokenUsage
+from src.provider.text.adapters.base import CompletionResponse, StreamChunk, TokenUsage
 
 pytestmark = [pytest.mark.postgres, pytest.mark.integration]
 

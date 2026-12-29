@@ -3,7 +3,7 @@
 from typing import Any
 from urllib.parse import urlencode
 
-from src.provider.adapters.base import (
+from src.provider.text.adapters.base import (
     CompletionResponse,
     ProviderAdapter,
     StreamChunk,

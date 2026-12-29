@@ -4,12 +4,12 @@ from unittest.mock import MagicMock, patch
 
 import httpx
 import pytest
-from src.provider.adapters import get_adapter
-from src.provider.adapters.arliai import ArliAIAdapter
-from src.provider.adapters.openai import OpenAIAdapter
-from src.provider.discovery import ArliAIDiscoveryClient, get_discovery_client
-from src.provider.gateway import ProviderGateway
 from src.provider.models import PROVIDER_CONFIGS, Provider, ProviderType
+from src.provider.text.adapters import get_adapter
+from src.provider.text.adapters.arliai import ArliAIAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
+from src.provider.text.discovery import ArliAIDiscoveryClient, get_discovery_client
+from src.provider.text.gateway import ProviderGateway
 
 
 def _mock_response(json_data: object) -> MagicMock:
@@ -150,7 +150,7 @@ class TestArliAIDiscoveryClient:
             ]
         )
 
-        with patch("src.provider.discovery.httpx.Client") as mock_client_cls:
+        with patch("src.provider.text.discovery.httpx.Client") as mock_client_cls:
             mock_get = mock_client_cls.return_value.__enter__.return_value.get
             mock_get.side_effect = [v1_resp, all_resp]
             models = ArliAIDiscoveryClient().list_models("https://api.arliai.com/v1", "sk-arli")
@@ -180,7 +180,7 @@ class TestArliAIDiscoveryClient:
 
     def test_falls_back_when_model_all_fails(self) -> None:
         v1_resp = _mock_response({"data": [{"id": "Gemma-4-31B-Serenity-v1.1"}]})
-        with patch("src.provider.discovery.httpx.Client") as mock_client_cls:
+        with patch("src.provider.text.discovery.httpx.Client") as mock_client_cls:
             mock_get = mock_client_cls.return_value.__enter__.return_value.get
             mock_get.side_effect = [v1_resp, httpx.ConnectError("catalog unavailable")]
             models = ArliAIDiscoveryClient().list_models("https://api.arliai.com/v1", "sk-arli")
@@ -203,7 +203,7 @@ class TestArliAIDiscoveryClient:
                 }
             ]
         )
-        with patch("src.provider.discovery.httpx.Client") as mock_client_cls:
+        with patch("src.provider.text.discovery.httpx.Client") as mock_client_cls:
             mock_get = mock_client_cls.return_value.__enter__.return_value.get
             mock_get.side_effect = [v1_resp, all_resp]
             models = ArliAIDiscoveryClient().list_models("https://api.arliai.com/v1", "sk-arli")

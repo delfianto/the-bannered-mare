@@ -13,7 +13,7 @@ from src.core.exceptions import ProviderException
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
 from src.provider import Provider
-from src.provider.adapters import CompletionResponse, StreamChunk, TokenUsage
+from src.provider.text.adapters import CompletionResponse, StreamChunk, TokenUsage
 
 
 async def _make_chat(session: AsyncSession, character_id: str, model_id: str) -> Chat:

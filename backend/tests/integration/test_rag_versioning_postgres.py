@@ -36,8 +36,8 @@ from src.core.persistence.models import (
 )
 from src.prompt_template.prompt_builder import PromptBuilder
 from src.prompt_template.repository import PromptTemplateRepository
-from src.provider.adapters.base import StreamChunk
-from src.rag.embedding_service import EmbeddingService
+from src.provider.embedding.embedding_service import EmbeddingService
+from src.provider.text.adapters.base import StreamChunk
 from src.rag.indexing import active_embedding_config, flush_index_tasks
 from src.rag.repository import DataBankRepository
 from src.rag.repository_async import AsyncEmbeddingRepository

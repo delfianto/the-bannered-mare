@@ -7,11 +7,11 @@ client; they differ only in default base URL and the fixed API-key env var.
 import uuid
 
 import pytest
-from src.provider.adapters import get_adapter
-from src.provider.adapters.openai import OpenAIAdapter
-from src.provider.adapters.opencode import OpenCodeGoAdapter
-from src.provider.gateway import ProviderGateway
 from src.provider.models import PROVIDER_CONFIGS, Provider, ProviderType
+from src.provider.text.adapters import get_adapter
+from src.provider.text.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.opencode import OpenCodeGoAdapter
+from src.provider.text.gateway import ProviderGateway
 
 
 class TestOpenCodeProviderConfig:

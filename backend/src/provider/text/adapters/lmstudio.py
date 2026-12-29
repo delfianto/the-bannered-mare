@@ -1,7 +1,7 @@
 """LM Studio adapter — OpenAI-compatible local server (default port 1234)."""
 
 from src.core.utils.provider_http import strip_v1_suffix
-from src.provider.adapters.openai import OpenAIAdapter
+from src.provider.text.adapters.openai import OpenAIAdapter
 
 __all__ = ["LMStudioAdapter", "strip_v1_suffix"]
 

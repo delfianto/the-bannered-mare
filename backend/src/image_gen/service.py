@@ -17,8 +17,6 @@ from src.core.exceptions import NotFoundError, ValidationError
 from src.core.logging import get_logger
 from src.core.persistence.enums import ProviderCapability
 from src.core.persistence.models.provider import Provider
-from src.image_gen.adapters import get_image_adapter, supports_image_generation
-from src.image_gen.adapters.base import ImageGenAdapter, RawImageResult
 from src.image_gen.schemas import (
     GeneratedImageItem,
     ImageGenRequest,
@@ -29,6 +27,8 @@ from src.image_gen.schemas import (
     ImageProviderSummary,
     Img2ImgRequest,
 )
+from src.provider.image.adapters import get_image_adapter, supports_image_generation
+from src.provider.image.adapters.base import ImageGenAdapter, RawImageResult
 
 logger = get_logger(__name__)
 

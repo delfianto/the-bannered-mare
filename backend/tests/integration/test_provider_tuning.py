@@ -5,8 +5,8 @@ import os
 import pytest
 from src.core.persistence.enums import ProviderType
 from src.model.capabilities import resolve_capabilities
-from src.provider.adapters import CompletionResponse
-from src.provider.gateway import ProviderGateway
+from src.provider.text.adapters import CompletionResponse
+from src.provider.text.gateway import ProviderGateway
 
 from tests.integration.conftest import (
     _make_model,

@@ -19,12 +19,12 @@ from src.core.exceptions import (
     ProviderStreamInterruptedError,
     ProviderTimeoutError,
 )
+from src.core.utils.provider_http import map_http_error
 from src.model.models import ModelRegistry
-from src.provider.adapters import CompletionResponse, StreamChunk, get_adapter
-from src.provider.adapters.base import ProviderAdapter
-from src.provider.http_errors import map_http_error
 from src.provider.models import Provider
-from src.provider.parameters import resolve_effective_parameters, should_minimize_reasoning
+from src.provider.text.adapters import CompletionResponse, StreamChunk, get_adapter
+from src.provider.text.adapters.base import ProviderAdapter
+from src.provider.text.parameters import resolve_effective_parameters, should_minimize_reasoning
 
 if TYPE_CHECKING:
     from src.chat_message.snapshot import ModelSnapshot, ProviderSnapshot

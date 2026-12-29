@@ -9,13 +9,13 @@ from src.core.config import settings
 from src.core.persistence.enums import ProviderType
 from src.model.availability import is_route_chain_enabled, route_availability_error
 from src.model.models import ModelRegistry, ModelRoute
-from src.provider.discovery import OpenRouterDiscoveryClient
-from src.provider.model_cache import ModelListCache
-from src.provider.model_service import ProviderModelService
 from src.provider.models import Provider
-from src.provider.models_dev import ModelsDevCatalog
 from src.provider.repository import ProviderRepository
 from src.provider.schemas import DiscoveredModel
+from src.provider.text.discovery import OpenRouterDiscoveryClient
+from src.provider.text.model_cache import ModelListCache
+from src.provider.text.model_service import ProviderModelService
+from src.provider.text.models_dev import ModelsDevCatalog
 
 
 def test_openrouter_discovery_preserves_rich_metadata() -> None:
@@ -35,7 +35,7 @@ def test_openrouter_discovery_preserves_rich_metadata() -> None:
     mock_resp.json.return_value = payload
     mock_resp.raise_for_status.return_value = None
 
-    with patch("src.provider.discovery.httpx.Client") as mock_client_cls:
+    with patch("src.provider.text.discovery.httpx.Client") as mock_client_cls:
         mock_client_cls.return_value.__enter__.return_value.get.return_value = mock_resp
         models = OpenRouterDiscoveryClient().list_models("https://openrouter.ai/api/v1", "sk-or")
 
@@ -73,7 +73,7 @@ def test_models_dev_catalog_caches_and_survives_offline_errors(tmp_path: Path, m
     mock_resp.json.return_value = payload
     mock_resp.raise_for_status.return_value = None
 
-    with patch("src.provider.models_dev.httpx.Client") as mock_client_cls:
+    with patch("src.provider.text.models_dev.httpx.Client") as mock_client_cls:
         mock_client_cls.return_value.__enter__.return_value.get.return_value = mock_resp
         hit = catalog.lookup(ProviderType.OPENAI, "gpt-5.6")
 
@@ -86,7 +86,9 @@ def test_models_dev_catalog_caches_and_survives_offline_errors(tmp_path: Path, m
 
     # Fresh instance hydrates from disk even when network fails.
     offline_catalog = ModelsDevCatalog(cache_path)
-    with patch("src.provider.models_dev.httpx.Client", side_effect=httpx.ConnectError("offline")):
+    with patch(
+        "src.provider.text.models_dev.httpx.Client", side_effect=httpx.ConnectError("offline")
+    ):
         offline_hit = offline_catalog.lookup(ProviderType.OPENAI, "gpt-5.6")
     assert offline_hit is not None and offline_hit.context_window == 400_000
 
@@ -119,7 +121,7 @@ def test_live_sync_marks_vanished_routes_unavailable_without_deleting(
 
     live = [DiscoveredModel(identifier="kept", display_name="Kept", state="loaded")]
     monkeypatch.setattr(
-        "src.provider.model_service.get_discovery_client",
+        "src.provider.text.model_service.get_discovery_client",
         lambda _t: type("_C", (), {"list_models": lambda self, base_url, api_key=None: live})(),
     )
     svc = ProviderModelService(ProviderRepository(db), ModelListCache())
@@ -140,7 +142,7 @@ def test_live_sync_marks_vanished_routes_unavailable_without_deleting(
     # Model reappearing upstream restores availability automatically.
     reappeared = [*live, DiscoveredModel(identifier="gone", display_name="Gone", state="loaded")]
     monkeypatch.setattr(
-        "src.provider.model_service.get_discovery_client",
+        "src.provider.text.model_service.get_discovery_client",
         lambda _t: type(
             "_C", (), {"list_models": lambda self, base_url, api_key=None: reappeared}
         )(),
@@ -155,7 +157,7 @@ def test_live_sync_marks_vanished_routes_unavailable_without_deleting(
 def test_models_dev_lookup_supports_custom_bare_ids(tmp_path) -> None:
     import json
 
-    from src.provider.models_dev import ModelsDevCatalog
+    from src.provider.text.models_dev import ModelsDevCatalog
 
     cache_file = tmp_path / "models_dev.json"
     cache_file.write_text(

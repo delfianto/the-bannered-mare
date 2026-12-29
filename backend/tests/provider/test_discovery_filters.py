@@ -1,11 +1,11 @@
 """Unit tests for the pure discovery filters (no service/repo/provider needed)."""
 
-from src.provider.discovery_filters import (
+from src.provider.schemas import DiscoveredModel
+from src.provider.text.discovery_filters import (
     apply_allow_list,
     dedupe_preserving_order,
     filter_blacklisted,
 )
-from src.provider.schemas import DiscoveredModel
 
 
 def _models(*identifiers: str) -> list[DiscoveredModel]:

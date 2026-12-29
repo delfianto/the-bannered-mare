@@ -1,7 +1,3 @@
-from src.provider.discovery import ModelDiscoveryClient, get_discovery_client
-from src.provider.gateway import ProviderGateway
-from src.provider.model_cache import ModelListCache, get_model_list_cache
-from src.provider.model_service import ProviderModelService
 from src.provider.models import PROVIDER_CONFIGS, Provider, ProviderConfig, ProviderType
 from src.provider.repository import ProviderRepository
 from src.provider.schemas import (
@@ -14,6 +10,10 @@ from src.provider.schemas import (
     ProviderUpdate,
 )
 from src.provider.service import ProviderService
+from src.provider.text.discovery import ModelDiscoveryClient, get_discovery_client
+from src.provider.text.gateway import ProviderGateway
+from src.provider.text.model_cache import ModelListCache, get_model_list_cache
+from src.provider.text.model_service import ProviderModelService
 
 __all__ = [
     "Provider",

@@ -8,7 +8,7 @@ from src.chat_session.models import Chat
 from src.core.exceptions import ValidationError
 from src.model.availability import route_availability_error
 from src.model.models import ModelRegistry, ModelRoute
-from src.provider.gateway import ProviderGateway
+from src.provider.text.gateway import ProviderGateway
 
 if TYPE_CHECKING:
     from src.chat_message.snapshot import ChatSnapshot, ModelSnapshot, RouteSnapshot

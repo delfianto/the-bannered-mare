@@ -11,9 +11,9 @@ from PIL import Image
 from src.core.exceptions import ProviderException, ValidationError
 from src.core.persistence.enums import ProviderCapability, ProviderType
 from src.core.persistence.models.provider import Provider
-from src.image_gen.adapters import get_image_adapter, supports_image_generation
-from src.image_gen.adapters.arliai import ArliAIImageAdapter
 from src.image_gen.schemas import ImageGenRequest, Img2ImgRequest
+from src.provider.image.adapters import get_image_adapter, supports_image_generation
+from src.provider.image.adapters.arliai import ArliAIImageAdapter
 
 
 def _arliai_provider() -> Provider:
@@ -81,7 +81,7 @@ def test_list_models_filters_utility_types_and_parses_defaults(
         },
     ]
 
-    with patch("src.image_gen.adapters.arliai.httpx.Client") as mock_client_cls:
+    with patch("src.provider.image.adapters.arliai.httpx.Client") as mock_client_cls:
         mock_get = mock_client_cls.return_value.__enter__.return_value.get
         mock_get.return_value = _mock_response(payload)
         models = ArliAIImageAdapter(_arliai_provider()).list_models()
@@ -117,7 +117,7 @@ def test_txt2img_builds_sd_payload_and_decodes_images(monkeypatch: pytest.Monkey
         "info": json.dumps({"seed": 42, "all_seeds": [42]}),
     }
 
-    with patch("src.image_gen.adapters.arliai.httpx.Client") as mock_client_cls:
+    with patch("src.provider.image.adapters.arliai.httpx.Client") as mock_client_cls:
         mock_post = mock_client_cls.return_value.__enter__.return_value.post
         mock_post.return_value = _mock_response(resp_body)
         res = ArliAIImageAdapter(_arliai_provider()).txt2img(
@@ -155,7 +155,7 @@ def test_img2img_strips_data_uri_prefixes(monkeypatch: pytest.MonkeyPatch) -> No
     monkeypatch.setenv("ARLI_IMG_API_KEY", "sk-img")
     raw_b64 = base64.b64encode(_png_bytes()).decode("ascii")
 
-    with patch("src.image_gen.adapters.arliai.httpx.Client") as mock_client_cls:
+    with patch("src.provider.image.adapters.arliai.httpx.Client") as mock_client_cls:
         mock_post = mock_client_cls.return_value.__enter__.return_value.post
         mock_post.return_value = _mock_response({"images": [raw_b64]})
         ArliAIImageAdapter(_arliai_provider()).img2img(
@@ -180,13 +180,13 @@ def test_txt2img_handles_empty_or_unreachable(monkeypatch: pytest.MonkeyPatch) -
     adapter = ArliAIImageAdapter(_arliai_provider())
     req = ImageGenRequest(model="FLUX.2-klein-4B", prompt="hi")
 
-    with patch("src.image_gen.adapters.arliai.httpx.Client") as mock_client_cls:
+    with patch("src.provider.image.adapters.arliai.httpx.Client") as mock_client_cls:
         mock_post = mock_client_cls.return_value.__enter__.return_value.post
         mock_post.return_value = _mock_response({"images": []})
         with pytest.raises(ProviderException, match="no images"):
             adapter.txt2img(req)
 
-    with patch("src.image_gen.adapters.arliai.httpx.Client") as mock_client_cls:
+    with patch("src.provider.image.adapters.arliai.httpx.Client") as mock_client_cls:
         mock_post = mock_client_cls.return_value.__enter__.return_value.post
         mock_post.side_effect = httpx.ConnectError("down")
         with pytest.raises(ProviderException, match="Could not reach"):

@@ -6,10 +6,10 @@ from fastapi import Depends
 
 from src.core.config import settings
 from src.core.persistence import AsyncDbSession, DbSession
-from src.rag.embedding_service import EmbeddingService
+from src.provider.embedding.embedding_service import EmbeddingService
+from src.provider.embedding.rerank_service import RerankService
 from src.rag.repository import DataBankRepository
 from src.rag.repository_async import AsyncEmbeddingRepository
-from src.rag.rerank_service import RerankService
 from src.rag.retrieval_service import RetrievalService
 from src.rag.service import DataBankService
 from src.rag.write_service import DataBankWriteService

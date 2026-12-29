@@ -26,8 +26,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import NullPool
 from src.core.persistence.database import get_async_db_url
 from src.core.persistence.enums import ProviderType, ReasoningMode
-from src.provider.adapters.lmstudio import strip_v1_suffix
-from src.provider.gateway import ProviderGateway
+from src.core.utils.provider_http import strip_v1_suffix
+from src.provider.text.gateway import ProviderGateway
 
 # Integration tests read provider keys from .env. The per-provider skip markers
 # (has_*_key) evaluate os.environ at import time, so .env must be loaded before

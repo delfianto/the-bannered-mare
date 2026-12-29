@@ -107,8 +107,8 @@ def test_get_model_not_found(client: TestClient) -> None:
 def test_create_model_auto_enriches_capabilities_from_discovery(
     client: TestClient, db_session: Session, monkeypatch
 ) -> None:
-    from src.provider.model_service import ProviderModelService
     from src.provider.schemas import DiscoveredModel
+    from src.provider.text.model_service import ProviderModelService
 
     provider = _lmstudio_provider(db_session)
     discovered = DiscoveredModel(
