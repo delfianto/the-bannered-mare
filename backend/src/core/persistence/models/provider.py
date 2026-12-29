@@ -117,7 +117,7 @@ PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
     ),
     ProviderType.ARLIAI: ProviderConfig(
         display_name="Arli AI",
-        env_var_name="ARLIAI_API_KEY",
+        env_var_name="ARLI_TXT_API_KEY",
         default_base_url="https://api.arliai.com/v1",
         requires_api_key=True,
         identifier_style="bare name",

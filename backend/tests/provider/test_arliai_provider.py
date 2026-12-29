@@ -23,15 +23,15 @@ class TestArliAIProviderConfig:
     def test_config_metadata(self) -> None:
         config = PROVIDER_CONFIGS[ProviderType.ARLIAI]
         assert config.display_name == "Arli AI"
-        assert config.env_var_name == "ARLIAI_API_KEY"
+        assert config.env_var_name == "ARLI_TXT_API_KEY"
         assert config.default_base_url == "https://api.arliai.com/v1"
         assert config.requires_api_key is True
         assert config.identifier_style == "bare name"
 
     def test_reads_fixed_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ARLIAI_API_KEY", "sk-arli")
+        monkeypatch.setenv("ARLI_TXT_API_KEY", "sk-arli")
         provider = Provider(name="Arli AI", provider_type=ProviderType.ARLIAI)
-        assert provider.get_env_var_name() == "ARLIAI_API_KEY"
+        assert provider.get_env_var_name() == "ARLI_TXT_API_KEY"
         assert provider.get_api_key() == "sk-arli"
         assert provider.has_api_key() is True
 
@@ -88,7 +88,7 @@ class TestArliAIAdapter:
         assert "reasoning" not in payload
 
     def test_gateway_prepares_bearer_auth(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        monkeypatch.setenv("ARLIAI_API_KEY", "sk-arli")
+        monkeypatch.setenv("ARLI_TXT_API_KEY", "sk-arli")
         provider = Provider(name="Arli AI", provider_type=ProviderType.ARLIAI)
         model = MagicMock()
         model.parameters = {}

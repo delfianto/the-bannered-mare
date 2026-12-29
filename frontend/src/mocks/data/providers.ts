@@ -135,7 +135,7 @@ export const providers: Provider[] = [
     created_at: NOW,
     updated_at: NOW,
     api_key_configured: true,
-    env_var_name: "ARLIAI_API_KEY",
+    env_var_name: "ARLI_TXT_API_KEY",
     identifier_style: "bare name",
     identifier_hint:
       "Model name from Arli AI's catalog — e.g. Gemma-4-31B-Derestricted or Qwen3.8-27B-Serenity.",
