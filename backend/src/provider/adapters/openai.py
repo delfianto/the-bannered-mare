@@ -200,6 +200,21 @@ class OpenAIAdapter(ProviderAdapter):
             return TokenUsage(cache_read_tokens=cr, cache_creation_tokens=cc)
         return None
 
+    @staticmethod
+    def _parse_choice_delta(choice: dict[str, Any], usage: TokenUsage | None) -> StreamChunk | None:
+        delta = choice.get("delta") or {}
+        finish_reason = choice.get("finish_reason")
+        content = delta.get("content")
+        reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+        if content is None and reasoning is None and finish_reason is None and usage is None:
+            return None
+        return StreamChunk(
+            content=content,
+            reasoning=reasoning,
+            finish_reason=finish_reason,
+            usage=usage,
+        )
+
     def parse_stream_line(self, line: str) -> StreamChunk | None:
         if not line.startswith("data: "):
             return None
@@ -219,18 +234,4 @@ class OpenAIAdapter(ProviderAdapter):
         if not choices or not isinstance(choices[0], dict):
             return StreamChunk(usage=usage) if usage is not None else None
 
-        choice = choices[0]
-        delta = choice.get("delta") or {}
-        finish_reason = choice.get("finish_reason")
-        content = delta.get("content")
-        reasoning = delta.get("reasoning_content") or delta.get("reasoning")
-
-        if content is None and reasoning is None and finish_reason is None and usage is None:
-            return None
-
-        return StreamChunk(
-            content=content,
-            reasoning=reasoning,
-            finish_reason=finish_reason,
-            usage=usage,
-        )
+        return self._parse_choice_delta(choices[0], usage)
