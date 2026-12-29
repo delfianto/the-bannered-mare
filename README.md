@@ -4,6 +4,9 @@ An AI-powered platform for local roleplay sessions, inspired by [SillyTavern](ht
 
 📖 **Documentation site:** https://delfianto.github.io/the-bannered-mare/ (source in [`docs/`](docs/))
 
+> [!WARNING]
+> While The Bannered Mare is already somewhat feature-complete, it is still under heavy development. Because of that, there is no Docker image or published build yet — running it currently requires building from source — and breaking changes should be expected.
+
 This is a monorepo containing both halves of the application:
 
 | Directory | What it is | Docs |
