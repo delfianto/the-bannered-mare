@@ -1494,4 +1494,28 @@ export const discoveredModelsByProvider: Record<string, DiscoveredModel[]> = {
       max_context_length: 131072,
     },
   ],
+  "prov-arliai": [
+    {
+      identifier: "Gemma-4-31B-Derestricted",
+      display_name: "Gemma-4-31B-Derestricted",
+      state: "loaded",
+      size_bytes: null,
+      quantization: "r128 on FP8",
+      max_context_length: 262144,
+      supports_vision: true,
+      supports_reasoning: true,
+      metadata_source: "arliai",
+    },
+    {
+      identifier: "Qwen3.8-27B-Serenity",
+      display_name: "Qwen3.8-27B-Serenity",
+      state: "loaded",
+      size_bytes: null,
+      quantization: "r128 on INT8",
+      max_context_length: 262144,
+      supports_vision: true,
+      supports_reasoning: true,
+      metadata_source: "arliai",
+    },
+  ],
 };

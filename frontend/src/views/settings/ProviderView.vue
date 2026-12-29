@@ -87,6 +87,13 @@ const providerIcons: Record<string, string> = {
   custom: otherIcon,
 };
 
+const providerLucideIcons: Record<string, string> = {
+  lmstudio: "i-lucide-cpu",
+  opencode: "i-lucide-server",
+  opencode_go: "i-lucide-zap",
+  arliai: "i-lucide-flame",
+};
+
 function getIcon(providerType: string): string {
   return providerIcons[providerType] || otherIcon;
 }
@@ -215,7 +222,13 @@ async function handleSave() {
             <!-- Provider type badge -->
             <div class="mb-5 flex items-center gap-3">
               <div class="flex size-10 items-center justify-center rounded-lg bg-base-300 p-2">
+                <AppIcon
+                  v-if="providerLucideIcons[provider.provider_type]"
+                  :name="providerLucideIcons[provider.provider_type]!"
+                  class="size-5 text-foreground"
+                />
                 <img
+                  v-else
                   :src="getIcon(provider.provider_type)"
                   :alt="provider.provider_type"
                   class="size-full object-contain dark:invert"

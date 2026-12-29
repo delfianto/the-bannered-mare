@@ -11,6 +11,7 @@ const providerTypeIcons: Record<string, string> = {
   google: "i-lucide-sparkles",
   ollama: "i-lucide-server",
   openrouter: "i-lucide-route",
+  arliai: "i-lucide-flame",
   xai: "i-lucide-zap",
   lmstudio: "i-lucide-cpu",
   custom: "i-lucide-settings",

@@ -115,6 +115,17 @@ PROVIDER_CONFIGS: dict[ProviderType, ProviderConfig] = {
         identifier_style="bare name",
         identifier_hint="Bare model name, no vendor prefix — e.g. deepseek-v4-flash.",
     ),
+    ProviderType.ARLIAI: ProviderConfig(
+        display_name="Arli AI",
+        env_var_name="ARLIAI_API_KEY",
+        default_base_url="https://api.arliai.com/v1",
+        requires_api_key=True,
+        identifier_style="bare name",
+        identifier_hint=(
+            "Model name from Arli AI's catalog — e.g. Gemma-4-31B-Derestricted or "
+            "Qwen3.8-27B-Serenity."
+        ),
+    ),
     ProviderType.CUSTOM: ProviderConfig(
         display_name="Custom",
         env_var_name=None,

@@ -80,6 +80,7 @@ const providerColors: Record<string, string> = {
   anthropic: "bg-orange-500/10 text-orange-500",
   openai: "bg-green-500/10 text-green-500",
   google: "bg-blue-500/10 text-blue-500",
+  arliai: "bg-amber-500/10 text-amber-500",
   xai: "bg-purple-500/10 text-purple-500",
 };
 

@@ -4661,6 +4661,7 @@ export interface components {
       | "lmstudio"
       | "opencode"
       | "opencode_go"
+      | "arliai"
       | "custom";
     /**
      * ProviderUpdate

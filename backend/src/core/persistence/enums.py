@@ -23,6 +23,7 @@ class ProviderType(enum.StrEnum):
     LMSTUDIO = "lmstudio"
     OPENCODE = "opencode"
     OPENCODE_GO = "opencode_go"
+    ARLIAI = "arliai"
     CUSTOM = "custom"
 
 

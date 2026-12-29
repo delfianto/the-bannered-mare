@@ -21,6 +21,7 @@ const providerTypes: { value: ProviderType; label: string }[] = [
   { value: "lmstudio", label: "LM Studio" },
   { value: "opencode", label: "OpenCode Zen" },
   { value: "opencode_go", label: "OpenCode Go" },
+  { value: "arliai", label: "Arli AI" },
   { value: "custom", label: "Custom" },
 ];
 

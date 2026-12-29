@@ -11,9 +11,12 @@ from typing import Protocol
 
 import httpx
 
+from src.core.logging import get_logger
 from src.core.persistence.enums import ProviderType
 from src.provider.adapters.lmstudio import strip_v1_suffix
 from src.provider.schemas import DiscoveredModel
+
+logger = get_logger(__name__)
 
 _LIST_TIMEOUT = 10.0
 _LOAD_TIMEOUT = 120.0
@@ -296,6 +299,89 @@ class OpenCodeDiscoveryClient(OpenAIDiscoveryClient):
         ]
 
 
+def _parse_arliai_context_size(raw: object) -> int | None:
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw if raw > 0 else None
+    if isinstance(raw, str) and raw.strip().isdigit():
+        value = int(raw.strip())
+        return value if value > 0 else None
+    return None
+
+
+def _parse_arliai_model(
+    raw: dict[str, object],
+    meta: dict[str, object] | None,
+) -> DiscoveredModel | None:
+    model_id = raw.get("id")
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    raw_name = raw.get("name")
+    fallback_name = raw_name if isinstance(raw_name, str) and raw_name else model_id
+    if not meta:
+        return DiscoveredModel(
+            identifier=model_id,
+            display_name=fallback_name,
+            state="loaded",
+        )
+    meta_name = meta.get("name")
+    quant = meta.get("quant")
+    vlm = meta.get("vlm")
+    reasoning = meta.get("reasoning")
+    status = meta.get("status")
+    return DiscoveredModel(
+        identifier=model_id,
+        display_name=meta_name if isinstance(meta_name, str) and meta_name else fallback_name,
+        state="not-loaded" if status is False else "loaded",
+        quantization=quant if isinstance(quant, str) and quant else None,
+        max_context_length=_parse_arliai_context_size(meta.get("contextSize")),
+        supports_vision=vlm if isinstance(vlm, bool) else None,
+        supports_reasoning=reasoning if isinstance(reasoning, bool) else None,
+        metadata_source="arliai",
+    )
+
+
+class ArliAIDiscoveryClient(OpenAIDiscoveryClient):
+    """Arli AI listing: ``/v1/models`` (key-scoped) enriched from public ``/model/all``."""
+
+    def _fetch_catalog_metadata(
+        self, client: httpx.Client, root_url: str
+    ) -> dict[str, dict[str, object]]:
+        try:
+            resp = client.get(f"{root_url}/model/all")
+            resp.raise_for_status()
+            payload = resp.json()
+        except httpx.HTTPError, ValueError:
+            # Best-effort enrichment: keep the key-scoped /v1/models list working
+            # if /model/all is unreachable or a custom proxy omits it.
+            logger.debug("arliai_model_all_skipped", exc_info=True)
+            return {}
+        if not isinstance(payload, list):
+            return {}
+        return {
+            item["name"]: item
+            for item in payload
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        }
+
+    def list_models(self, base_url: str, api_key: str | None = None) -> list[DiscoveredModel]:
+        root_url = strip_v1_suffix(base_url)
+        headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        with httpx.Client(timeout=_LIST_TIMEOUT) as client:
+            resp = client.get(f"{root_url}/v1/models", headers=headers)
+            resp.raise_for_status()
+            raw_models = resp.json().get("data", [])
+            meta_by_name = self._fetch_catalog_metadata(client, root_url)
+
+        parsed = (
+            _parse_arliai_model(m, meta_by_name.get(str(m.get("id", ""))))
+            for m in raw_models
+            if isinstance(m, dict)
+        )
+        return [m for m in parsed if m is not None]
+
+
 class AnthropicDiscoveryClient:
     """Anthropic model listing."""
 
@@ -398,6 +484,7 @@ _REGISTRY: dict[ProviderType, ModelDiscoveryClient] = {
     ProviderType.XAI: OpenAIDiscoveryClient(),
     ProviderType.OPENCODE: OpenCodeDiscoveryClient(),
     ProviderType.OPENCODE_GO: OpenCodeDiscoveryClient(),
+    ProviderType.ARLIAI: ArliAIDiscoveryClient(),
     ProviderType.CUSTOM: OpenAIDiscoveryClient(),
 }
 

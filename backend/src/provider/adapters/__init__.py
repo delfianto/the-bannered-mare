@@ -2,6 +2,7 @@
 
 from src.core.persistence.enums import ProviderType
 from src.provider.adapters.anthropic import AnthropicAdapter
+from src.provider.adapters.arliai import ArliAIAdapter
 from src.provider.adapters.base import (
     CompletionResponse,
     ProviderAdapter,
@@ -25,6 +26,7 @@ _REGISTRY: dict[ProviderType, type[ProviderAdapter]] = {
     ProviderType.LMSTUDIO: LMStudioAdapter,
     ProviderType.OPENCODE: OpenAIAdapter,
     ProviderType.OPENCODE_GO: OpenCodeGoAdapter,
+    ProviderType.ARLIAI: ArliAIAdapter,
     ProviderType.CUSTOM: OpenAIAdapter,
 }
 

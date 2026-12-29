@@ -52,6 +52,7 @@ const providerLucideIcons: Record<string, string> = {
   lmstudio: "i-lucide-cpu",
   opencode: "i-lucide-server",
   opencode_go: "i-lucide-zap",
+  arliai: "i-lucide-flame",
 };
 
 function getIcon(providerType: string): string {

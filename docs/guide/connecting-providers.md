@@ -42,6 +42,7 @@ stored in the database.** The backend reads them from environment variables in `
 | **xAI (Grok)** | `xai` | `XAI_API_KEY` | `https://api.x.ai/v1` |
 | **OpenCode Zen** | `opencode` | `OPENCODE_ZEN_API_KEY` | `https://opencode.ai/zen/v1` |
 | **OpenCode Go** | `opencode_go` | `OPENCODE_GO_API_KEY` | `https://opencode.ai/zen/go/v1` |
+| **Arli AI** | `arliai` | `ARLIAI_API_KEY` | `https://api.arliai.com/v1` |
 | **Ollama** | `ollama` | *(none)* | `http://localhost:11434` |
 | **LM Studio** | `lmstudio` | *(none)* | `http://localhost:1234` |
 | **Custom** | `custom` | *(configurable)* | *(you set it)* |
@@ -67,6 +68,13 @@ enable that option in OpenRouter settings or pick a low-cost paid model instead.
 ::: tip OpenCode Go session header
 OpenCode Go requires an `x-opencode-session` header on every request. The Bannered Mare sends this
 automatically using your chat ID (or a generated UUID when none is passed).
+:::
+
+::: tip Arli AI catalog metadata
+Syncing Arli AI pulls your key-scoped models from `/v1/models` and fills in context window,
+vision, reasoning, and quantization metadata from Arli AI's public `/model/all` endpoint.
+`top_a` is stripped automatically before requests are sent because Arli AI's API does not accept
+it.
 :::
 
 ## Step 2: Sync and add models in the UI

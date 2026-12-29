@@ -12937,6 +12937,7 @@
           "lmstudio",
           "opencode",
           "opencode_go",
+          "arliai",
           "custom"
         ],
         "title": "ProviderType",
