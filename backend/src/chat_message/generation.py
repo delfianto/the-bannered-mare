@@ -55,6 +55,23 @@ def _claim_conflict_error() -> ConflictError:
     )
 
 
+def _resolve_regenerate_target(
+    messages: list[Message], last_message: Message
+) -> tuple[str | None, list[Message], str, str]:
+    """Determine target/prompt/source/message IDs for assistant regen vs user retry."""
+    if last_message.role == MessageRole.ASSISTANT:
+        prompt_entities = [m for m in messages if m.id != last_message.id]
+        preceding_user = next(
+            (m for m in reversed(prompt_entities) if m.role == MessageRole.USER),
+            None,
+        )
+        source_message_id = preceding_user.id if preceding_user else last_message.id
+        return last_message.id, prompt_entities, source_message_id, last_message.id
+
+    # Dangling user turn recovery (e.g. previous attempt failed or was empty).
+    return None, messages, last_message.id, gen_id()
+
+
 def _stale_conflict_error(message: str) -> ConflictError:
     return ConflictError(message, detail={"code": "stale_generation"})
 
@@ -270,22 +287,9 @@ class GenerationCoordinator:
             gateway_factory.validate_model_and_key(chat)
 
             messages = await self.message_repo.find_by_chat_id(chat_id)
-            last_message = latest_messages[0]
-            if last_message.role == MessageRole.ASSISTANT:
-                target_message_id: str | None = last_message.id
-                prompt_entities = [m for m in messages if m.id != last_message.id]
-                preceding_user = next(
-                    (m for m in reversed(prompt_entities) if m.role == MessageRole.USER),
-                    None,
-                )
-                source_message_id = preceding_user.id if preceding_user else last_message.id
-                message_id = last_message.id
-            else:
-                # Dangling user turn recovery (e.g. previous attempt failed or was empty).
-                target_message_id = None
-                prompt_entities = messages
-                source_message_id = last_message.id
-                message_id = gen_id()
+            target_message_id, prompt_entities, source_message_id, message_id = (
+                _resolve_regenerate_target(messages, latest_messages[0])
+            )
 
             claim_id = await self._acquire_claim_row(
                 chat_id=chat_id,
@@ -316,6 +320,71 @@ class GenerationCoordinator:
             tokenizer=tokenizer,
         )
 
+    async def _verify_claim_and_tail(self, plan: GenerationPlan, chat: Chat) -> ChatGenerationClaim:
+        """Ensure the lease, transcript revision, and tail passage still match ``plan``."""
+        claim = await self.claim_repo.find_by_chat_id(plan.chat_id)
+        if claim is None or claim.claim_id != plan.claim_id:
+            await self.uow.rollback()
+            raise _stale_conflict_error(
+                "This generation expired or was replaced before it finished. Please retry."
+            )
+
+        if chat.transcript_revision != plan.expected_revision:
+            await self.claim_repo.delete(claim)
+            await self.uow.commit()
+            raise _stale_conflict_error(
+                "The chat transcript changed while generating this response. Please retry."
+            )
+
+        latest = await self.message_repo.find_latest_by_chat_id(plan.chat_id, limit=1)
+        expected_tail = plan.target_message_id or plan.source_message_id
+        if not latest or latest[0].id != expected_tail:
+            await self.claim_repo.delete(claim)
+            await self.uow.commit()
+            raise _stale_conflict_error(
+                "The target turn changed while generating this response. Please retry."
+            )
+        return claim
+
+    async def _persist_regenerated_message(
+        self,
+        plan: GenerationPlan,
+        claim: ChatGenerationClaim,
+        *,
+        content: str,
+        reasoning: str | None,
+        token_count: int,
+    ) -> Message:
+        """Update an existing assistant turn (or append an alternative) without committing."""
+        assert plan.target_message_id is not None
+        existing = await self.message_repo.lock_by_id_in_chat(plan.target_message_id, plan.chat_id)
+        if existing is None:
+            await self.claim_repo.delete(claim)
+            await self.uow.commit()
+            raise _stale_conflict_error("The message being regenerated was removed. Please retry.")
+        if self.alternatives.alt_repo is not None:
+            await self.alternatives.store(
+                existing,
+                content,
+                token_count,
+                reasoning=reasoning,
+                tokenizer_name=plan.tokenizer.name,
+                content_hash=narrative_digest(content),
+                commit=False,
+            )
+            return existing
+
+        if existing.content != content:
+            existing.content_revision += 1
+            existing.embedding_status = "pending"
+            existing.embedding_error = None
+        existing.content = content
+        existing.token_count = token_count
+        existing.token_count_tokenizer = plan.tokenizer.name
+        existing.token_count_hash = narrative_digest(content)
+        existing.reasoning_content = reasoning
+        return await self.message_repo.update(existing)
+
     async def finalize_reply(
         self,
         plan: GenerationPlan,
@@ -331,64 +400,14 @@ class GenerationCoordinator:
                 await self.uow.rollback()
                 raise NotFoundError(f"Chat with ID '{plan.chat_id}' not found")
 
-            claim = await self.claim_repo.find_by_chat_id(plan.chat_id)
-            if claim is None or claim.claim_id != plan.claim_id:
-                await self.uow.rollback()
-                raise _stale_conflict_error(
-                    "This generation expired or was replaced before it finished. Please retry."
-                )
-
-            if chat.transcript_revision != plan.expected_revision:
-                await self.claim_repo.delete(claim)
-                await self.uow.commit()
-                raise _stale_conflict_error(
-                    "The chat transcript changed while generating this response. Please retry."
-                )
-
-            latest = await self.message_repo.find_latest_by_chat_id(plan.chat_id, limit=1)
-            expected_tail = plan.target_message_id or plan.source_message_id
-            if not latest or latest[0].id != expected_tail:
-                await self.claim_repo.delete(claim)
-                await self.uow.commit()
-                raise _stale_conflict_error(
-                    "The target turn changed while generating this response. Please retry."
-                )
-
+            claim = await self._verify_claim_and_tail(plan, chat)
             chat.preview = content[:50]
             chat.transcript_revision += 1
 
             if plan.target_message_id is not None:
-                existing = await self.message_repo.lock_by_id_in_chat(
-                    plan.target_message_id, plan.chat_id
+                stored = await self._persist_regenerated_message(
+                    plan, claim, content=content, reasoning=reasoning, token_count=token_count
                 )
-                if existing is None:
-                    await self.claim_repo.delete(claim)
-                    await self.uow.commit()
-                    raise _stale_conflict_error(
-                        "The message being regenerated was removed. Please retry."
-                    )
-                if self.alternatives.alt_repo is not None:
-                    await self.alternatives.store(
-                        existing,
-                        content,
-                        token_count,
-                        reasoning=reasoning,
-                        tokenizer_name=plan.tokenizer.name,
-                        content_hash=narrative_digest(content),
-                        commit=False,
-                    )
-                    stored = existing
-                else:
-                    if existing.content != content:
-                        existing.content_revision += 1
-                        existing.embedding_status = "pending"
-                        existing.embedding_error = None
-                    existing.content = content
-                    existing.token_count = token_count
-                    existing.token_count_tokenizer = plan.tokenizer.name
-                    existing.token_count_hash = narrative_digest(content)
-                    existing.reasoning_content = reasoning
-                    stored = await self.message_repo.update(existing)
             else:
                 stored = await self.message_repo.create(
                     Message(
