@@ -49,7 +49,7 @@ def filter_blacklisted(models: list[DiscoveredModel]) -> list[DiscoveredModel]:
       "sao10k"; and not the display name, which may read "Research Preview" on a
       fine chat model).
     - the OpenAI o-series reasoning models (o1/o3/o4…) by name prefix.
-    - OpenAI's redundant GPT "-latest"/dated-snapshot aliases by name.
+    - OpenAI's redundant dated GPT snapshot aliases by name (keeping "-chat-latest").
     """
     name_bl = [k.lower() for k in settings.model_blacklist]
     vendor_bl = [k.lower() for k in settings.model_vendor_blacklist]
