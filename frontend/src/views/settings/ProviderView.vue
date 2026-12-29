@@ -24,12 +24,12 @@ const { provider, loading, saving, error, fetchProvider, saveProvider, fetchAvai
 const toast = useAppToast();
 
 // Local providers (Ollama/LM Studio) have no API-key env var, so a green
-// "configured" or an amber warning both mislead — present a neutral "Not set".
+// "configured" or an amber warning both mislead — show a neutral "No key needed".
 const apiKeyStatus = computed(() => {
   const p = provider.value;
   if (p && !p.env_var_name) {
     return {
-      label: t("connections.provider.keyNotSet"),
+      label: t("connections.provider.noKeyNeeded"),
       badge: "bg-base-300 text-muted-foreground",
       dot: "bg-muted-foreground/50",
     };

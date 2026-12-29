@@ -15,3 +15,9 @@ class TestNormalizeSlug:
 
     def test_bare_identifier_is_unchanged_but_lowered(self) -> None:
         assert normalize_slug("GPT-4o") == "gpt-4o"
+
+    def test_preserves_local_size_and_quant_tags(self) -> None:
+        assert normalize_slug("llama3.1:8b") == "llama3.1:8b"
+        assert normalize_slug("llama3.1:70b") == "llama3.1:70b"
+        assert normalize_slug("qwen2.5:14b-instruct") == "qwen2.5:14b-instruct"
+        assert normalize_slug("deepseek/deepseek-v4:nitro") == "deepseek-v4"

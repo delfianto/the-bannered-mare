@@ -19,8 +19,8 @@ _LIST_TIMEOUT = 10.0
 _LOAD_TIMEOUT = 120.0
 
 # Anthropic's /models lists the dated snapshot (claude-haiku-4-5-20251001), but
-# the undated alias (claude-haiku-4-5) is equally callable and is what we seed —
-# so strip the trailing -YYYYMMDD to line discovery up with the registry.
+# the undated alias (claude-haiku-4-5) is equally callable and is what we store —
+# so strip the trailing -YYYYMMDD to keep route identifiers consistent.
 _ANTHROPIC_DATE_RE = re.compile(r"-\d{8}$")
 
 

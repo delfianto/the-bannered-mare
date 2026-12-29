@@ -19,6 +19,8 @@ from src.model.schemas import (
     ModelRouteCreate,
     ModelUpdate,
 )
+from src.model.service import capabilities_from_discovered
+from src.provider.dependencies import ProviderModelServiceDep
 
 router = APIRouter(prefix="/api/models", tags=["models"])
 
@@ -65,9 +67,20 @@ def list_models(
 
 
 @router.post("", response_model=ModelResponse, status_code=status.HTTP_201_CREATED)
-def create_model(model_data: ModelCreate, service: ModelServiceDep):
-    """Create a canonical model with its initial route(s)."""
-    return service.create(**model_data.model_dump())
+def create_model(
+    model_data: ModelCreate,
+    service: ModelServiceDep,
+    discovery_service: ProviderModelServiceDep,
+):
+    """Create a canonical model with its initial route(s), auto-enriching capabilities."""
+    payload = model_data.model_dump()
+    if not payload.get("capabilities") and payload.get("routes"):
+        first = payload["routes"][0]
+        discovered = discovery_service.get_discovered_model(
+            first["provider_id"], first["model_identifier"]
+        )
+        payload["capabilities"] = capabilities_from_discovered(discovered)
+    return service.create(**payload)
 
 
 @router.get("/{model_id}", response_model=ModelDetailResponse)

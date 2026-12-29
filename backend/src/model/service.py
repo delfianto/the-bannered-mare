@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from src.provider.schemas import DiscoveredModel
 
 
-def _capabilities_from_discovered(discovered: DiscoveredModel | None) -> dict[str, Any]:
+def capabilities_from_discovered(discovered: DiscoveredModel | None) -> dict[str, Any]:
     """Extract persistable capability fields from a live/models.dev ``DiscoveredModel``."""
     if discovered is None:
         return {}
@@ -187,7 +187,7 @@ class ModelService(BaseCrudService[ModelRegistry, ModelRepository]):
         discovered: DiscoveredModel | None = None,
     ) -> ModelRegistry:
         """Persist a discovered model and refresh its live capability metadata."""
-        discovered_caps = _capabilities_from_discovered(discovered)
+        discovered_caps = capabilities_from_discovered(discovered)
 
         existing_route = self.repo.find_route_by_provider_identifier(provider_id, model_identifier)
         if existing_route:

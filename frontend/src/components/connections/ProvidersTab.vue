@@ -48,6 +48,12 @@ const providerIcons: Record<string, string> = {
   custom: otherIcon,
 };
 
+const providerLucideIcons: Record<string, string> = {
+  lmstudio: "i-lucide-cpu",
+  opencode: "i-lucide-server",
+  opencode_go: "i-lucide-zap",
+};
+
 function getIcon(providerType: string): string {
   return providerIcons[providerType] || otherIcon;
 }
@@ -107,7 +113,13 @@ function formatUrl(url: string | null): string {
             <div
               class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-base-300 p-1.5"
             >
+              <AppIcon
+                v-if="providerLucideIcons[provider.provider_type]"
+                :name="providerLucideIcons[provider.provider_type]!"
+                class="size-4 text-foreground"
+              />
               <img
+                v-else
                 :src="getIcon(provider.provider_type)"
                 :alt="provider.provider_type"
                 class="size-full object-contain dark:invert"
@@ -125,7 +137,9 @@ function formatUrl(url: string | null): string {
           <span
             class="size-2.5 shrink-0 rounded-full"
             :class="provider.enabled ? 'bg-success' : 'bg-error'"
-            :title="provider.enabled ? 'Enabled' : 'Disabled'"
+            :title="
+              provider.enabled ? $t('connections.statusEnabled') : $t('connections.statusDisabled')
+            "
           />
         </div>
 
@@ -137,8 +151,7 @@ function formatUrl(url: string | null): string {
           </span>
           <span class="flex shrink-0 items-center gap-1.5">
             <AppIcon name="i-lucide-key" class="size-3 shrink-0" />
-            <!-- Local providers (no env var) never need a key — show neutral, not a warning -->
-            <span v-if="!provider.env_var_name">{{ $t("connections.provider.keyNotSet") }}</span>
+            <span v-if="!provider.env_var_name">{{ $t("connections.provider.noKeyNeeded") }}</span>
             <span v-else-if="provider.api_key_configured" class="text-success">{{
               $t("connections.provider.keyConfigured")
             }}</span>

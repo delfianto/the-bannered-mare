@@ -9,7 +9,19 @@ import type { components } from "@/api/schema";
 
 defineProps<{
   show: boolean;
-  prefill?: { provider_id?: string; model_identifier?: string; name?: string };
+  prefill?: {
+    provider_id?: string;
+    model_identifier?: string;
+    name?: string;
+    metadata?: {
+      max_context_length?: number | null;
+      max_output_tokens?: number | null;
+      supports_vision?: boolean | null;
+      supports_reasoning?: boolean | null;
+      supports_tools?: boolean | null;
+      metadata_source?: string | null;
+    };
+  };
 }>();
 
 const emit = defineEmits<{

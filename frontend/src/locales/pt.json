@@ -565,7 +565,8 @@
       "unloadModel": "Descarregar modelo",
       "addAsModel": "Adicionar como modelo…",
       "added": "Adicionado",
-      "deleteModelAction": "Excluir modelo"
+      "deleteModelAction": "Excluir modelo",
+      "noKeyNeeded": "Sem chave necessária"
     },
     "model": {
       "name": "Nome",
@@ -614,7 +615,8 @@
         "routeAddFailed": "Falha ao adicionar a rota",
         "routeRemoved": "Rota removida",
         "routeRemoveFailed": "Falha ao remover a rota"
-      }
+      },
+      "detectedMetadata": "Detectado:"
     },
     "family": {
       "name": "Nome",

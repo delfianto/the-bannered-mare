@@ -150,3 +150,34 @@ def test_live_sync_marks_vanished_routes_unavailable_without_deleting(
     reloaded_gone = db.get(ModelRegistry, model_gone.id)
     assert reloaded_gone is not None and reloaded_gone.active_route is not None
     assert reloaded_gone.active_route.upstream_available is True
+
+
+def test_models_dev_lookup_supports_custom_bare_ids(tmp_path) -> None:
+    import json
+
+    from src.provider.models_dev import ModelsDevCatalog
+
+    cache_file = tmp_path / "models_dev.json"
+    cache_file.write_text(
+        json.dumps(
+            {
+                "deepseek": {
+                    "models": {
+                        "deepseek-r1": {
+                            "limit": {"context": 64000, "output": 8192},
+                            "modalities": {"input": ["text"]},
+                            "reasoning": True,
+                            "tool_call": False,
+                        }
+                    }
+                }
+            }
+        )
+    )
+    catalog = ModelsDevCatalog(cache_file)
+    hit = catalog.lookup(ProviderType.CUSTOM, "deepseek-r1")
+    assert hit is not None
+    assert hit.context_window == 64000
+    assert hit.max_output_tokens == 8192
+    assert hit.supports_reasoning is True
+    assert hit.supports_tools is False

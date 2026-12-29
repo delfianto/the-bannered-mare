@@ -10,9 +10,33 @@ const { t } = useI18n();
 
 const props = defineProps<{
   providers: ProviderResponse[];
-  prefill?: { provider_id?: string; model_identifier?: string; name?: string };
+  prefill?: {
+    provider_id?: string;
+    model_identifier?: string;
+    name?: string;
+    metadata?: {
+      max_context_length?: number | null;
+      max_output_tokens?: number | null;
+      supports_vision?: boolean | null;
+      supports_reasoning?: boolean | null;
+      supports_tools?: boolean | null;
+      metadata_source?: string | null;
+    };
+  };
   saving?: boolean;
 }>();
+
+const detectedBadges = computed(() => {
+  const m = props.prefill?.metadata;
+  if (!m) return [];
+  const badges: string[] = [];
+  if (m.max_context_length) badges.push(`${Math.round(m.max_context_length / 1000)}k ctx`);
+  if (m.max_output_tokens) badges.push(`${Math.round(m.max_output_tokens / 1000)}k out`);
+  if (m.supports_vision) badges.push("Vision");
+  if (m.supports_reasoning) badges.push("Reasoning");
+  if (m.supports_tools) badges.push("Tools");
+  return badges;
+});
 
 const emit = defineEmits<{
   submit: [payload: ModelCreate];
@@ -108,6 +132,26 @@ function onSubmit() {
         {{ identifierHint }}
       </p>
     </label>
+
+    <div
+      v-if="detectedBadges.length > 0"
+      class="flex flex-wrap items-center gap-1.5 rounded-lg border bg-base-200/60 px-3 py-2 text-xs"
+    >
+      <span class="text-muted-foreground">{{ $t("connections.model.detectedMetadata") }}</span>
+      <span
+        v-for="badge in detectedBadges"
+        :key="badge"
+        class="rounded-full bg-info/10 px-2 py-0.5 font-mono text-2xs text-info"
+      >
+        {{ badge }}
+      </span>
+      <span
+        v-if="prefill?.metadata?.metadata_source"
+        class="ml-auto font-mono text-3xs text-muted-foreground"
+      >
+        {{ prefill.metadata.metadata_source }}
+      </span>
+    </div>
 
     <div class="flex items-center justify-between rounded-lg border bg-base-100 px-3 py-2.5">
       <span class="text-sm text-muted-foreground">{{ $t("connections.model.enabled") }}</span>

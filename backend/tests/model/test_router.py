@@ -104,6 +104,47 @@ def test_get_model_not_found(client: TestClient) -> None:
     assert client.get("/api/models/does-not-exist").status_code == 404
 
 
+def test_create_model_auto_enriches_capabilities_from_discovery(
+    client: TestClient, db_session: Session, monkeypatch
+) -> None:
+    from src.provider.model_service import ProviderModelService
+    from src.provider.schemas import DiscoveredModel
+
+    provider = _lmstudio_provider(db_session)
+    discovered = DiscoveredModel(
+        identifier="custom-rp-model",
+        display_name="Custom RP Model",
+        state="loaded",
+        max_context_length=131072,
+        max_output_tokens=16384,
+        supports_vision=True,
+        supports_reasoning=True,
+        supports_tools=False,
+        metadata_source="openrouter",
+    )
+    monkeypatch.setattr(
+        ProviderModelService,
+        "get_discovered_model",
+        lambda self, provider_id, identifier: discovered,
+    )
+
+    resp = client.post(
+        "/api/models",
+        json={
+            "display_name": "Custom RP Model",
+            "routes": [{"provider_id": provider.id, "model_identifier": "custom-rp-model"}],
+        },
+    )
+    assert resp.status_code == 201
+    caps = resp.json()["capabilities"]
+    assert caps["context_window"] == 131072
+    assert caps["max_output_tokens"] == 16384
+    assert caps["supports_vision"] is True
+    assert caps["reasoning_mode"] == "optional"
+    assert caps["supports_function_calling"] is False
+    assert caps["metadata_source"] == "openrouter"
+
+
 def test_list_models_with_name_filter(client: TestClient, db_session: Session) -> None:
     provider = _lmstudio_provider(db_session)
     _seed_registry(db_session, provider, slug="gpt-4", display_name="GPT-4", identifier="gpt-4")

@@ -103,17 +103,46 @@ function formatSize(bytes: number | null | undefined): string | null {
 // ── Add-as-Model modal (opens in place so cancelling leaves you here) ──
 const showAddModel = ref(false);
 const addModelPrefill = ref<
-  { provider_id?: string; model_identifier?: string; name?: string } | undefined
+  | {
+      provider_id?: string;
+      model_identifier?: string;
+      name?: string;
+      metadata?: {
+        max_context_length?: number | null;
+        max_output_tokens?: number | null;
+        supports_vision?: boolean | null;
+        supports_reasoning?: boolean | null;
+        supports_tools?: boolean | null;
+        metadata_source?: string | null;
+      };
+    }
+  | undefined
 >();
 
-// Don't persist immediately — open the create form prefilled so the user can
-// review, pick a model family, and confirm before it's saved.
-function handleAddModel(m: { identifier: string; display_name?: string }) {
+// Open the create form prefilled so the user can review detected capabilities and confirm.
+function handleAddModel(m: {
+  identifier: string;
+  display_name?: string;
+  max_context_length?: number | null;
+  max_output_tokens?: number | null;
+  supports_vision?: boolean | null;
+  supports_reasoning?: boolean | null;
+  supports_tools?: boolean | null;
+  metadata_source?: string | null;
+}) {
   if (!provider.value) return;
   addModelPrefill.value = {
     provider_id: provider.value.id,
     model_identifier: m.identifier,
     name: m.display_name || m.identifier,
+    metadata: {
+      max_context_length: m.max_context_length,
+      max_output_tokens: m.max_output_tokens,
+      supports_vision: m.supports_vision,
+      supports_reasoning: m.supports_reasoning,
+      supports_tools: m.supports_tools,
+      metadata_source: m.metadata_source,
+    },
   };
   showAddModel.value = true;
 }

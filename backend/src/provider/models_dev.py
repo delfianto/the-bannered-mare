@@ -100,6 +100,16 @@ class ModelsDevCatalog:
         self._cache_path = cache_path
         self._fetched_at: float = 0.0
         self._index: dict[str, dict[str, ModelsDevMetadata]] = {}
+        self._flat_index: dict[str, ModelsDevMetadata] = {}
+
+    def _set_index(self, index: dict[str, dict[str, ModelsDevMetadata]]) -> None:
+        self._index = index
+        flat: dict[str, ModelsDevMetadata] = {}
+        for bucket in index.values():
+            for key, meta in bucket.items():
+                flat.setdefault(key, meta)
+        self._flat_index = flat
+        self._fetched_at = time.monotonic()
 
     def _is_fresh(self) -> bool:
         return (
@@ -134,8 +144,7 @@ class ModelsDevCatalog:
             if age < settings.models_dev.ttl_seconds:
                 disk = self._read_disk()
                 if disk is not None:
-                    self._index = _index_catalog(disk)
-                    self._fetched_at = time.monotonic()
+                    self._set_index(_index_catalog(disk))
                     return self._index
 
         try:
@@ -144,8 +153,7 @@ class ModelsDevCatalog:
                 resp.raise_for_status()
                 payload = resp.json()
             if isinstance(payload, dict):
-                self._index = _index_catalog(payload)
-                self._fetched_at = time.monotonic()
+                self._set_index(_index_catalog(payload))
                 self._write_disk(payload)
                 return self._index
         except Exception:
@@ -154,8 +162,7 @@ class ModelsDevCatalog:
         if not self._index:
             disk = self._read_disk()
             if disk is not None:
-                self._index = _index_catalog(disk)
-                self._fetched_at = time.monotonic()
+                self._set_index(_index_catalog(disk))
         return self._index
 
     def lookup(
@@ -181,6 +188,9 @@ class ModelsDevCatalog:
             bucket = index.get(vendor)
             if bucket and (hit := bucket.get(norm_id)):
                 return hit
+        # Custom OpenAI-compatible RP endpoints may serve bare IDs across vendors.
+        if provider_type == ProviderType.CUSTOM:
+            return self._flat_index.get(low_id) or self._flat_index.get(norm_id)
         return None
 
 
