@@ -9,6 +9,7 @@ from __future__ import annotations
 import inspect
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from typing import Any
 
 from src.chat_message import gateway_factory, llm_audit
@@ -24,7 +25,7 @@ from src.core.exceptions import (
 from src.core.logging.logger_config import get_logger
 from src.core.tokenization import Tokenizer
 from src.core.utils.reasoning import parse_reasoning_tags
-from src.provider.adapters.base import TokenUsage
+from src.provider.adapters.base import StreamChunk, TokenUsage
 from src.provider.completion_outcome import CompletionOutcome
 
 logger = get_logger(__name__)
@@ -206,6 +207,32 @@ async def _classify_stream_outcome(
     return outcome, content, reasoning, token_count
 
 
+@dataclass
+class _StreamState:
+    full_content: str = ""
+    full_reasoning: str = ""
+    last_usage: TokenUsage | None = None
+    last_finish_reason: str | None = None
+    saw_terminal: bool = False
+
+
+def _apply_stream_chunk(state: _StreamState, chunk: StreamChunk) -> list[StreamEvent]:
+    """Fold one provider chunk into stream state and return any events to emit."""
+    events: list[StreamEvent] = []
+    if chunk.content:
+        state.full_content += chunk.content
+        events.append(StreamEvent(type="text", content=normalize_quotes(chunk.content)))
+    if chunk.reasoning:
+        state.full_reasoning += chunk.reasoning
+        events.append(StreamEvent(type="reasoning", content=chunk.reasoning))
+    if chunk.usage:
+        state.last_usage = state.last_usage.merge(chunk.usage) if state.last_usage else chunk.usage
+    if chunk.finish_reason:
+        state.last_finish_reason = chunk.finish_reason
+    state.saw_terminal = state.saw_terminal or chunk.is_terminal
+    return events
+
+
 async def stream_completion(
     *,
     coordinator: GenerationCoordinator,
@@ -216,39 +243,25 @@ async def stream_completion(
     """Execute a streaming completion from a detached plan and finalize atomically."""
     yield StreamEvent(type="start", message_id=plan.message_id)
 
-    full_content = ""
-    full_reasoning = ""
-    last_usage: TokenUsage | None = None
-    last_finish_reason: str | None = None
-    saw_terminal = False
-
+    state = _StreamState()
     gateway = gateway_factory.build_gateway(plan.chat)
     start = time.perf_counter()
     stream_iter = gateway.chat_completion_stream(api_messages)
     try:
         async for chunk in stream_iter:
-            if chunk.content:
-                full_content += chunk.content
-                yield StreamEvent(type="text", content=normalize_quotes(chunk.content))
-            if chunk.reasoning:
-                full_reasoning += chunk.reasoning
-                yield StreamEvent(type="reasoning", content=chunk.reasoning)
-            if chunk.usage:
-                last_usage = last_usage.merge(chunk.usage) if last_usage else chunk.usage
-            if chunk.finish_reason:
-                last_finish_reason = chunk.finish_reason
-            saw_terminal = saw_terminal or chunk.is_terminal
+            for event in _apply_stream_chunk(state, chunk):
+                yield event
 
         outcome, content, reasoning, token_count = await _classify_stream_outcome(
             gateway=gateway,
             api_messages=api_messages,
             plan=plan,
             start=start,
-            full_content=full_content,
-            full_reasoning=full_reasoning,
-            last_finish_reason=last_finish_reason,
-            last_usage=last_usage,
-            stream_complete=saw_terminal,
+            full_content=state.full_content,
+            full_reasoning=state.full_reasoning,
+            last_finish_reason=state.last_finish_reason,
+            last_usage=state.last_usage,
+            stream_complete=state.saw_terminal,
         )
         if outcome != CompletionOutcome.USABLE:
             yield StreamEvent(type="error", message=outcome_message(outcome), code=outcome.value)
@@ -259,9 +272,9 @@ async def stream_completion(
         )
         await vectorize(stored)
 
-        if last_usage:
-            yield _usage_event(last_usage)
-        yield StreamEvent(type="done", finish_reason=last_finish_reason or "stop")
+        if state.last_usage:
+            yield _usage_event(state.last_usage)
+        yield StreamEvent(type="done", finish_reason=state.last_finish_reason or "stop")
 
     except ConflictError as e:
         yield StreamEvent(type="error", message=str(e), code=conflict_error_code(e))
@@ -271,10 +284,10 @@ async def stream_completion(
             api_messages=api_messages,
             plan=plan,
             start=start,
-            full_content=full_content,
-            full_reasoning=full_reasoning,
-            last_finish_reason=last_finish_reason,
-            last_usage=last_usage,
+            full_content=state.full_content,
+            full_reasoning=state.full_reasoning,
+            last_finish_reason=state.last_finish_reason,
+            last_usage=state.last_usage,
             stream_complete=False,
         )
         logger.warning("stream_interrupted", chat_id=plan.chat_id, error=str(e))
