@@ -10,7 +10,6 @@ set shell := ["bash", "-c"]
 backend_dir := "backend"
 frontend_dir := "frontend"
 docs_dir := "docs"
-seed_dir := "characters"
 
 be_port := "8000"
 fe_port := "5173"
@@ -85,9 +84,9 @@ db-restore file:
     pg_restore --clean --if-exists --no-owner --dbname "$url" "{{ file }}"
     echo "✓ restored"
 
-# Seed character cards into the DB (default: ./characters).  e.g. just db-seed characters/foo.png
+# Seed character cards into the DB from a file or directory.  e.g. just db-seed /path/to/cards/foo.png
 [group('database')]
-db-seed path=seed_dir:
+db-seed path:
     {{ backend_dir }}/.venv/bin/python scripts/import_card.py {{ path }}
 
 # ─────────────────────────────── backend ────────────────────────────────

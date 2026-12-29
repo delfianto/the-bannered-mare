@@ -3,15 +3,14 @@
 
 Imports one or more TavernCard PNG/JSON cards via the backend's CharacterService:
 each becomes a Character, its embedded `character_book` becomes a Lorebook + entries,
-and (for PNG cards) the image is saved as the avatar. Works with any card — e.g. the
-sample cards in ./characters/.
+and (for PNG cards) the image is saved as the avatar. Works with any TavernCard file.
 
 Run with the backend virtualenv; needs the backend env (.env / DATABASE_URL) and a
 migrated database:
 
     backend/.venv/bin/python scripts/import_card.py CARD [CARD ...]   # specific cards
-    backend/.venv/bin/python scripts/import_card.py characters/       # every card in a dir
-    backend/.venv/bin/python scripts/import_card.py characters/*.png  # globs work
+    backend/.venv/bin/python scripts/import_card.py path/to/cards/    # every card in a dir
+    backend/.venv/bin/python scripts/import_card.py path/to/*.png     # globs work
 """
 
 import argparse

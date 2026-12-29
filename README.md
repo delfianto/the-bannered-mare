@@ -44,7 +44,7 @@ just db-status          # current revision + heads + history
 just db-revision "msg"  # autogenerate a migration from model changes
 just db-backup          # pg_dump → storage/backups/<db>-<timestamp>.dump
 just db-restore <file>  # pg_restore from a dump
-just db-seed [path]     # import character cards (default: ./characters)
+just db-seed <path>     # import character cards from a file or directory
 
 # backend / frontend / docs
 just be-install         # backend deps → backend/.venv (uv sync, incl. dev extras)

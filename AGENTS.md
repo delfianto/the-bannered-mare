@@ -26,7 +26,7 @@ The root [`justfile`](justfile) is the canonical entrypoint for **running** ever
 | | `db-status` | `alembic current` + `heads` + `history` |
 | | `db-revision "msg"` | `alembic revision --autogenerate -m "msg"` |
 | | `db-backup` / `db-restore <file>` | `pg_dump` → `$STORAGE_PATH/backups/` / `pg_restore` |
-| | `db-seed [path]` | `scripts/import_card.py` (default `./characters`) |
+| | `db-seed <path>` | `scripts/import_card.py <path>` |
 | **backend** | `be-install` / `be-reinstall` | `uv sync --extra dev` → `backend/.venv` (reinstall wipes `.venv` first) |
 | | `be-dev` / `be-prod` | `scripts/start-backend.sh` (uvicorn `--reload` / 4 workers) — `:8000` |
 | **frontend** | `fe-install` / `fe-reinstall` | `bun install` (reinstall wipes `node_modules` first) |

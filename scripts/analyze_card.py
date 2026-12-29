@@ -7,8 +7,8 @@ plain JSON cards and prints the normalized fields. Pure inspection — no databa
 Run with the backend virtualenv (it uses the backend's card parser + Pillow):
 
     backend/.venv/bin/python scripts/analyze_card.py CARD [CARD ...]
-    backend/.venv/bin/python scripts/analyze_card.py characters/*.png
-    backend/.venv/bin/python scripts/analyze_card.py --json characters/mina.png
+    backend/.venv/bin/python scripts/analyze_card.py path/to/cards/*.png
+    backend/.venv/bin/python scripts/analyze_card.py --json card.png
 """
 
 import argparse

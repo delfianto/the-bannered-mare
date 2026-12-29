@@ -22,5 +22,3 @@ the backend env (`.env` / `DATABASE_URL`) and a migrated database.
 | `analyze_card.py` | Decode a card and print its normalized fields — no DB. Takes files, globs, or a directory; `--json` dumps the full card. |
 | `import_card.py` | Import card(s) into the DB — character + lorebook (from `character_book`) + avatar. Takes files or a directory. |
 | `export_card.py` | Export a DB character (`--name` or `--id`) as a PNG or JSON card (`--format`, `-o`). |
-
-Sample cards to try these on live in [`../characters/`](../characters/README.md).

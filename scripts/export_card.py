@@ -7,8 +7,8 @@ character's lorebook re-embedded as `character_book`) or a JSON card.
 Run with the backend virtualenv; needs the backend env (.env / DATABASE_URL) and a
 migrated database:
 
-    backend/.venv/bin/python scripts/export_card.py --name "Daro-Soraya"
-    backend/.venv/bin/python scripts/export_card.py --name "Daro-Soraya" -o characters/daro_soraya.png
+    backend/.venv/bin/python scripts/export_card.py --name "Lydia"
+    backend/.venv/bin/python scripts/export_card.py --name "Lydia" -o lydia.png
     backend/.venv/bin/python scripts/export_card.py --id ab12cd34ef56 --format json -o card.json
 """
 
