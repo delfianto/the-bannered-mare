@@ -176,7 +176,7 @@ requires-dist = [
     { name = "greenlet", specifier = ">=3.5.6" },
     { name = "httpx", specifier = "==0.29.0" },
     { name = "jinja2", specifier = "==3.1.6" },
-    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
+    { name = "mare-core", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'", url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" },
     { name = "nanoid", specifier = "==2.0.0" },
     { name = "nh3", specifier = "==0.3.8" },
     { name = "pgvector", specifier = "==0.5.1" },
@@ -716,10 +716,10 @@ wheels = [
 
 [[package]]
 name = "mare-core"
-version = "0.1.0"
-source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
+version = "0.2.0"
+source = { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl" }
 wheels = [
-    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.1.0/mare_core-0.1.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:6088cf98257d7f873635306041b478fa536589f5a2466c67d601175d2efcba5b" },
+    { url = "https://github.com/delfianto/mare-toolkit/releases/download/v0.2.0/mare_core-0.2.0-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:b179f30eb5c1e21681fa48961a168903217d905646756ca588814c3da9d43838" },
 ]
 
 [[package]]
