@@ -165,7 +165,7 @@ if [ "$VCHORD" = "true" ]; then
   info "Step 4: Installing VectorChord (vchord) extension..."
   psql_su_db -c "CREATE EXTENSION IF NOT EXISTS vchord CASCADE;" 2>/dev/null \
     && ok "VectorChord extension installed (with pgvector)." \
-    || warn "VectorChord (vchord) unavailable — expected the tensorchord/vchord-postgres image. RAG features will be disabled."
+    || warn "VectorChord (vchord) unavailable — expected ghcr.io/delfianto/postgres:19 (PGSTY VectorChord). RAG features will be disabled."
 else
   info "Step 4: Skipping VectorChord (VECTORCHORD_ENABLED=false)."
 fi

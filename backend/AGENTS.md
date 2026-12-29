@@ -121,7 +121,7 @@ uv run basedpyright
 uv run pytest -m "not integration and not postgres"
 ```
 
-**Postgres/pgvector integration tests** (`-m postgres`, under `tests/integration/`) exercise the VectorChord vector path that SQLite can't. They need a real **Postgres + VectorChord** container — start it from the recipe in [.github/workflows/ci.yml](../.github/workflows/ci.yml) using **Docker or Podman** (`… run … tensorchord/vchord-postgres:pgNN-*`), point `DATABASE_URL` at it (this overrides the `.env` DSN), migrate, then run:
+**Postgres/pgvector integration tests** (`-m postgres`, under `tests/integration/`) exercise the VectorChord vector path that SQLite can't. They need a real **Postgres + VectorChord** container — start it from the recipe in [.github/workflows/ci.yml](../.github/workflows/ci.yml) using **Docker or Podman** (`… run … ghcr.io/delfianto/postgres:19`), point `DATABASE_URL` at it (this overrides the `.env` DSN), migrate, then run:
 
 ```bash
 export DATABASE_URL=postgresql://banneredmare:banneredmare@localhost:5432/banneredmare

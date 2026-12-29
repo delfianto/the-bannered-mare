@@ -27,7 +27,7 @@ Bun — so you can set them up in either order.
 | For | You need | Notes |
 |-----|----------|-------|
 | Backend | **Python 3.14+** | The service targets the current CPython. |
-| Backend | **PostgreSQL with VectorChord** | Not plain Postgres — the `vchord` extension (VectorChord, which builds on pgvector) powers semantic search. The `tensorchord/vchord-postgres` Docker image is the easy path. |
+| Backend | **PostgreSQL with VectorChord** | Not plain Postgres — the `vchord` extension (VectorChord, which builds on pgvector) powers semantic search. The `ghcr.io/delfianto/postgres:19` Docker image (PostgreSQL 19, pgvector, and PGSTY VectorChord) is the easy path. |
 | Frontend | **[Bun](https://bun.sh)** | The frontend's package manager and script runner. |
 | Both (optional) | **[`just`](https://github.com/casey/just)** | The repo's task runner. Every command below has a raw form and a one-line `just` recipe; `just` is the recommended way to run things day to day. |
 

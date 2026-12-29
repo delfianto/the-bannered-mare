@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = ROOT / "backend"
 FRONTEND_DIR = ROOT / "frontend"
-POSTGRES_IMAGE = "tensorchord/vchord-postgres:pg18-v1.1.1"
+POSTGRES_IMAGE = "ghcr.io/delfianto/postgres:19"
 
 
 def free_port() -> int:

@@ -21,7 +21,7 @@ jobs:
       SMOKE_DATABASE_URL: postgresql://tbm_smoke:tbm_smoke@127.0.0.1:5432/tbm_smoke
     services:
       postgres:
-        image: tensorchord/vchord-postgres:pg18-v1.1.1
+        image: ghcr.io/delfianto/postgres:19
         env:
           POSTGRES_USER: tbm_smoke
           POSTGRES_PASSWORD: tbm_smoke

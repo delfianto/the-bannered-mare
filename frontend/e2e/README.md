@@ -78,7 +78,7 @@ server is for transport behavior; neither path exercises a real LLM provider.
 4. Add Firefox/WebKit projects and a scheduled CI matrix, then accessibility checks
    and a small set of stable visual baselines using local fonts.
 5. Run the isolated full-stack smoke test (`python3 scripts/fullstack-smoke.py` from the
-   repo root), which boots a disposable `tensorchord/vchord-postgres:pg18-v1.1.1`
+   repo root), which boots a disposable `ghcr.io/delfianto/postgres:19`
    container, a local fake LM Studio SSE server, FastAPI, and the built frontend —
    never touching `backend/.env` or a developer database. Set `PW_CROSS_BROWSER=true`
    to enable the Firefox and WebKit Playwright projects alongside Chromium.

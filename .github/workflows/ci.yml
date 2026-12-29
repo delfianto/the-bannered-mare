@@ -53,7 +53,7 @@ jobs:
       LOGGING__AUDIT_ENABLED: "false"
     services:
       postgres:
-        image: tensorchord/vchord-postgres:pg18-v1.1.1
+        image: ghcr.io/delfianto/postgres:19
         env:
           POSTGRES_USER: tbm_test
           POSTGRES_PASSWORD: tbm_test

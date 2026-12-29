@@ -62,16 +62,6 @@
       "enabled": false
     },
     {
-      "description": "Track VectorChord releases for the current PostgreSQL major",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "tensorchord/vchord-postgres"
-      ],
-      "versioning": "regex:^(?<compatibility>pg\\d+)-v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
-    },
-    {
       "description": "Keep classic TypeScript only for legacy code generation and lint tools",
       "matchDatasources": [
         "npm"
