@@ -184,6 +184,33 @@ def _safe_storage_path(rel_path: str) -> Path | None:
     return target
 
 
+def _unlink_avatar_file(rel_path: str | None, preserved: set[str]) -> Path | None:
+    """Delete one unpreserved avatar file and return its parent directory for pruning."""
+    if not rel_path or rel_path in preserved:
+        return None
+    full_path = _safe_storage_path(rel_path)
+    if full_path is None:
+        return None
+    try:
+        full_path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("avatar_file_cleanup_failed", path=rel_path, exc_info=True)
+        return None
+    return full_path.parent
+
+
+def _prune_empty_version_dirs(candidate_dirs: set[Path]) -> None:
+    """Prune now-empty version directories without touching non-empty parents."""
+    for directory in candidate_dirs:
+        if directory.name == VERSIONS_DIRNAME or directory.parent.name != VERSIONS_DIRNAME:
+            continue
+        try:
+            if directory.exists() and not any(directory.iterdir()):
+                directory.rmdir()
+        except OSError:
+            logger.debug("avatar_dir_prune_skipped", directory=str(directory), exc_info=True)
+
+
 def cleanup_avatar_paths(
     paths: Iterable[str | None],
     *,
@@ -191,29 +218,10 @@ def cleanup_avatar_paths(
 ) -> None:
     """Remove obsolete avatar files safely (idempotent; skips any preserved paths)."""
     preserved = {p for p in preserve if p}
-    candidate_dirs: set[Path] = set()
-
-    for rel_path in paths:
-        if not rel_path or rel_path in preserved:
-            continue
-        full_path = _safe_storage_path(rel_path)
-        if full_path is None:
-            continue
-        try:
-            full_path.unlink(missing_ok=True)
-        except OSError:
-            logger.warning("avatar_file_cleanup_failed", path=rel_path, exc_info=True)
-            continue
-        candidate_dirs.add(full_path.parent)
-
-    # Prune now-empty version directories without touching non-empty parents.
-    for directory in candidate_dirs:
-        if directory.name != VERSIONS_DIRNAME and directory.parent.name == VERSIONS_DIRNAME:
-            try:
-                if directory.exists() and not any(directory.iterdir()):
-                    directory.rmdir()
-            except OSError:
-                logger.debug("avatar_dir_prune_skipped", directory=str(directory), exc_info=True)
+    candidate_dirs = {
+        parent for rel_path in paths if (parent := _unlink_avatar_file(rel_path, preserved))
+    }
+    _prune_empty_version_dirs(candidate_dirs)
 
 
 def commit_avatar_change(
