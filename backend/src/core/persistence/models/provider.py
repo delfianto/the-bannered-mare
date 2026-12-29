@@ -248,7 +248,8 @@ class Provider(BaseModel):
         env_var_name = self.get_env_var_name_for(capability)
         if not env_var_name:
             return None
-        return os.getenv(env_var_name)
+        value = os.getenv(env_var_name)
+        return value.strip() or None if value else None
 
     def has_api_key_for(self, capability: ProviderCapability) -> bool:
         config = PROVIDER_CONFIGS[self.provider_type]

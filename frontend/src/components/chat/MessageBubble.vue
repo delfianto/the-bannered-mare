@@ -24,6 +24,7 @@ const props = defineProps<{
   bookmarkPending?: boolean;
   canIllustrate?: boolean;
   illustrating?: boolean;
+  illustrations?: { id: string | null; url: string; prompt: string }[];
   canChapter?: boolean;
   canBranch?: boolean;
   hasChapter?: boolean;
@@ -33,6 +34,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   swipe: [messageId: string, direction: "left" | "right"];
   action: [messageId: string, action: string];
+  setSceneArt: [url: string];
 }>();
 
 const tools = ref<HTMLDetailsElement | null>(null);
@@ -262,7 +264,26 @@ function handleEditKeydown(e: KeyboardEvent) {
         </NarrativeText>
       </div>
 
-      <!-- Inline illustration shimmer (scaffold / pending generation state) -->
+      <!-- Generated scene illustrations -->
+      <div v-if="illustrations?.length" class="mt-2 grid gap-2 sm:grid-cols-2">
+        <figure
+          v-for="img in illustrations"
+          :key="img.id ?? img.url"
+          class="group relative overflow-hidden rounded-xl border bg-base-200/60"
+        >
+          <img :src="img.url" :alt="img.prompt" class="aspect-video w-full object-cover" />
+          <button
+            type="button"
+            class="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-lg bg-base-100/85 px-2.5 py-1 text-2xs font-medium text-foreground backdrop-blur-sm transition-opacity hover:bg-base-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+            @click="emit('setSceneArt', img.url)"
+          >
+            <AppIcon name="i-lucide-image" class="size-3" />
+            {{ $t("imageGen.useAsSceneArt") }}
+          </button>
+        </figure>
+      </div>
+
+      <!-- Inline illustration shimmer (pending generation state) -->
       <div
         v-if="illustrating"
         role="status"
@@ -271,9 +292,6 @@ function handleEditKeydown(e: KeyboardEvent) {
         <AppIcon name="i-lucide-sparkles" class="size-5 animate-pulse text-primary" />
         <p class="text-xs font-medium text-foreground">
           {{ $t("imageGen.illustratingPlaceholder") }}
-        </p>
-        <p class="text-3xs text-muted-foreground">
-          {{ $t("imageGen.scaffoldPendingHint") }}
         </p>
       </div>
 

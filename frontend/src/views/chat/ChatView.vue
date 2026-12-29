@@ -36,9 +36,8 @@ import { usePassageBookmarks } from "@/composables/usePassageBookmarks";
 import type { Message } from "@/types/chat";
 import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
-import ImageGenScaffoldModal, {
-  type ImageGenDraft,
-} from "@/components/imageGen/ImageGenScaffoldModal.vue";
+import ImageGenModal from "@/components/imageGen/ImageGenModal.vue";
+import { resolveImageUrl, useImageGen, type ImageGenDraft } from "@/composables/useImageGen";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -115,6 +114,26 @@ const bookmarkRevision = ref(0);
 const showIllustrateModal = ref(false);
 const illustrateTargetId = ref<string | null>(null);
 const illustratingIds = ref<Set<string>>(new Set());
+const imageGen = useImageGen();
+
+interface SavedIllustration {
+  id: string | null;
+  url: string;
+  prompt: string;
+}
+
+const storedIllustrations = useLocalStorage<Record<string, SavedIllustration[]>>(
+  "chat-illustrations",
+  {},
+);
+
+const illustrationsByMessage = computed(() => {
+  const map = new Map<string, SavedIllustration[]>();
+  for (const [msgId, list] of Object.entries(storedIllustrations.value)) {
+    if (list.length) map.set(msgId, list);
+  }
+  return map;
+});
 
 const illustrateDraftPrompt = computed(() => {
   const msg = messages.value.find((item) => item.id === illustrateTargetId.value);
@@ -122,15 +141,59 @@ const illustrateDraftPrompt = computed(() => {
   return msg.content.trim().slice(0, 320);
 });
 
-function handleIllustrateGenerate(_draft: ImageGenDraft) {
+const hasCustomSceneArt = computed(() => /^(\/api\/|https?:|data:|blob:)/.test(sceneArtwork.value));
+
+async function openIllustrateModal(messageId: string) {
+  illustrateTargetId.value = messageId;
+  showIllustrateModal.value = true;
+  try {
+    await imageGen.fetchImageProviders();
+  } catch {
+    // Error shown inside modal.
+  }
+}
+
+async function handleImageProviderChange(providerId: string) {
+  try {
+    await imageGen.fetchImageModels(providerId);
+  } catch {
+    // Manual model input stays usable when listing fails.
+  }
+}
+
+function applySceneArt(url: string) {
+  sceneArtwork.value = url;
+  toast.success(t("imageGen.setSceneArtDone"));
+}
+
+async function handleIllustrateGenerate(draft: ImageGenDraft) {
   const targetId = illustrateTargetId.value;
+  if (!targetId) return;
   showIllustrateModal.value = false;
-  if (targetId) {
+  const pending = new Set(illustratingIds.value);
+  pending.add(targetId);
+  illustratingIds.value = pending;
+  try {
+    const item = await imageGen.generate(draft);
+    const url = resolveImageUrl(item.url);
+    if (url) {
+      const existing = storedIllustrations.value[targetId] ?? [];
+      storedIllustrations.value = {
+        ...storedIllustrations.value,
+        [targetId]: [...existing, { id: item.id ?? null, url, prompt: item.prompt }],
+      };
+      if (draft.setAsSceneArt && item.url) {
+        sceneArtwork.value = item.url;
+      }
+      toast.success(t("imageGen.generatedScene"));
+    }
+  } catch (err) {
+    toast.error(t("imageGen.generateFailed"), err instanceof Error ? err.message : undefined);
+  } finally {
     const next = new Set(illustratingIds.value);
-    next.add(targetId);
+    next.delete(targetId);
     illustratingIds.value = next;
   }
-  toast.info(t("imageGen.scaffoldQueued"));
 }
 
 const readingPane = ref<HTMLElement | null>(null);
@@ -426,8 +489,7 @@ async function handlePassageAction(id: string, action: string) {
       toast.error(t("chat.bookmarkFailed"));
     }
   } else if (action === "illustrate") {
-    illustrateTargetId.value = id;
-    showIllustrateModal.value = true;
+    await openIllustrateModal(id);
   } else if (action === "alternatives") {
     const session = activeSessionId.value;
     const items = await loadAlternatives(id);
@@ -706,12 +768,14 @@ async function handleDeleteChat() {
             :opening-reply-id="openingReplyId"
             :bookmark-pending="bookmarkPending"
             :illustrating-ids="illustratingIds"
+            :illustrations-by-message="illustrationsByMessage"
             :unconfirmed-passages="unconfirmedPassages"
             :generation-error="generationErrorMessage"
             :save-passage="editMessage"
             :get-alternative-count="getAlternativeCount"
             @load-more="loadMore"
             @action="handlePassageAction"
+            @set-scene-art="applySceneArt"
             @swipe="handleSwipe"
             @retry="handleRetry"
             @dismiss-error="dismissGenerationError"
@@ -837,16 +901,25 @@ async function handleDeleteChat() {
           <select v-model="sceneArtwork" class="select select-sm w-auto">
             <option value="none">{{ t("chat.noSceneArt") }}</option>
             <option value="archive">{{ t("chat.sceneArchive") }}</option>
+            <option v-if="hasCustomSceneArt" :value="sceneArtwork">
+              {{ t("imageGen.customSceneArt") }}
+            </option>
           </select>
         </label>
       </template>
     </SceneTools>
 
-    <ImageGenScaffoldModal
+    <ImageGenModal
       :show="showIllustrateModal"
       mode="scene"
       :initial-prompt="illustrateDraftPrompt"
+      :providers="imageGen.providers.value"
+      :models-by-provider="imageGen.modelsByProvider.value"
+      :loading-models="imageGen.loadingModels.value"
+      :generating="imageGen.generating.value"
+      :error="imageGen.error.value"
       @close="showIllustrateModal = false"
+      @provider-change="handleImageProviderChange"
       @generate="handleIllustrateGenerate"
     />
   </div>

@@ -814,16 +814,20 @@ export const handlers = [
     });
   }),
 
-  // LLM Providers
-  http.get("/api/providers", async () => {
+  // LLM Providers (optional ?capability= filter mirrors backend)
+  http.get("/api/providers", async ({ request }) => {
     await delay(100);
+    const capability = new URL(request.url).searchParams.get("capability");
+    const items = capability
+      ? db.providers.filter((p) => (p.capabilities ?? ["text"]).includes(capability as never))
+      : db.providers;
     return HttpResponse.json({
-      items: db.providers,
+      items,
       meta: {
-        limit: db.providers.length,
+        limit: items.length,
         has_more: false,
         cursor: null,
-        total: db.providers.length,
+        total: items.length,
         page: 1,
       },
     });
@@ -2596,7 +2600,178 @@ export const handlers = [
     globalThis.localStorage?.setItem(storedBookmarkKey, JSON.stringify(storedBookmarks));
     return HttpResponse.json(updated);
   }),
+
+  // Image Generation (unified providers with image capability)
+  http.get("/api/image-gen/providers", async () => {
+    await delay(80);
+    const defaultModelByType: Record<string, string | null> = {
+      google: "gemini-nano-banana-3",
+      openai: "gpt-image-2.6-sunburst",
+      arliai: null,
+    };
+    const items = db.providers
+      .filter((p) => (p.capabilities ?? ["text"]).includes("image"))
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        provider_type: p.provider_type,
+        base_url: p.base_url ?? "",
+        env_var_name: p.image_env_var_name ?? p.env_var_name ?? null,
+        api_key_configured: p.image_api_key_configured ?? p.api_key_configured,
+        enabled: p.enabled,
+        supported: ["arliai", "google", "openai"].includes(p.provider_type),
+        default_model: defaultModelByType[p.provider_type] ?? null,
+      }));
+    return HttpResponse.json({ enabled: true, items });
+  }),
+
+  http.get("/api/image-gen/models", async ({ request }) => {
+    await delay(80);
+    const providerId = new URL(request.url).searchParams.get("provider_id") ?? "prov-google";
+    const provider = db.providers.find((p) => p.id === providerId);
+    if (!provider) return HttpResponse.json({ detail: "Provider not found" }, { status: 404 });
+    const mockModels: Record<string, components["schemas"]["ImageModelInfo"][]> = {
+      google: [
+        {
+          id: "gemini-nano-banana-3",
+          name: "Nano Banana 3",
+          model_type: "gemini-image",
+          engine: "gemini",
+          supports_img2img: true,
+          supports_inpaint: false,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+        {
+          id: "gemini-nano-banana-2.1",
+          name: "Nano Banana 2.1",
+          model_type: "gemini-image",
+          engine: "gemini",
+          supports_img2img: true,
+          supports_inpaint: false,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+      ],
+      openai: [
+        {
+          id: "gpt-image-2.6-sunburst",
+          name: "gpt-image-2.6-sunburst",
+          model_type: "gpt-image",
+          engine: "openai",
+          supports_img2img: true,
+          supports_inpaint: true,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+        {
+          id: "gpt-image-2.6-flare",
+          name: "gpt-image-2.6-flare",
+          model_type: "gpt-image",
+          engine: "openai",
+          supports_img2img: true,
+          supports_inpaint: true,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+      ],
+      arliai: [
+        {
+          id: "SDXL-aamXLAnimeMix_v10",
+          name: "SDXL-aamXLAnimeMix_v10",
+          model_type: "SDXL",
+          engine: "sdnext",
+          supports_img2img: true,
+          supports_inpaint: true,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+        {
+          id: "FLUX.2-klein-4B",
+          name: "FLUX.2-klein-4B",
+          model_type: "FLUX",
+          engine: "sdnext",
+          supports_img2img: true,
+          supports_inpaint: true,
+          recommended_prompt: "",
+          recommended_negative_prompt: "",
+        },
+      ],
+    };
+    const list = mockModels[provider.provider_type] ?? [];
+    return HttpResponse.json({
+      provider_id: provider.id,
+      provider: provider.name,
+      configured: true,
+      default_model: list[0]?.id ?? null,
+      models: list,
+    });
+  }),
+
+  http.post("/api/image-gen/txt2img", async ({ request }) => {
+    await delay(250);
+    return mockGenerateImageResponse(await request.json());
+  }),
+
+  http.post("/api/image-gen/img2img", async ({ request }) => {
+    await delay(250);
+    return mockGenerateImageResponse(await request.json());
+  }),
+
+  http.get("/api/image-gen/history", () => HttpResponse.json({ items: mockGeneratedImages })),
+
+  http.get("/api/image-gen/images/:imageId", () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2c2418"/><stop offset="100%" stop-color="#c9922e"/></linearGradient></defs><rect width="512" height="512" fill="url(#g)"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="#f5efe6" font-family="serif" font-size="24">Mock Generated Art</text></svg>`;
+    return new HttpResponse(svg, { headers: { "Content-Type": "image/svg+xml" } });
+  }),
+
+  http.delete("/api/image-gen/images/:imageId", ({ params }) => {
+    const idx = mockGeneratedImages.findIndex((img) => img.id === params.imageId);
+    if (idx === -1) return new HttpResponse(null, { status: 404 });
+    mockGeneratedImages.splice(idx, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
 ];
+
+const mockGeneratedImages: components["schemas"]["GeneratedImageItem"][] = [];
+const mockTinyPngB64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+function mockGenerateImageResponse(rawBody: unknown) {
+  const body = rawBody as Partial<components["schemas"]["ImageGenRequest"]>;
+  const provider =
+    db.providers.find((p) => p.id === body.provider_id) ??
+    db.providers.find((p) => (p.capabilities ?? []).includes("image")) ??
+    db.providers[0]!;
+  const id = `mock${Date.now().toString(16)}`;
+  const model =
+    body.model ||
+    (provider.provider_type === "google"
+      ? "gemini-nano-banana-3"
+      : provider.provider_type === "openai"
+        ? "gpt-image-2.6-sunburst"
+        : "SDXL-aamXLAnimeMix_v10");
+  const item: components["schemas"]["GeneratedImageItem"] = {
+    id: body.save === false ? null : id,
+    url: body.save === false ? null : `/api/image-gen/images/${id}`,
+    content_type: "image/png",
+    width: body.width ?? 1024,
+    height: body.height ?? 1024,
+    seed: 123456,
+    provider_id: provider.id,
+    provider: provider.name,
+    model,
+    prompt: body.prompt ?? "",
+    negative_prompt: body.negative_prompt ?? null,
+    created_at: new Date().toISOString(),
+    data_base64: body.save === false || body.include_base64 ? mockTinyPngB64 : null,
+  };
+  if (body.save !== false) mockGeneratedImages.unshift(item);
+  return HttpResponse.json(
+    { provider_id: provider.id, provider: provider.name, model, images: [item], info: null },
+    { status: 201 },
+  );
+}
 
 // Bookmarks share the standard {items, meta} collection envelope.
 function bookmarkEnvelope<T>(items: T[]) {

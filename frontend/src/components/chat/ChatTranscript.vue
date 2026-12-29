@@ -26,6 +26,10 @@ defineProps<{
   openingReplyId?: string;
   bookmarkPending: ReadonlySet<string>;
   illustratingIds?: ReadonlySet<string>;
+  illustrationsByMessage?: ReadonlyMap<
+    string,
+    { id: string | null; url: string; prompt: string }[]
+  >;
   unconfirmedPassages: ReadonlySet<string>;
   generationError: string | null;
   savePassage: (id: string, text: string) => Promise<void>;
@@ -36,6 +40,7 @@ const emit = defineEmits<{
   loadMore: [];
   action: [id: string, action: string];
   swipe: [id: string, direction: "left" | "right"];
+  setSceneArt: [url: string];
   retry: [];
   dismissError: [];
 }>();
@@ -106,6 +111,7 @@ const emit = defineEmits<{
       :bookmark-pending="bookmarkPending.has(msg.id)"
       :can-illustrate="!generating && !unconfirmedPassages.has(msg.id) && msg.role === 'assistant'"
       :illustrating="illustratingIds?.has(msg.id) ?? false"
+      :illustrations="illustrationsByMessage?.get(msg.id)"
       :can-regenerate="!generating && msg.id === latestId && msg.role === 'assistant'"
       :character-name="msg.role === 'assistant' ? characterName : undefined"
       :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"
@@ -115,6 +121,7 @@ const emit = defineEmits<{
       :save-passage="unconfirmedPassages.has(msg.id) ? undefined : savePassage"
       @swipe="(id, direction) => emit('swipe', id, direction)"
       @action="(id, action) => emit('action', id, action)"
+      @set-scene-art="(url) => emit('setSceneArt', url)"
     />
   </template>
 

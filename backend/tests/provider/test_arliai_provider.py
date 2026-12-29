@@ -47,6 +47,11 @@ class TestArliAIProviderConfig:
         assert provider.image_env_var_name == "ARLI_IMG_API_KEY"
         assert provider.image_api_key_configured is True
 
+        # Empty env var (e.g. `KEY=` in .env) must report unconfigured.
+        monkeypatch.setenv("ARLI_IMG_API_KEY", "   ")
+        assert provider.get_api_key_for(ProviderCapability.IMAGE) is None
+        assert provider.image_api_key_configured is False
+
 
 class TestArliAIAdapter:
     def test_registered_adapter(self) -> None:

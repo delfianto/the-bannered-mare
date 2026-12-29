@@ -1052,9 +1052,18 @@
     "negativePlaceholder": "lowres, blurry, extra fingers…",
     "steps": "Étapes",
     "cfgScale": "Échelle CFG",
-    "scaffoldNotice": "Maquette UI — la génération sera reliée à /api/image-gen/txt2img lors de l’intégration.",
-    "scaffoldQueued": "Maquette prête — le backend d’images n’est pas encore relié.",
     "illustratingPlaceholder": "Illustration de la scène…",
-    "scaffoldPendingHint": "Aperçu UI uniquement — réessayez une fois le backend relié."
+    "model": "Modèle",
+    "modelPlaceholder": "Saisissez l’identifiant du modèle…",
+    "defaultModel": "Par défaut : {model}",
+    "useDefaultModel": "par défaut",
+    "loadingModels": "Chargement des modèles…",
+    "generating": "Génération…",
+    "generatedPortrait": "Portrait généré et prêt à enregistrer",
+    "generatedScene": "Illustration de scène générée",
+    "generateFailed": "Échec de la génération d’image",
+    "useAsSceneArt": "Définir comme décor",
+    "setSceneArtDone": "Décor mis à jour",
+    "customSceneArt": "Scène générée"
   }
 }

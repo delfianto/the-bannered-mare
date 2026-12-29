@@ -1052,9 +1052,18 @@
     "negativePlaceholder": "lowres, blurry, extra fingers…",
     "steps": "Schritte",
     "cfgScale": "CFG-Skala",
-    "scaffoldNotice": "UI-Entwurf — die Generierung wird im Integrationsschritt mit /api/image-gen/txt2img verbunden.",
-    "scaffoldQueued": "Entwurf bereit — die Backend-Bildgenerierung ist noch nicht angebunden.",
     "illustratingPlaceholder": "Szene wird illustriert…",
-    "scaffoldPendingHint": "Nur UI-Vorschau — nach der Backend-Anbindung erneut versuchen."
+    "model": "Modell",
+    "modelPlaceholder": "Modell-ID eingeben…",
+    "defaultModel": "Standard: {model}",
+    "useDefaultModel": "Standard",
+    "loadingModels": "Modelle werden geladen…",
+    "generating": "Wird generiert…",
+    "generatedPortrait": "Porträt generiert und bereit zum Speichern",
+    "generatedScene": "Szenenillustration generiert",
+    "generateFailed": "Bildgenerierung fehlgeschlagen",
+    "useAsSceneArt": "Als Szenenbild setzen",
+    "setSceneArtDone": "Szenenbild aktualisiert",
+    "customSceneArt": "Generierte Szene"
   }
 }

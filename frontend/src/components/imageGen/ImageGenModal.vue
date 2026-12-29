@@ -1,48 +1,37 @@
 <script setup lang="ts">
 import { computed, reactive, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useProviders } from "@/composables/useProviders";
+import type {
+  ImageAspectPreset,
+  ImageGenDraft,
+  ImageGenMode,
+  ImageModelInfo,
+  ImageProviderSummary,
+} from "@/composables/useImageGen";
 import Modal from "@/components/shared/Modal.vue";
-
-export type ImageGenMode = "portrait" | "scene";
-export type ImageAspectPreset = "3:4" | "1:1" | "16:9";
-
-export interface ImageGenDraft {
-  mode: ImageGenMode;
-  providerId: string | null;
-  providerType: string | null;
-  promptMode: "direct" | "draft";
-  prompt: string;
-  aspectRatio: ImageAspectPreset;
-  useReference: boolean;
-  setAsSceneArt: boolean;
-  negativePrompt: string;
-  steps: number;
-  cfgScale: number;
-  imageSize: "1K" | "2K" | "4K";
-  quality: "auto" | "low" | "medium" | "high";
-  background: "auto" | "opaque" | "transparent";
-}
 
 const props = defineProps<{
   show: boolean;
   mode: ImageGenMode;
   initialPrompt: string;
+  providers: ImageProviderSummary[];
+  modelsByProvider: Record<string, ImageModelInfo[]>;
+  loadingModels?: boolean;
+  generating?: boolean;
+  error?: string | null;
   hasSourceImage?: boolean;
   title?: string;
 }>();
 
 const emit = defineEmits<{
   close: [];
+  providerChange: [providerId: string];
   generate: [draft: ImageGenDraft];
 }>();
 
 const { t } = useI18n();
-const { providers } = useProviders();
 
-const imageProviders = computed(() =>
-  providers.value.filter((p) => p.enabled && (p.capabilities?.includes("image") ?? false)),
-);
+const enabledProviders = computed(() => props.providers.filter((p) => p.enabled && p.supported));
 
 const aspectPresets: { value: ImageAspectPreset; labelKey: string; dims: string }[] = [
   { value: "3:4", labelKey: "imageGen.aspect.portrait", dims: "768×1024" },
@@ -52,6 +41,7 @@ const aspectPresets: { value: ImageAspectPreset; labelKey: string; dims: string 
 
 const form = reactive({
   providerId: "",
+  model: "",
   promptMode: "direct" as "direct" | "draft",
   prompt: "",
   aspectRatio: "3:4" as ImageAspectPreset,
@@ -66,10 +56,14 @@ const form = reactive({
 });
 
 const selectedProvider = computed(
-  () => imageProviders.value.find((p) => p.id === form.providerId) ?? null,
+  () => enabledProviders.value.find((p) => p.id === form.providerId) ?? null,
 );
 
 const selectedType = computed(() => selectedProvider.value?.provider_type ?? null);
+
+const availableModels = computed(() =>
+  form.providerId ? (props.modelsByProvider[form.providerId] ?? []) : [],
+);
 
 watch(
   () => props.show,
@@ -80,29 +74,68 @@ watch(
     form.promptMode = props.mode === "scene" ? "draft" : "direct";
     form.useReference = false;
     form.setAsSceneArt = props.mode === "scene";
-    if (!form.providerId || !imageProviders.value.some((p) => p.id === form.providerId)) {
+    if (!form.providerId || !enabledProviders.value.some((p) => p.id === form.providerId)) {
       const ready =
-        imageProviders.value.find((p) => p.image_api_key_configured ?? p.api_key_configured) ??
-        imageProviders.value[0];
+        enabledProviders.value.find((p) => p.api_key_configured) ?? enabledProviders.value[0];
       form.providerId = ready?.id ?? "";
+    }
+    if (form.providerId) {
+      form.model = selectedProvider.value?.default_model ?? "";
+      emit("providerChange", form.providerId);
     }
   },
   { immediate: true },
 );
+
+watch(
+  () => props.providers,
+  () => {
+    if (!props.show || form.providerId) return;
+    const ready =
+      enabledProviders.value.find((p) => p.api_key_configured) ?? enabledProviders.value[0];
+    if (ready) {
+      form.providerId = ready.id;
+      form.model = ready.default_model ?? "";
+      emit("providerChange", ready.id);
+    }
+  },
+);
+
+watch(
+  () => form.providerId,
+  (next, prev) => {
+    if (!next || next === prev || !props.show) return;
+    form.model = selectedProvider.value?.default_model ?? "";
+    emit("providerChange", next);
+  },
+);
+
+watch(availableModels, (list) => {
+  if (!form.model && list.length > 0 && !selectedProvider.value?.default_model) {
+    form.model = list[0]!.id;
+  }
+});
 
 const modalTitle = computed(
   () =>
     props.title ?? t(props.mode === "portrait" ? "imageGen.portraitTitle" : "imageGen.sceneTitle"),
 );
 
-const canGenerate = computed(() => !!form.prompt.trim());
+const canGenerate = computed(
+  () =>
+    !props.generating &&
+    !!form.prompt.trim() &&
+    !!selectedProvider.value?.api_key_configured &&
+    (!!form.model || !!selectedProvider.value?.default_model),
+);
 
 function handleGenerate() {
-  if (!canGenerate.value) return;
+  if (!canGenerate.value || !selectedProvider.value) return;
   emit("generate", {
     mode: props.mode,
-    providerId: selectedProvider.value?.id ?? null,
+    providerId: selectedProvider.value.id,
     providerType: selectedType.value,
+    model: form.model || selectedProvider.value.default_model || null,
     promptMode: form.promptMode,
     prompt: form.prompt.trim(),
     aspectRatio: form.aspectRatio,
@@ -119,14 +152,16 @@ function handleGenerate() {
 </script>
 
 <template>
-  <Modal :show="show" :title="modalTitle" max-width="lg" @close="emit('close')">
+  <Modal :show="show" :title="modalTitle" max-width="lg" @close="!generating && emit('close')">
     <div class="space-y-4">
-      <!-- Scaffold notice -->
+      <!-- Error feedback -->
       <div
-        class="flex items-start gap-2 rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-xs text-foreground"
+        v-if="error"
+        role="alert"
+        class="flex items-start gap-2 rounded-lg border border-error/40 bg-error/10 px-3 py-2 text-xs text-foreground"
       >
-        <AppIcon name="i-lucide-info" class="mt-0.5 size-4 shrink-0 text-info" />
-        <span>{{ $t("imageGen.scaffoldNotice") }}</span>
+        <AppIcon name="i-lucide-triangle-alert" class="mt-0.5 size-4 shrink-0 text-error" />
+        <span>{{ error }}</span>
       </div>
 
       <!-- Provider -->
@@ -135,7 +170,7 @@ function handleGenerate() {
           {{ $t("imageGen.provider") }}
         </span>
         <div
-          v-if="imageProviders.length === 0"
+          v-if="enabledProviders.length === 0"
           class="flex items-center justify-between rounded-lg border bg-base-200/50 px-3 py-2 text-xs text-muted-foreground"
         >
           <span>{{ $t("imageGen.noProviders") }}</span>
@@ -150,12 +185,54 @@ function handleGenerate() {
         <select
           v-else
           v-model="form.providerId"
-          class="h-10 w-full rounded-lg border bg-base-100 px-3 text-sm text-foreground outline-none focus:border-primary/40 focus:focus-ring"
+          :disabled="generating"
+          class="h-10 w-full rounded-lg border bg-base-100 px-3 text-sm text-foreground outline-none focus:border-primary/40 focus:focus-ring disabled:opacity-60"
         >
-          <option v-for="p in imageProviders" :key="p.id" :value="p.id">
+          <option v-for="p in enabledProviders" :key="p.id" :value="p.id">
             {{ p.name }} ({{ p.provider_type }})
+            {{ p.api_key_configured ? "" : `— ${$t("connections.provider.keyNotSet")}` }}
           </option>
         </select>
+      </div>
+
+      <!-- Model picker (preselects configured settings default) -->
+      <div v-if="selectedProvider">
+        <span
+          class="mb-1 flex items-center justify-between text-xs font-medium text-muted-foreground"
+        >
+          <span>{{ $t("imageGen.model") }}</span>
+          <span v-if="selectedProvider.default_model" class="text-3xs font-normal opacity-80">
+            {{ $t("imageGen.defaultModel", { model: selectedProvider.default_model }) }}
+          </span>
+        </span>
+        <select
+          v-if="availableModels.length > 0"
+          v-model="form.model"
+          :disabled="generating || loadingModels"
+          class="h-10 w-full rounded-lg border bg-base-100 px-3 font-mono text-xs text-foreground outline-none focus:border-primary/40 focus:focus-ring disabled:opacity-60"
+        >
+          <option v-if="selectedProvider.default_model" :value="selectedProvider.default_model">
+            {{ selectedProvider.default_model }} ({{ $t("imageGen.useDefaultModel") }})
+          </option>
+          <option
+            v-for="m in availableModels.filter((x) => x.id !== selectedProvider?.default_model)"
+            :key="m.id"
+            :value="m.id"
+          >
+            {{ m.name }}
+          </option>
+        </select>
+        <input
+          v-else
+          v-model="form.model"
+          type="text"
+          :disabled="generating"
+          :placeholder="selectedProvider.default_model || $t('imageGen.modelPlaceholder')"
+          class="h-10 w-full rounded-lg border bg-base-100 px-3 font-mono text-xs text-foreground outline-none focus:border-primary/40 focus:focus-ring disabled:opacity-60"
+        />
+        <p v-if="loadingModels" class="mt-1 text-3xs text-muted-foreground">
+          {{ $t("imageGen.loadingModels") }}
+        </p>
       </div>
 
       <!-- Scene mode: draft vs direct toggle -->
@@ -169,6 +246,7 @@ function handleGenerate() {
               : 'bg-base-100 text-muted-foreground hover:text-foreground'
           "
           :aria-pressed="form.promptMode === 'draft'"
+          :disabled="generating"
           @click="form.promptMode = 'draft'"
         >
           {{ $t("imageGen.promptMode.draft") }}
@@ -182,6 +260,7 @@ function handleGenerate() {
               : 'bg-base-100 text-muted-foreground hover:text-foreground'
           "
           :aria-pressed="form.promptMode === 'direct'"
+          :disabled="generating"
           @click="form.promptMode = 'direct'"
         >
           {{ $t("imageGen.promptMode.direct") }}
@@ -201,8 +280,9 @@ function handleGenerate() {
         <textarea
           v-model="form.prompt"
           rows="4"
+          :disabled="generating"
           :placeholder="$t('imageGen.promptPlaceholder')"
-          class="w-full resize-y rounded-lg border bg-base-100 px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/40 focus:focus-ring"
+          class="w-full resize-y rounded-lg border bg-base-100 px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground/50 focus:border-primary/40 focus:focus-ring disabled:opacity-60"
         />
       </label>
 
@@ -223,6 +303,7 @@ function handleGenerate() {
                 : 'bg-base-100 text-muted-foreground hover:text-foreground'
             "
             :aria-pressed="form.aspectRatio === preset.value"
+            :disabled="generating"
             @click="form.aspectRatio = preset.value"
           >
             <span class="text-xs font-medium">{{ $t(preset.labelKey) }}</span>
@@ -267,6 +348,7 @@ function handleGenerate() {
               <span class="mb-1 block text-muted-foreground">{{ $t("imageGen.imageSize") }}</span>
               <select
                 v-model="form.imageSize"
+                :disabled="generating"
                 class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
               >
                 <option value="1K">1K</option>
@@ -282,6 +364,7 @@ function handleGenerate() {
                 <span class="mb-1 block text-muted-foreground">{{ $t("imageGen.quality") }}</span>
                 <select
                   v-model="form.quality"
+                  :disabled="generating"
                   class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
                 >
                   <option value="auto">auto</option>
@@ -296,6 +379,7 @@ function handleGenerate() {
                 }}</span>
                 <select
                   v-model="form.background"
+                  :disabled="generating"
                   class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
                 >
                   <option value="auto">auto</option>
@@ -314,6 +398,7 @@ function handleGenerate() {
               <input
                 v-model="form.negativePrompt"
                 type="text"
+                :disabled="generating"
                 :placeholder="$t('imageGen.negativePlaceholder')"
                 class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
               />
@@ -326,6 +411,7 @@ function handleGenerate() {
                   type="number"
                   min="1"
                   max="100"
+                  :disabled="generating"
                   class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
                 />
               </label>
@@ -337,6 +423,7 @@ function handleGenerate() {
                   min="0"
                   max="20"
                   step="0.5"
+                  :disabled="generating"
                   class="h-9 w-full rounded-lg border bg-base-100 px-3 text-xs text-foreground"
                 />
               </label>
@@ -349,7 +436,8 @@ function handleGenerate() {
       <div class="flex items-center justify-end gap-2 pt-1">
         <button
           type="button"
-          class="rounded-lg border px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground"
+          class="rounded-lg border px-4 py-2 text-sm text-muted-foreground transition-colors hover:bg-base-300 hover:text-foreground disabled:opacity-50"
+          :disabled="generating"
           @click="emit('close')"
         >
           {{ $t("common.cancel") }}
@@ -360,8 +448,12 @@ function handleGenerate() {
           :disabled="!canGenerate"
           @click="handleGenerate"
         >
-          <AppIcon name="i-lucide-sparkles" class="size-4" />
-          {{ $t("imageGen.generate") }}
+          <AppIcon
+            :name="generating ? 'i-lucide-loader-2' : 'i-lucide-sparkles'"
+            class="size-4"
+            :class="{ 'animate-spin': generating }"
+          />
+          {{ generating ? $t("imageGen.generating") : $t("imageGen.generate") }}
         </button>
       </div>
     </div>

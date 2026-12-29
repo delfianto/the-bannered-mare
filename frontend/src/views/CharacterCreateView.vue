@@ -9,9 +9,13 @@ import CharacterTab from "@/components/creator/CharacterTab.vue";
 import BehaviorTab from "@/components/creator/BehaviorTab.vue";
 import WorldTab from "@/components/creator/WorldTab.vue";
 import CharacterPreview from "@/components/creator/CharacterPreview.vue";
-import ImageGenScaffoldModal, {
+import ImageGenModal from "@/components/imageGen/ImageGenModal.vue";
+import {
+  base64ToFile,
+  fileOrUrlToBase64,
+  useImageGen,
   type ImageGenDraft,
-} from "@/components/imageGen/ImageGenScaffoldModal.vue";
+} from "@/composables/useImageGen";
 import type { CreatorTab, CharacterData } from "@/types/creator";
 
 const router = useRouter();
@@ -23,6 +27,7 @@ const saveError = ref("");
 
 const form = useCharacterForm();
 const toast = useAppToast();
+const imageGen = useImageGen();
 const showPortraitModal = ref(false);
 
 const portraitDraftPrompt = computed(() => {
@@ -35,9 +40,41 @@ const portraitDraftPrompt = computed(() => {
   return details ? `Portrait of ${details}.` : desc;
 });
 
-function handlePortraitGenerate(_draft: ImageGenDraft) {
-  showPortraitModal.value = false;
-  toast.info(t("imageGen.scaffoldQueued"));
+async function openPortraitModal() {
+  showPortraitModal.value = true;
+  try {
+    await imageGen.fetchImageProviders();
+  } catch {
+    // Error displayed inside the modal.
+  }
+}
+
+async function handleImageProviderChange(providerId: string) {
+  try {
+    await imageGen.fetchImageModels(providerId);
+  } catch {
+    // Keep manual model entry available when live listing fails.
+  }
+}
+
+async function handlePortraitGenerate(draft: ImageGenDraft) {
+  try {
+    const referenceBase64 = draft.useReference
+      ? await fileOrUrlToBase64(form.data.avatarFile, form.data.avatarUrl)
+      : undefined;
+    const item = await imageGen.generate(draft, { referenceBase64, includeBase64: true });
+    if (!item.data_base64) throw new Error(t("imageGen.generateFailed"));
+    const stem = (form.data.name || "portrait")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const file = base64ToFile(item.data_base64, item.content_type, stem || "portrait");
+    handleAvatarChange(file);
+    showPortraitModal.value = false;
+    toast.success(t("imageGen.generatedPortrait"));
+  } catch (err) {
+    toast.error(t("imageGen.generateFailed"), err instanceof Error ? err.message : undefined);
+  }
 }
 
 const editId = computed(() => route.params.id as string | undefined);
@@ -224,7 +261,7 @@ function handleAvatarChange(file: File) {
             @add:tag="form.addTag"
             @remove:tag="form.removeTag"
             @change="handleAvatarChange"
-            @generate="showPortraitModal = true"
+            @generate="openPortraitModal"
           />
           <BehaviorTab
             v-if="activeTab === 'behavior'"
@@ -261,18 +298,24 @@ function handleAvatarChange(file: File) {
             :data="form.data"
             :completeness="form.completeness.value"
             @change="handleAvatarChange"
-            @generate="showPortraitModal = true"
+            @generate="openPortraitModal"
           />
         </div>
       </div>
     </div>
 
-    <ImageGenScaffoldModal
+    <ImageGenModal
       :show="showPortraitModal"
       mode="portrait"
       :initial-prompt="portraitDraftPrompt"
+      :providers="imageGen.providers.value"
+      :models-by-provider="imageGen.modelsByProvider.value"
+      :loading-models="imageGen.loadingModels.value"
+      :generating="imageGen.generating.value"
+      :error="imageGen.error.value"
       :has-source-image="!!form.data.avatarUrl"
       @close="showPortraitModal = false"
+      @provider-change="handleImageProviderChange"
       @generate="handlePortraitGenerate"
     />
   </div>

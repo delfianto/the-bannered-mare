@@ -1052,9 +1052,18 @@
     "negativePlaceholder": "lowres, blurry, extra fingers…",
     "steps": "Steps",
     "cfgScale": "CFG scale",
-    "scaffoldNotice": "UI scaffold — generation will connect to /api/image-gen/txt2img in the integration step.",
-    "scaffoldQueued": "Scaffold ready — backend image generation is not wired yet.",
     "illustratingPlaceholder": "Illustrating this scene…",
-    "scaffoldPendingHint": "Scaffold preview only — click again after wiring the backend."
+    "model": "Model",
+    "modelPlaceholder": "Enter model identifier…",
+    "defaultModel": "Default: {model}",
+    "useDefaultModel": "default",
+    "loadingModels": "Loading models…",
+    "generating": "Generating…",
+    "generatedPortrait": "Portrait generated and ready to save",
+    "generatedScene": "Scene illustration generated",
+    "generateFailed": "Image generation failed",
+    "useAsSceneArt": "Set as Scene Art",
+    "setSceneArtDone": "Updated Scene Art",
+    "customSceneArt": "Generated scene"
   }
 }
