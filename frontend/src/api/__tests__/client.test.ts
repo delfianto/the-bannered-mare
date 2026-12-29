@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { http, HttpResponse } from "msw";
-import { APIError, client, extractApiError, multipartFetch, streamFetch } from "@/api/client";
+import {
+  APIError,
+  client,
+  extractApiError,
+  multipartBlobFetch,
+  multipartFetch,
+  streamFetch,
+} from "@/api/client";
 import { useServerStatus } from "@/composables/useServerStatus";
 import { server } from "@/mocks/server";
 
@@ -138,6 +145,69 @@ describe("raw multipart and stream transports", () => {
     const err = new TypeError("offline");
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(err));
     await expect(streamFetch("/api/chats/c/messages", { method: "POST" })).rejects.toBe(err);
+    expect(useServerStatus().reachable.value).toBe(false);
+  });
+
+  it("downloads multipart blobs and parses Content-Disposition filename or falls back", async () => {
+    vi.stubEnv("VITE_API_URL", "https://api.example.test");
+    const fetch = vi.fn(
+      async () =>
+        new Response(new Uint8Array([1, 2, 3]), {
+          headers: { "Content-Disposition": 'attachment; filename="compiled.avif"' },
+        }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const body = new FormData();
+    const res = await multipartBlobFetch("/api/characters/compile", {
+      method: "POST",
+      body,
+      fallbackName: "fallback.avif",
+    });
+    expect(res.error).toBeUndefined();
+    expect(res.data?.filename).toBe("compiled.avif");
+    expect(res.data?.blob.size).toBe(3);
+
+    fetch.mockResolvedValueOnce(new Response("ok"));
+    const fallback = await multipartBlobFetch("/api/characters/compile", {
+      method: "POST",
+      body,
+      fallbackName: "fallback.avif",
+    });
+    expect(fallback.data?.filename).toBe("fallback.avif");
+  });
+
+  it.each([true, false])(
+    "normalizes rejected multipart blob responses (JSON body: %s)",
+    async (json) => {
+      server.use(
+        http.post("/api/characters/compile", () =>
+          json
+            ? HttpResponse.json({ detail: "Compile rejected" }, { status: 422 })
+            : new HttpResponse("bad gateway", { status: 502 }),
+        ),
+      );
+      const res = await multipartBlobFetch("/api/characters/compile", {
+        method: "POST",
+        body: new FormData(),
+        fallbackName: "fallback.avif",
+      });
+      expect(res.data).toBeUndefined();
+      expect(res.error).toBeInstanceOf(APIError);
+      expect(res.error).toMatchObject({
+        message: json ? "Compile rejected" : "Request failed (502)",
+        statusCode: json ? 422 : 502,
+      });
+    },
+  );
+
+  it("returns network errors as APIError for multipart blob callers", async () => {
+    server.use(http.post("/api/characters/compile", () => HttpResponse.error()));
+    const res = await multipartBlobFetch("/api/characters/compile", {
+      method: "POST",
+      body: new FormData(),
+      fallbackName: "fallback.avif",
+    });
+    expect(res.error).toBeInstanceOf(APIError);
     expect(useServerStatus().reachable.value).toBe(false);
   });
 });
