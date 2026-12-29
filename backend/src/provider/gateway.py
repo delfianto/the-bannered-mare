@@ -86,19 +86,49 @@ class ProviderGateway:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 yield client
 
+    def _prepare_request(
+        self, messages: list[dict[str, str]], stream: bool
+    ) -> tuple[str, dict[str, str], dict[str, Any], float]:
+        """Build URL, headers, payload, and timeout for one adapter request."""
+        parameters = self.effective_parameters()
+        url = self.adapter.build_url(self.base_url, self.active_identifier, stream, self.api_key)
+        headers = self.adapter.build_headers(self.api_key)
+        payload = self.adapter.build_payload(
+            messages, self.active_identifier, stream, parameters, self._should_minimize_reasoning
+        )
+        timeout = self.adapter.get_timeout(self.active_identifier)
+        return url, headers, payload, timeout
+
+    async def _iter_sse_chunks(self, response: httpx.Response) -> AsyncIterator[StreamChunk]:
+        """Parse SSE lines until a terminal chunk arrives, raising on premature EOF."""
+        if response.status_code != 200:
+            await response.aread()
+            response.raise_for_status()
+
+        seen_terminal = False
+        async for line in response.aiter_lines():
+            if not line:
+                continue
+            chunk = self.adapter.parse_stream_line(line)
+            if chunk is None:
+                continue
+            yield chunk
+            if chunk.is_terminal:
+                seen_terminal = True
+                return
+
+        if not seen_terminal:
+            raise ProviderStreamInterruptedError(
+                "Provider stream ended before sending a terminal completion event."
+            )
+
     async def chat_completion(self, messages: list[dict[str, str]]) -> CompletionResponse:
         """Make a non-streaming chat completion request.
 
         Returns:
             CompletionResponse with typed content, finish_reason, and usage.
         """
-        parameters = self.effective_parameters()
-        url = self.adapter.build_url(self.base_url, self.active_identifier, False, self.api_key)
-        headers = self.adapter.build_headers(self.api_key)
-        payload = self.adapter.build_payload(
-            messages, self.active_identifier, False, parameters, self._should_minimize_reasoning
-        )
-        timeout = self.adapter.get_timeout(self.active_identifier)
+        url, headers, payload, timeout = self._prepare_request(messages, stream=False)
 
         try:
             async with self._http_client(timeout) as client:
@@ -122,42 +152,15 @@ class ProviderGateway:
         Yields:
             StreamChunk objects. Chunks with finish_reason set signal stream end.
         """
-        parameters = self.effective_parameters()
-        url = self.adapter.build_url(self.base_url, self.active_identifier, True, self.api_key)
-        headers = self.adapter.build_headers(self.api_key)
-        payload = self.adapter.build_payload(
-            messages, self.active_identifier, True, parameters, self._should_minimize_reasoning
-        )
-        timeout = self.adapter.get_timeout(self.active_identifier)
+        url, headers, payload, timeout = self._prepare_request(messages, stream=True)
 
         try:
             async with (
                 self._http_client(timeout) as client,
                 client.stream("POST", url, headers=headers, json=payload) as response,
             ):
-                if response.status_code != 200:
-                    await response.aread()
-                    response.raise_for_status()
-
-                seen_terminal = False
-                async for line in response.aiter_lines():
-                    if not line:
-                        continue
-
-                    chunk = self.adapter.parse_stream_line(line)
-                    if chunk is None:
-                        continue
-
+                async for chunk in self._iter_sse_chunks(response):
                     yield chunk
-
-                    if chunk.is_terminal:
-                        seen_terminal = True
-                        return
-
-                if not seen_terminal:
-                    raise ProviderStreamInterruptedError(
-                        "Provider stream ended before sending a terminal completion event."
-                    )
 
         except httpx.HTTPStatusError as e:
             map_http_error(e)
