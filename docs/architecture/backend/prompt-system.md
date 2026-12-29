@@ -1,9 +1,9 @@
 # Prompt System
 
-The prompt system is a modular construction engine. Rather than concatenating a few strings,
-it compiles a structured prompt from presets, templates, character context, lore entries, and
-reusable instruction blocks (fragments) — each with its own place and ordering. This page
-covers the data model that describes a prompt, and the builder that assembles one.
+The prompt system builds structured prompts from presets, templates, character context,
+lore entries, and reusable instruction blocks (fragments), each placed in a configured
+order. This page covers the prompt data model and the builder that assembles the final
+message list.
 
 ## 1. Core Models and Relationships
 
@@ -92,22 +92,22 @@ presets both attach to a `Chat`:
 </svg>
 <template #caption>
 
-**A template is placed, not pasted.** `TemplateFragment` is the join row that binds a
-`PromptFragment` into a `PromptTemplate` with a `position`, an `ordinal`, and a `depth`. A
-`Chat` may point at a template (via nullable `template_id`) and, optionally, a `Preset` for
-generation settings. When a chat has no template, the builder falls back to the model's
-template, then to the default template, then to a minimal built-in prompt.
+`TemplateFragment` is the join row connecting a `PromptFragment` to a `PromptTemplate`
+with a `position`, an `ordinal`, and a `depth`. A `Chat` can reference a template (via
+nullable `template_id`) and optionally a `Preset` for generation settings. If a chat has no
+template, the builder falls back to the model's template, then to the default template, and
+finally to a minimal built-in prompt.
 
 </template>
 </Figure>
 
-1. **Preset** — general generation settings (`temperature`, `top_p`, `max_tokens`) that
+1. **Preset**: general generation settings (`temperature`, `top_p`, `max_tokens`) that
    override model defaults. Contains no prompt strings.
-2. **PromptTemplate** — the core system layout: default system template, token limits, and
+2. **PromptTemplate**: the core system layout: default system template, token limits, and
    component ordering.
-3. **PromptFragment** — reusable instructions (jailbreaks, formatting constraints, writing
+3. **PromptFragment**: reusable instructions (jailbreaks, formatting constraints, writing
    guidelines) written in Jinja2.
-4. **TemplateFragment** — the join entity assigning fragments to templates, setting the
+4. **TemplateFragment**: the join entity assigning fragments to templates, setting the
    injection location (`position`), order (`ordinal`), and history injection depth (`depth`).
 
 ## 2. Component Order & Toggles
@@ -135,16 +135,16 @@ Each component can be globally toggled on or off per template via `components_en
 
 Fragments are injected dynamically, relative to the core components:
 
-- **`after_system`** — immediately after the system prompt message.
-- **`pre_history`** — after the example dialogues, right before the main chat history starts.
-- **`post_history`** — immediately after the chat history.
-- **`at_depth`** — directly into the chat-history stream at a specified index (e.g., four
-  messages from the end). Used for persistent style instructions and drift-prevention
+- **`after_system`**: immediately after the system prompt message.
+- **`pre_history`**: after the example dialogues, right before the main chat history starts.
+- **`post_history`**: immediately after the chat history.
+- **`at_depth`**: directly into the chat-history stream at a specified index (for example,
+  four messages from the end). Used for persistent style instructions and drift-prevention
   reminders.
 
 ## 4. Prompt Construction (`PromptBuilder`)
 
-The construction pipeline is owned by
+The construction pipeline is implemented in
 [PromptBuilder](https://github.com/delfianto/the-bannered-mare/blob/main/backend/src/prompt_template/prompt_builder.py).
 It runs in a fixed sequence, resolving context first, rendering the system layer, then
 budgeting and assembling the history before ordering everything into the final message array:
@@ -163,7 +163,7 @@ budgeting and assembling the history before ordering everything into the final m
     <text x="92" y="44" fill="var(--tbm-dgm-ink)" font-weight="600">Request completion</text>
     <rect x="40" y="84" width="480" height="48" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <circle cx="66" cy="108" r="13" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/><text x="66" y="112" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-backend)">2</text>
-    <text x="92" y="112" fill="var(--tbm-dgm-ink)">Load template context — character, persona, chat</text>
+    <text x="92" y="112" fill="var(--tbm-dgm-ink)">Load template context (character, persona, chat)</text>
     <rect x="40" y="152" width="480" height="48" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <circle cx="66" cy="176" r="13" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/><text x="66" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-backend)">3</text>
     <text x="92" y="180" fill="var(--tbm-dgm-ink)">Group activated lore by position</text>
@@ -172,10 +172,10 @@ budgeting and assembling the history before ordering everything into the final m
     <text x="92" y="248" fill="var(--tbm-dgm-ink)">Render system template (Jinja2)</text>
     <rect x="40" y="288" width="480" height="48" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <circle cx="66" cy="312" r="13" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/><text x="66" y="316" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-backend)">5</text>
-    <text x="92" y="316" fill="var(--tbm-dgm-ink)">Assemble depth injections — AT_DEPTH lore + fragments</text>
+    <text x="92" y="316" fill="var(--tbm-dgm-ink)">Assemble depth injections (AT_DEPTH lore + fragments)</text>
     <rect x="40" y="356" width="480" height="48" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <circle cx="66" cy="380" r="13" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/><text x="66" y="384" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-backend)">6</text>
-    <text x="92" y="384" fill="var(--tbm-dgm-ink)">Count tokens in reverse — build history within budget</text>
+    <text x="92" y="384" fill="var(--tbm-dgm-ink)">Count tokens from the front to budget history</text>
     <rect x="40" y="424" width="480" height="48" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <circle cx="66" cy="448" r="13" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/><text x="66" y="452" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tbm-dgm-backend)">7</text>
     <text x="92" y="452" fill="var(--tbm-dgm-ink)">Splice depth injections into the history array</text>
@@ -199,13 +199,11 @@ budgeting and assembling the history before ordering everything into the final m
 </svg>
 <template #caption>
 
-**Budget before you build.** History is counted from the front so the builder can
-determine the minimum number of oldest messages to drop (`cut_min`); that count is
-rounded up to a multiple of `EVICTION_BLOCK` (8) so the kept prefix stays
-byte-stable for ~8 turns between evictions — prefix caching and llama.cpp KV reuse
-only match when the window start is fixed. Depth injections are spliced in
-afterward, and only then does the component loop assemble the final ordered
-message array.
+History is counted from the front to find the minimum number of oldest messages to drop
+(`cut_min`). That count is rounded up to a multiple of `EVICTION_BLOCK` (8) so the kept
+prefix stays byte-stable for about 8 turns between evictions, allowing prefix caching and
+llama.cpp KV reuse to match. Depth injections are spliced in afterward, and then the
+component loop builds the final message array.
 
 </template>
 </Figure>
@@ -222,22 +220,20 @@ To keep critical guidelines inside the model's attention window, `at_depth` frag
 
 ### Token Budgeting
 
-To prevent context overflow, the builder counts tokens from the front of the
-message list, determines the minimum number of oldest messages that must be
-dropped to fit `max_history_tokens` (`cut_min`), then rounds that count up to a
-multiple of `EVICTION_BLOCK` (8 messages). Because `cut_min` is monotonically
-non-decreasing as the chat grows and old message token counts never change, the
-rounded cut only moves once per ~8 turns — the history prefix is byte-stable
-between evictions, so prefix caching and KV reuse can match it. Rounding up
-always fits the budget (drops at least `cut_min`).
+To stay within `max_history_tokens`, the builder counts tokens from the front of the
+message list, calculates the minimum number of oldest messages to drop (`cut_min`), and
+rounds that count up to a multiple of `EVICTION_BLOCK` (8 messages). Because `cut_min`
+never decreases as the chat grows and older message token counts do not change, the
+rounded cut only moves about once every 8 turns. Keeping the history prefix byte-stable
+between evictions lets prefix caching and KV reuse match it. Rounding up always drops at
+least `cut_min` messages.
 
 ## 5. Prompt Caching
 
 Prefix caching (OpenAI automatic, DeepSeek/GLM/Kimi auto-cache via OpenRouter,
-Gemini implicit, llama.cpp/LM Studio KV reuse, Anthropic ephemeral breakpoints)
-matches byte-for-byte from token 0 and stops at the first difference. The
-builder is designed so the cacheable prefix — everything before `chat_history`
-— is stable across turns:
+Gemini implicit, llama.cpp/LM Studio KV reuse, and Anthropic ephemeral breakpoints)
+matches byte-for-byte from token 0 and stops at the first difference. Everything before
+`chat_history` is kept stable across turns:
 
 - **Scaffolding order** is deterministic and static per chat (system prompt,
   lore, character context, scenario, persona, examples).
@@ -246,10 +242,10 @@ builder is designed so the cacheable prefix — everything before `chat_history`
   difference.
 - **History eviction** is block-chunked (see Token Budgeting above) so the
   window start doesn't slide every turn.
-- **`{{time}}`/`{{date}}` macros** must not appear in `system_template` — they
-  re-render every minute/day and bust the cache from token 0. If wall-clock
-  context is wanted, put it in a `post_history` fragment (after the cached
-  prefix) instead.
+- **`{{time}}`/`{{date}}` macros** should not be used in `system_template`,
+  because they re-render every minute or day and invalidate the cache from
+  token 0. Put wall-clock context in a `post_history` fragment after the cached
+  prefix instead.
 
 Anthropic-family models need explicit `cache_control` breakpoints even through
 aggregators. The native `AnthropicAdapter` places two: one on the system block

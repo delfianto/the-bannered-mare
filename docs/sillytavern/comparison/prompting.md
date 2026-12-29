@@ -15,23 +15,23 @@ other a small server-side pass:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Runs — client (browser) + server format-convert</text>
-    <text x="40" y="122">Size — ~12,000 lines of JavaScript</text>
-    <text x="40" y="154">Assembly — 5+ phases, reserve/free budgeting</text>
-    <text x="40" y="186">Extend — CHAT_COMPLETION_PROMPT_READY hook</text>
+    <text x="40" y="90">Runs: client (browser) + server format-convert</text>
+    <text x="40" y="122">Size: ~12,000 lines of JavaScript</text>
+    <text x="40" y="154">Assembly: 5+ phases, reserve/free budgeting</text>
+    <text x="40" y="186">Extend: CHAT_COMPLETION_PROMPT_READY hook</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Powerful, many handoff points</text>
-    <text x="408" y="90">Runs — server-side (Python)</text>
-    <text x="408" y="122">Size — ~800 lines</text>
-    <text x="408" y="154">Assembly — single-pass iterate-and-append</text>
-    <text x="408" y="186">Extend — none; DB-configured order + fragments</text>
+    <text x="408" y="90">Runs: server-side (Python)</text>
+    <text x="408" y="122">Size: ~800 lines</text>
+    <text x="408" y="154">Assembly: single-pass iterate-and-append</text>
+    <text x="408" y="186">Extend: none; DB-configured order + fragments</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Compact, one orchestration method</text>
   </g>
 </svg>
 <template #caption>
 
-**Fifteen-to-one on line count.** SillyTavern's assembly spans the browser and server with a
-multi-phase reserve/free budget and an extension hook; The Bannered Mare does it in one
-server-side `PromptBuilder` pass driven by a database-stored `component_order`.
+SillyTavern's prompt assembly spans the browser and server with a multi-phase reserve/free budget
+and an extension hook. The Bannered Mare handles it in one server-side `PromptBuilder` pass
+driven by a database-stored `component_order`.
 
 </template>
 </Figure>
@@ -55,10 +55,10 @@ Total complexity: ~800 lines of Python across the prompt assembly path.
 
 ## 2. Prompt Assembly Pipeline
 
-SillyTavern's pipeline is a multi-phase orchestration with several handoff points — `Generate()`
-runs macros, `preparePromptsForChatCompletion()` merges system prompts with the user-configured
-order, and `populateChatCompletion()` fills a token budget via a reserve/free pattern, all
-extensible through the `CHAT_COMPLETION_PROMPT_READY` hook ([Analysis §1 ›](/sillytavern/analysis/prompting#_1-prompt-assembly-pipeline)).
+SillyTavern's pipeline runs across several phases with multiple handoff points: `Generate()`
+evaluates macros, `preparePromptsForChatCompletion()` merges system prompts using the configured
+order, and `populateChatCompletion()` fills a token budget with a reserve/free pattern. Extensions
+can hook into the result via `CHAT_COMPLETION_PROMPT_READY` ([Analysis §1 ›](/sillytavern/analysis/prompting#_1-prompt-assembly-pipeline)).
 
 **The Bannered Mare** does it in a single-method orchestration in
 `PromptBuilder.build_api_messages()`:
@@ -142,8 +142,8 @@ layer yet.
 ## 4. Template Engine
 
 SillyTavern runs three coexisting engines: a legacy regex-based `evaluateMacros()`, an
-experimental lexer/parser behind a flag, and Handlebars for text-completion story strings — all
-using `{{...}}` syntax ([Analysis §3 ›](/sillytavern/analysis/prompting#_3-macro-template-engine)).
+experimental lexer/parser behind a flag, and Handlebars for text-completion story strings. All three
+use `{{...}}` syntax ([Analysis §3 ›](/sillytavern/analysis/prompting#_3-macro-template-engine)).
 
 **The Bannered Mare** uses a single engine: **Jinja2** via `TemplateService`
 (`core/utils/template.py`). The environment is configured with:
@@ -231,10 +231,10 @@ relative to the character block, plus absolute (depth) injection into chat histo
 1. **Keyword scanning:** `activate_entries()` iterates all enabled `LoreEntry` records. Entries marked `constant` bypass keyword matching. Otherwise, primary keys are matched via substring or regex, then secondary keys are filtered via configurable logic (`AND_ANY`, `AND_ALL`, `NOT_ANY`, `NOT_ALL`).
 2. **Token budget enforcement:** Activated entries are sorted by priority (descending) and accumulated until the token budget is exhausted.
 3. **Insertion positions:** Four positions defined in the `InsertionPosition` enum:
-   - `BEFORE_CHARACTER` -- Before character description
-   - `AFTER_CHARACTER` -- After character description
-   - `AT_DEPTH` -- Injected into chat history at a specific message depth
-   - `BEFORE_EXAMPLES` -- Before example dialogues
+   - `BEFORE_CHARACTER`: Before character description
+   - `AFTER_CHARACTER`: After character description
+   - `AT_DEPTH`: Injected into chat history at a specific message depth
+   - `BEFORE_EXAMPLES`: Before example dialogues
 
 The `PromptBuilder` groups activated entries by position and routes them to the correct component
 slot. `AT_DEPTH` entries are injected during `_build_chat_history()`, sorted by depth in
@@ -258,8 +258,8 @@ descending order and inserted at `len(history) - entry.depth`.
 ## 8. Instruct Mode
 
 SillyTavern's instruct mode wraps messages with model-specific prefix/suffix sequences for text
-completion APIs — each preset defines 15+ properties (per-role sequences, position overrides,
-behavior flags, auto-detection via regex/hash matching) ([Analysis §7 ›](/sillytavern/analysis/prompting#_7-instruct-mode)).
+completion APIs. Each preset defines 15+ properties, including per-role sequences, position
+overrides, behavior flags, and auto-detection via regex or hash matching ([Analysis §7 ›](/sillytavern/analysis/prompting#_7-instruct-mode)).
 
 **The Bannered Mare** has no instruct mode implementation. All provider communication uses the
 Chat Completions API format (structured `{role, content}` messages). The `ProviderAdapter`
@@ -283,32 +283,32 @@ Text completion API support (raw prompt string) is not implemented.
 
 ## 9. Instruction Slots and Prompt Fragments
 
-SillyTavern offers three fixed user-editable slots stored in presets — `main`, `nsfw`, and
-`jailbreak` (post-history) — with character-card overrides via `system_prompt` /
-`post_history_instructions` (gated by `forbid_overrides`, with `{{original}}` access to the
-preset text); adding a new instruction category means repurposing a slot ([Analysis §4 ›](/sillytavern/analysis/prompting#_4-system-prompt-construction)).
+SillyTavern offers three fixed user-editable slots stored in presets: `main`, `nsfw`, and
+`jailbreak` (post-history). Character cards can override them through `system_prompt` and
+`post_history_instructions`, gated by `forbid_overrides`, with `{{original}}` giving access to the
+preset text. Adding a new instruction category means repurposing an existing slot ([Analysis §4 ›](/sillytavern/analysis/prompting#_4-system-prompt-construction)).
 
 **The Bannered Mare** keeps one fixed template slot plus a composable **Prompt Fragment Library**:
 
 1. **`system_template`** (required): The primary system prompt template. Rendered via Jinja2 with the full `TemplateContext`.
 
 The earlier `nsfw_template` and `jailbreak_template` columns on `PromptTemplate` have been
-removed. Their function -- and any number of additional instruction categories -- is now served
+removed. Their role, along with any additional instruction categories, is now handled
 by **prompt fragments**.
 
 **Prompt Fragment system** (`src/prompt_fragment/`):
 
 A `PromptFragment` is a standalone, reusable instruction block stored in the database. Each
 fragment has:
-- **`name`** -- display label (e.g., "NSFW Explicit", "Jailbreak v2", "Victorian Writing Style")
-- **`fragment_type`** -- category tag: `system`, `nsfw`, `jailbreak`, `instruction`, or `context`
-- **`content`** -- Jinja2 template text, rendered with the same `TemplateContext` as the system prompt
-- **`is_global`** -- if true, the fragment is available to all templates
+- **`name`:** display label (e.g., "NSFW Explicit", "Jailbreak v2", "Victorian Writing Style")
+- **`fragment_type`:** category tag (`system`, `nsfw`, `jailbreak`, `instruction`, or `context`)
+- **`content`:** Jinja2 template text, rendered with the same `TemplateContext` as the system prompt
+- **`is_global`:** if true, the fragment is available to all templates
 
 Fragments are attached to templates via the `TemplateFragment` join table, which stores:
-- **`position`** -- injection point: `after_system`, `pre_history`, `post_history`, or `at_depth`
-- **`ordinal`** -- ordering within a position (0-based, ascending)
-- **`depth`** -- for `at_depth` fragments, how many messages from the end to splice the fragment (defaults to 4)
+- **`position`:** injection point (`after_system`, `pre_history`, `post_history`, or `at_depth`)
+- **`ordinal`:** ordering within a position (0-based, ascending)
+- **`depth`:** for `at_depth` fragments, how many messages from the end to splice the fragment (defaults to 4)
 
 During prompt assembly, `PromptBuilder` injects the three component-anchored positions after
 specific components by mapping component names to positions:
@@ -325,9 +325,9 @@ For each component in the template's `component_order`, after appending the comp
 the builder checks if that component has a mapped fragment position and injects all attached
 fragments at that position (ordered by `ordinal`). Each fragment is rendered through Jinja2 and
 emitted as a `{"role": "system", "content": ...}` message. Fragments at the fourth position,
-`at_depth`, are handled separately by `_build_depth_fragments()` -- they ride the same in-history
+`at_depth`, are handled separately by `_build_depth_fragments()`. They use the same in-history
 injection mechanism as `AT_DEPTH` lore entries, spliced into the chat history at their `depth`
-from the end (drift-prevention reminders).
+from the end (for example, drift-prevention reminders).
 
 The same fragment can be attached to multiple templates, and multiple fragments can occupy the
 same position on a single template. The `FragmentService` provides CRUD operations, attach/detach,
@@ -357,10 +357,10 @@ point after chat history, independent of any attached fragments.
 
 ## 10. Provider-Specific Formatting
 
-SillyTavern assembles OpenAI ChatML client-side, then converts server-side in
-`prompt-converters.js` — enforcing role alternation, merging same-role messages, prefixing names,
-and applying depth-based caching, with five generic merge modes for OAI-compatible endpoints
-([Analysis §10 ›](/sillytavern/analysis/prompting#_10-provider-specific-formatting)).
+SillyTavern assembles OpenAI ChatML on the client and converts it on the server in
+`prompt-converters.js`. That step enforces role alternation, merges consecutive same-role messages,
+prefixes names, and applies depth-based caching, with five generic merge modes for OAI-compatible
+endpoints ([Analysis §10 ›](/sillytavern/analysis/prompting#_10-provider-specific-formatting)).
 
 **The Bannered Mare's** `ProviderAdapter` hierarchy handles format transformation within
 `build_payload()`:

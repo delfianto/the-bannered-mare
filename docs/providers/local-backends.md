@@ -27,13 +27,13 @@
 
 ### 1.1 The Case for Self-Hosted Models
 
-- **Zero API costs** -- inference runs on owned hardware; no per-token billing.
-- **Full data privacy** -- prompts and completions never leave the machine.
-- **Custom models** -- fine-tuned, merged, or quantized checkpoints that no cloud
+- **Zero API costs:** inference runs on owned hardware with no per-token billing.
+- **Full data privacy:** prompts and completions never leave the machine.
+- **Custom models:** fine-tuned, merged, or quantized checkpoints that no cloud
   provider hosts.
-- **No rate limits** -- throughput is bounded only by hardware, not by tier quotas.
-- **The Bannered Mare explicitly targets local model integration** as a first-class path.
-  The CLAUDE.md project instructions name Ollama and vLLM as example backends.
+- **No rate limits:** throughput is bounded by hardware rather than tier quotas.
+- **Local model integration is a core target** for The Bannered Mare; the CLAUDE.md
+  project instructions list Ollama and vLLM as example backends.
 
 ### 1.2 Two API Paradigms
 
@@ -44,8 +44,8 @@ Local servers expose one or both of:
 | **Chat Completion** (OpenAI-compatible) | `POST /v1/chat/completions` | `messages: [{role, content}]` | Server applies chat template |
 | **Text Completion** (legacy / native) | `POST /v1/completions` or `POST /api/v1/generate` | `prompt: "single string"` | **Client** must format instruct markup |
 
-Most modern local servers now ship an OpenAI-compatible layer. Some (KoboldCpp,
-llama.cpp) also retain a native text-completion API with richer parameter sets.
+Most current local servers provide an OpenAI-compatible layer. Some (KoboldCpp,
+llama.cpp) also keep a native text-completion API with additional sampling parameters.
 
 ### 1.3 Servers Covered
 
@@ -57,7 +57,7 @@ llama.cpp) also retain a native text-completion API with richer parameter sets.
 | **KoboldCpp** | llama.cpp (GGUF) | SillyTavern / RP community | KoboldAI native + OpenAI |
 | **TabbyAPI** | ExLlamaV2 / ExLlamaV3 | Quantized model enthusiasts | OpenAI + KoboldAI |
 
-> Ollama is excluded here -- it has its own dedicated analysis document.
+> Ollama is covered in its own analysis document.
 
 
 ## 2. llama.cpp Server
@@ -97,21 +97,21 @@ Standard OpenAI params work as expected: `model`, `messages`, `prompt`,
 All native `/completion` parameters are also accepted on `/v1/chat/completions`
 and `/v1/completions`. Key extras:
 
-- `cache_prompt` (bool) -- reuse KV cache from previous request.
-- `samplers` (array of strings) -- custom sampler chain ordering.
+- `cache_prompt` (bool): reuse KV cache from previous request.
+- `samplers` (array of strings): custom sampler chain ordering.
   Default: `["dry", "top_k", "typ_p", "top_p", "min_p", "xtc", "temperature"]`.
 - `mirostat` (0/1/2), `mirostat_tau`, `mirostat_eta`.
 - `min_p`, `typical_p`, `top_k` (not in standard OpenAI).
-- `grammar`, `json_schema` -- GBNF grammar-constrained generation.
-- `repeat_penalty`, `repeat_last_n` -- token repetition control.
-- `dynatemp_range`, `dynatemp_exponent` -- dynamic temperature.
+- `grammar`, `json_schema`: GBNF grammar-constrained generation.
+- `repeat_penalty`, `repeat_last_n`: token repetition control.
+- `dynatemp_range`, `dynatemp_exponent`: dynamic temperature.
 - `dry_multiplier`, `dry_base`, `dry_allowed_length`, `dry_penalty_last_n`,
-  `dry_sequence_breakers` -- DRY repetition penalty.
-- `xtc_probability`, `xtc_threshold` -- XTC sampler.
-- `id_slot` -- assign request to a specific inference slot.
-- `n_predict` -- alias for max_tokens in native API.
-- `chat_template_kwargs` -- extra vars for Jinja template.
-- `reasoning_format` -- parse reasoning (e.g. Deepseek-style `reasoning_content`).
+  `dry_sequence_breakers`: DRY repetition penalty.
+- `xtc_probability`, `xtc_threshold`: XTC sampler.
+- `id_slot`: assign request to a specific inference slot.
+- `n_predict`: alias for max_tokens in native API.
+- `chat_template_kwargs`: extra vars for Jinja template.
+- `reasoning_format`: parse reasoning (e.g. Deepseek-style `reasoning_content`).
 
 #### Response Format
 
@@ -187,17 +187,17 @@ These endpoints use a different request/response shape from OpenAI.
 
 ### 2.4 Key Differences from OpenAI
 
-- **No authentication by default** -- local server, no API key needed (optional
+- **No authentication by default:** local server, no API key needed (optional
   `--api-key` flag available).
-- **Grammar-constrained generation** -- unique `grammar` (GBNF) and `json_schema`
+- **Grammar-constrained generation:** unique `grammar` (GBNF) and `json_schema`
   params for structured output.
-- **Slot management** -- concurrent requests assigned to slots; `id_slot` for pinning.
-- **`cache_prompt`** -- KV cache reuse across requests (significant speedup for
+- **Slot management:** concurrent requests assigned to slots; `id_slot` for pinning.
+- **`cache_prompt`:** KV cache reuse across requests (significant speedup for
   multi-turn conversations with shared prefix).
-- **DRY / XTC samplers** -- additional repetition penalty mechanisms not in OpenAI.
-- **Dynamic temperature** -- `dynatemp_range`/`dynatemp_exponent`.
-- **Per-request LoRA** -- hot-swap LoRA adapters with scaling per request.
-- **Anthropic Messages API** -- also supports `/v1/messages` endpoint.
+- **DRY / XTC samplers:** additional repetition penalty mechanisms not in OpenAI.
+- **Dynamic temperature:** `dynatemp_range`/`dynatemp_exponent`.
+- **Per-request LoRA:** hot-swap LoRA adapters with scaling per request.
+- **Anthropic Messages API:** also supports `/v1/messages` endpoint.
 
 
 ## 3. Text Generation WebUI (OOBA)
@@ -235,7 +235,7 @@ stop, stream, stream_options, tools, tool_choice, user
 
 #### Extra Parameters — Sampling (GenerationOptions mixin)
 
-OOBA's real power is its extensive sampler set, all passable alongside OpenAI params:
+OOBA exposes a broad set of samplers that can be passed alongside OpenAI params:
 
 | Parameter | Type | Description |
 |---|---|---|
@@ -315,16 +315,16 @@ OOBA's real power is its extensive sampler set, all passable alongside OpenAI pa
 
 ### 3.4 Key Differences from OpenAI
 
-- **Character and instruct template built-in** -- the `character`, `mode`,
+- **Character and instruct template built-in:** the `character`, `mode`,
   `instruction_template` params allow server-side prompt formatting with
   character cards, eliminating client-side template logic.
-- **Anthropic Messages API** -- also supports `/v1/messages` (Claude-compatible).
-- **Largest sampler set** -- more sampling parameters than any other local backend.
-- **`model` param is ignored** -- model switching happens via internal endpoints, not
+- **Anthropic Messages API:** also supports `/v1/messages` (Claude-compatible).
+- **Largest sampler set:** more sampling parameters than any other local backend.
+- **`model` param is ignored:** model switching happens via internal endpoints, not
   per-request. The `model` field in requests is cosmetic.
-- **Grammar support** -- `grammar_string` for GBNF grammar constraints.
-- **Optional API key** -- via `--api-key` flag.
-- **Tool/function calling** -- supported via model Jinja2 templates.
+- **Grammar support:** `grammar_string` for GBNF grammar constraints.
+- **Optional API key:** via `--api-key` flag.
+- **Tool/function calling:** supported via model Jinja2 templates.
 
 
 ## 4. vLLM
@@ -385,7 +385,7 @@ best_of, echo, suffix, user
 
 ### 4.3 Guided Generation (Structured Output)
 
-vLLM's guided generation is its standout feature for structured output:
+vLLM also supports guided generation for structured output:
 
 ```json
 {
@@ -409,22 +409,22 @@ vLLM's guided generation is its standout feature for structured output:
 ```
 
 Alternative constrained generation via extra params:
-- `guided_json` -- pass a JSON schema directly.
-- `guided_regex` -- constrain output to match a regex.
-- `guided_grammar` -- constrain output using BNF grammar.
-- `guided_choice` -- constrain output to one of N strings.
+- `guided_json`: pass a JSON schema directly.
+- `guided_regex`: constrain output to match a regex.
+- `guided_grammar`: constrain output using BNF grammar.
+- `guided_choice`: constrain output to one of N strings.
 
 ### 4.4 Key Differences from OpenAI
 
-- **Most OpenAI-compatible** -- closest to the real OpenAI API of all local servers.
-- **Guided generation** -- `guided_json`, `guided_regex`, `guided_grammar` provide
+- **Most OpenAI-compatible:** closest to the real OpenAI API of all local servers.
+- **Guided generation:** `guided_json`, `guided_regex`, `guided_grammar` provide
   flexible structured output beyond OpenAI's `response_format`.
-- **High throughput** -- continuous batching, PagedAttention, tensor parallelism.
-- **No auth by default** -- add via `--api-key` flag.
-- **No grammar (GBNF)** -- uses its own guided generation format instead.
-- **Fewer exotic samplers** -- no mirostat, DRY, XTC; focuses on standard OpenAI
+- **High throughput:** continuous batching, PagedAttention, tensor parallelism.
+- **No auth by default:** add via `--api-key` flag.
+- **No grammar (GBNF):** uses its own guided generation format instead.
+- **Fewer exotic samplers:** no mirostat, DRY, XTC; focuses on standard OpenAI
   params plus min_p and repetition_penalty.
-- **`model` param matters** -- unlike OOBA, vLLM routes to loaded models.
+- **`model` param matters:** unlike OOBA, vLLM routes to loaded models.
 
 
 ## 5. KoboldCpp
@@ -440,7 +440,7 @@ Alternative constrained generation via extra params:
 
 ### 5.2 KoboldAI API (Native)
 
-The native API is **text completion only** -- it takes a single prompt string, not a
+The native API is **text completion only**: it takes a single prompt string instead of a
 messages array. Instruct formatting must be done client-side.
 
 #### Endpoints
@@ -537,21 +537,21 @@ The extra KoboldCpp sampling parameters can also be passed.
 
 ### 5.4 Key Differences from OpenAI
 
-- **Two API modes** -- KoboldAI native (text completion only) + OpenAI-compatible.
+- **Two API modes:** KoboldAI native (text completion only) + OpenAI-compatible.
   SillyTavern primarily uses the KoboldAI native API.
-- **Native API is TEXT COMPLETION only** -- single prompt string, not messages.
+- **Native API is TEXT COMPLETION only:** single prompt string, not messages.
   Client must format instruct markup.
-- **`sampler_order`** -- explicit ordering of sampling steps as integer array:
+- **`sampler_order`:** explicit ordering of sampling steps as integer array:
   `[0=top_k, 1=top_a, 2=top_p, 3=tfs, 4=typical, 5=temperature, 6=rep_pen]`.
-- **Context shifting** -- automatic context window management (`use_contextshift`)
+- **Context shifting:** automatic context window management (`use_contextshift`)
   that slides the context window without full reprocessing.
-- **Smart context** -- `use_smartcontext` for intelligent context trimming.
-- **`rep_pen`** -- uses `rep_pen` naming (multiplicative, different from OpenAI's
+- **Smart context:** `use_smartcontext` for intelligent context trimming.
+- **`rep_pen`:** uses `rep_pen` naming (multiplicative, different from OpenAI's
   `frequency_penalty`/`presence_penalty` which are additive logit biases).
-- **No auth** -- local server, no API key.
-- **Grammar support** -- GBNF grammar via `grammar` param.
-- **Generation abort** -- `POST /api/extra/abort` to cancel in-progress generation.
-- **Tool call support** -- available via `tool_call_fix` flag for bracket handling.
+- **No auth:** local server, no API key.
+- **Grammar support:** GBNF grammar via `grammar` param.
+- **Generation abort:** `POST /api/extra/abort` to cancel in-progress generation.
+- **Tool call support:** available via `tool_call_fix` flag for bracket handling.
 
 
 ## 6. TabbyAPI
@@ -588,7 +588,7 @@ Also: `best_of`, `echo`, `suffix`, `user` (accepted for compatibility, not used)
 
 #### Extra Sampling Parameters (BaseSamplerRequest)
 
-TabbyAPI has one of the richest sampler sets, rivaling OOBA:
+TabbyAPI exposes a large set of samplers, comparable to OOBA:
 
 | Parameter | Type | Aliases | Description |
 |---|---|---|---|
@@ -690,19 +690,19 @@ TabbyAPI has extensive model/LoRA/template management:
 
 ### 6.5 Key Differences from OpenAI
 
-- **ExLlamaV2/V3 backend** -- different from llama.cpp; optimized for EXL2/EXL3
+- **ExLlamaV2/V3 backend:** different from llama.cpp; optimized for EXL2/EXL3
   quantized models.
-- **Two-tier authentication** -- `X-api-key` for read/generate, `X-admin-key` for
+- **Two-tier authentication:** `X-api-key` for read/generate, `X-admin-key` for
   model management. Also supports `Authorization: Bearer` header.
-- **Three constrained generation modes** -- `json_schema`, `regex_pattern`, and
+- **Three constrained generation modes:** `json_schema`, `regex_pattern`, and
   `grammar_string` (GBNF/EBNF).
-- **Sampler override presets** -- YAML files in `sampler_overrides/` that can force
+- **Sampler override presets:** YAML files in `sampler_overrides/` that can force
   or additively modify sampling parameters server-wide.
-- **Model hot-loading** -- load/unload models without restarting the server.
-- **HuggingFace download** -- download models directly from HF via the API.
-- **`model` param ignored per-request** -- like OOBA, model switching is via
+- **Model hot-loading:** load/unload models without restarting the server.
+- **HuggingFace download:** download models directly from HF via the API.
+- **`model` param ignored per-request:** like OOBA, model switching is via
   management endpoints, though TabbyAPI supports inline model loading.
-- **Multi-LoRA** -- load multiple LoRAs with independent scaling.
+- **Multi-LoRA:** load multiple LoRAs with independent scaling.
 
 
 ## 7. Text Completion vs Chat Completion
@@ -723,13 +723,13 @@ prompt including any instruct markup.
 
 ### 7.2 When Text Completion Matters for RP
 
-1. **Instruct mode formatting** -- some RP frontends (SillyTavern) prefer to format
+1. **Instruct mode formatting:** some RP frontends (SillyTavern) prefer to format
    the complete prompt client-side using text completion, giving exact control over
    instruct markers, character cards, and prompt structure.
-2. **Model-specific formatting** -- certain models perform better when the exact prompt
+2. **Model-specific formatting:** certain models perform better when the exact prompt
    format is controlled, especially older or fine-tuned models without proper chat
    templates.
-3. **Prefix/continuation** -- text completion allows starting the assistant's response
+3. **Prefix/continuation:** text completion allows starting the assistant's response
    with specific text (e.g., character name + colon) which is harder with chat APIs.
 4. **SillyTavern uses text completion** for most local backends by default, building
    the full prompt from character card + chat history + instruct template.
@@ -827,9 +827,9 @@ They are critical for RP quality tuning.
 | Parameter | What it does | Who supports it |
 |---|---|---|
 | **`min_p`** | Discard tokens below (min_p * max_prob). Very popular for RP; often replaces top_p. | All five backends |
-| **`typical_p`** | Locally typical sampling -- selects tokens close to expected information content. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
-| **`top_a`** | Top-A -- adaptive threshold based on highest probability. | OOBA, KoboldCpp, TabbyAPI |
-| **`tfs`** | Tail Free Sampling -- removes low-probability tail based on second derivative. | OOBA, KoboldCpp, TabbyAPI |
+| **`typical_p`** | Locally typical sampling: selects tokens close to expected information content. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
+| **`top_a`** | Adaptive threshold based on highest probability. | OOBA, KoboldCpp, TabbyAPI |
+| **`tfs`** | Tail Free Sampling: removes low-probability tail based on second derivative. | OOBA, KoboldCpp, TabbyAPI |
 | **`top_n_sigma`** | Top-N sigma sampling based on standard deviations. | OOBA |
 
 ### 9.2 Repetition Control
@@ -837,8 +837,8 @@ They are critical for RP quality tuning.
 | Parameter | What it does | Who supports it |
 |---|---|---|
 | **`repetition_penalty`** / **`rep_pen`** | Multiplicative penalty on repeated tokens. Different from OpenAI's additive `frequency_penalty`. | All five backends |
-| **`DRY`** (`dry_multiplier`, `dry_base`, etc.) | Don't Repeat Yourself -- exponential penalty based on repeating sequence length. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
-| **`XTC`** (`xtc_probability`, `xtc_threshold`) | Exclude Top Choices -- probabilistically removes top tokens to increase diversity. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
+| **`DRY`** (`dry_multiplier`, `dry_base`, etc.) | Don't Repeat Yourself: exponential penalty based on repeating sequence length. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
+| **`XTC`** (`xtc_probability`, `xtc_threshold`) | Exclude Top Choices: probabilistically removes top tokens to increase diversity. | llama.cpp, OOBA, KoboldCpp, TabbyAPI |
 | **`encoder_repetition_penalty`** | Penalty applied to encoder-level repetitions. | OOBA |
 | **`no_repeat_ngram_size`** | Hard ban on repeated N-grams. | OOBA |
 
@@ -874,11 +874,11 @@ They are critical for RP quality tuning.
 
 ### 10.1 Architecture Decision
 
-The adapter architecture from OPENAI.md section 12 applies directly to local backends. In the
-shipped code there is **no dedicated `LocalOpenAIAdapter`** and there are **no per-backend
-`ProviderType` values** for llama.cpp/vLLM/OOBA/etc. — those backends connect through the generic
-`CUSTOM` provider type, which maps to `OpenAIAdapter`. LM Studio is the one local backend with its
-own type and adapter (`LMSTUDIO` → `LMStudioAdapter`).
+The adapter architecture from OPENAI.md section 12 applies directly to local backends. The
+current codebase has **no dedicated `LocalOpenAIAdapter`** and **no per-backend `ProviderType`
+values** for llama.cpp, vLLM, OOBA, and similar servers. Those backends connect through the
+generic `CUSTOM` provider type, which maps to `OpenAIAdapter`. LM Studio is the one local backend
+with its own type and adapter (`LMSTUDIO` → `LMStudioAdapter`).
 
 <Figure tag="Figure 1" title="Local-backend adapter hierarchy" id="fig-local-adapters">
 <svg viewBox="0 0 720 420" role="img" aria-label="OpenAIAdapter hierarchy for local backends" style="font-family:var(--vp-font-family-base)">
@@ -909,7 +909,7 @@ own type and adapter (`LMSTUDIO` → `LMStudioAdapter`).
     <text x="540" y="230" font-size="12" font-weight="700" fill="var(--tbm-dgm-ink)">LMStudioAdapter</text>
     <text x="540" y="247" font-size="9.5" fill="var(--tbm-dgm-ink-2)">subclass → ProviderType.LMSTUDIO</text>
     <rect x="40" y="356" width="640" height="44" rx="9" fill="var(--tbm-dgm-surface-2)" stroke="var(--tbm-dgm-border)" stroke-dasharray="5 4"/>
-    <text x="360" y="382" font-size="10.5" fill="var(--tbm-dgm-faint)">No KoboldAI / native text-completion adapter — native APIs are not implemented</text>
+    <text x="360" y="382" font-size="10.5" fill="var(--tbm-dgm-faint)">No KoboldAI / native text-completion adapter (native APIs not implemented)</text>
   </g>
   <g font-size="10" text-anchor="start" fill="var(--tbm-dgm-ink-2)">
     <text x="58" y="274">• vLLM · TabbyAPI · OOBA</text>
@@ -922,18 +922,17 @@ own type and adapter (`LMSTUDIO` → `LMStudioAdapter`).
 </svg>
 <template #caption>
 
-**One base adapter, two local paths.** Every OpenAI-compatible local server — vLLM,
-TabbyAPI, Oobabooga, and llama.cpp / KoboldCpp in OpenAI mode — connects through the generic
-`CUSTOM` provider type, which uses the base `OpenAIAdapter` unchanged. LM Studio is the one
-local backend with its own type and subclass (`LMStudioAdapter` → `LMSTUDIO`, adding Bearer
-auth, a longer timeout, and base-URL trimming). There is no native text-completion adapter —
-those APIs are not implemented.
+OpenAI-compatible local servers (vLLM, TabbyAPI, Oobabooga, and llama.cpp or KoboldCpp in
+OpenAI mode) connect through the generic `CUSTOM` provider type, which uses the base
+`OpenAIAdapter` unchanged. LM Studio is the only local backend with its own type and subclass
+(`LMStudioAdapter` → `LMSTUDIO`, adding Bearer auth, a longer timeout, and base-URL trimming).
+There is no native text-completion adapter; those APIs are not implemented.
 
 </template>
 </Figure>
 
-Because a `CUSTOM` provider carries a user-supplied `base_url` and (optionally) an
-`api_key_env_var`, no code change is needed to point at a local server — the OpenAI-compatible
+Because a `CUSTOM` provider takes a user-supplied `base_url` and an optional `api_key_env_var`,
+no code change is needed to point at a local server. The OpenAI-compatible
 `/v1/chat/completions` path is used as-is. Backend-only sampling params (`min_p`,
 `repetition_penalty`, `mirostat`, …) are **not** forwarded, since `OpenAIAdapter.build_payload`
 only passes the `_OPENAI_PARAMS` allowlist.
@@ -943,15 +942,15 @@ only passes the `_OPENAI_PARAMS` allowlist.
 For all modern local backends, the OpenAI-compatible path works via a `CUSTOM` provider:
 
 1. **Set `base_url`** to the local server address (e.g., `http://localhost:8080/v1`).
-2. **Auth** -- optional; `OpenAIAdapter.build_headers` sends a Bearer token only if a key is
+2. **Auth:** optional; `OpenAIAdapter.build_headers` sends a Bearer token only if a key is
    configured (via `api_key_env_var`), otherwise just `Content-Type`.
-3. **Standard params** -- forwarded from the merged `parameters` dict, filtered by `_OPENAI_PARAMS`.
+3. **Standard params:** forwarded from the merged `parameters` dict, filtered by `_OPENAI_PARAMS`.
 4. **Backend-only sampling params** (`min_p`, `repetition_penalty`, `mirostat`, `grammar`, …) are
-   **not forwarded** — there is no `extra`/pass-through mechanism on the OpenAI-compatible path.
-5. **Parse standard response** -- all backends return OpenAI-compatible response shapes, so the
+   **not forwarded** because there is no `extra` or pass-through mechanism on the OpenAI-compatible path.
+5. **Parse standard response:** all backends return OpenAI-compatible response shapes, so the
    inherited `parse_response`/`parse_stream_line` work unchanged.
 
-Recall that requests are not wrapped in a `CompletionRequest` object — the gateway passes an
+Requests are not wrapped in a `CompletionRequest` object; the gateway passes an
 OpenAI-format `messages` list plus a `parameters` dict directly to `build_payload()` (see
 [OPENAI.md §12.3](/providers/openai#12-multi-provider-architecture)).
 
@@ -1000,26 +999,26 @@ _REGISTRY = {
 
 ### Delivered — OpenAI-Compatible Chat Completion
 
-All five local backends work today with **no dedicated code** — configure a `CUSTOM` provider
-pointing at the server's `/v1` base URL and the shared `OpenAIAdapter` handles chat, streaming,
+All five local backends work today with no dedicated code. Configure a `CUSTOM` provider
+pointing at the server's `/v1` base URL, and the shared `OpenAIAdapter` handles chat, streaming,
 and response parsing. LM Studio is the exception with its own `LMStudioAdapter`. There is no
 `LocalOpenAIAdapter` and no per-backend `ProviderType`.
 
 ### Delivered — Model Discovery (standard `/models` only)
 
 `GET /v1/models` is covered by `OpenAIDiscoveryClient` (`src/provider/discovery.py`), returned as
-`DiscoveredModel(identifier, display_name, state="loaded")` — id and display name only, no size or
-context length. `CUSTOM` providers resolve to this client. LM Studio and Ollama have richer native
-discovery clients (`LMStudioDiscoveryClient`, `OllamaDiscoveryClient`). Backend-specific info
-endpoints (llama.cpp `/props`, OOBA `/v1/internal/model/list`, TabbyAPI `/v1/model`, KoboldCpp
-`/api/v1/model`) are **not** queried.
+`DiscoveredModel(identifier, display_name, state="loaded")`, which carries only ID and display name
+(no size or context length). `CUSTOM` providers resolve to this client. LM Studio and Ollama have
+native discovery clients with more metadata (`LMStudioDiscoveryClient`, `OllamaDiscoveryClient`).
+Backend-specific info endpoints (llama.cpp `/props`, OOBA `/v1/internal/model/list`, TabbyAPI
+`/v1/model`, KoboldCpp `/api/v1/model`) are **not** queried.
 
 ### Not Yet Built
 
 - **Text completion (`/v1/completions`)** and an instruct-formatting layer that converts messages
   to a single prompt string.
 - **Backend-only sampling params** (`min_p`, `typical_p`, `mirostat`, `repetition_penalty`,
-  `grammar`, `sampler_order`, `dry_*`, `xtc_*`) — there is no pass-through path for them today.
+  `grammar`, `sampler_order`, `dry_*`, `xtc_*`): there is no pass-through path for them today.
 - **Native KoboldAI adapter** (`/api/v1/generate`, `/api/extra/generate/stream`).
-- **Management features** — tokenize/detokenize, LoRA hot-swap, and model load/unload for TabbyAPI
+- **Management features:** tokenize/detokenize, LoRA hot-swap, and model load/unload for TabbyAPI
   and OOBA (Ollama and LM Studio load/unload are supported via their discovery clients).

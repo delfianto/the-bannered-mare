@@ -1,17 +1,16 @@
 # LLM Providers
 
-This section is the API reference behind The Bannered Mare's multi-provider adapter system.
-Each page captures one provider's full surface — endpoints, authentication, request/response
-schemas, streaming format, parameter allowlists, and provider-specific features — as the
-implementation contract each `ProviderAdapter` must satisfy. Start with the
-[Landscape & Gap Analysis](/providers/landscape) for the cross-provider view, then drill into a
-specific provider.
+This section documents the provider APIs used by The Bannered Mare's multi-provider adapter
+system. Each page covers one provider's endpoints, authentication, request and response schemas,
+streaming format, parameter allowlists, and provider-specific features, serving as the contract
+for its `ProviderAdapter` implementation. Read the
+[Landscape & Gap Analysis](/providers/landscape) first for the cross-provider overview, then open
+the page for a specific provider.
 
 ::: warning Accuracy & provenance
-These pages were authored as implementation guidelines
-and represent each provider's API **as of its creation date** below. Providers frequently add,
-deprecate, and change models, parameters, and behavior. Always consult the official
-documentation before making implementation decisions.
+These pages were written as implementation guidelines and reflect each provider's API **as of its
+creation date** below. Providers often add, deprecate, or change models, parameters, and behavior.
+Check the official documentation before changing an implementation.
 :::
 
 ## Cloud Providers
@@ -40,7 +39,7 @@ documentation before making implementation decisions.
 
 | Page | Description | Created |
 |------|-------------|---------|
-| [Landscape & Gap Analysis](/providers/landscape) | Where the providers agree and diverge, and what the adapter layer must reconcile | 2026-04-06 |
+| [Landscape & Gap Analysis](/providers/landscape) | Differences between providers and how the adapter layer handles them | 2026-04-06 |
 
 ## Official Documentation
 

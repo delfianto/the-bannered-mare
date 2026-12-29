@@ -92,8 +92,8 @@ All backend API routes are Express routers. Each file exports a `router` that is
 mounted by `setupPrivateEndpoints()` in `server-startup.js`. There are **46
 endpoint files** totaling ~21,861 lines.
 
-The endpoints follow a flat, one-file-per-domain pattern -- no internal layering
-(no separate service/repository). Each file typically:
+The endpoints follow a flat, one-file-per-domain layout with no separate service
+or repository layer. Each file typically:
 1. Creates `express.Router()`
 2. Defines route handlers inline with request validation, business logic, and
    file I/O all in the same function.
@@ -118,12 +118,12 @@ The endpoints follow a flat, one-file-per-domain pattern -- no internal layering
 **Backend sub-directory: `endpoints/backends/`**
 
 This contains the LLM completion proxies, split by completion paradigm:
-- `chat-completions.js` (2,683 lines) -- Handles 20+ API providers including
+- `chat-completions.js` (2,683 lines): Handles 20+ API providers including
   OpenAI, Claude, Google, Cohere, Mistral, Groq, Perplexity, xAI, DeepSeek, and
   others. This is the single largest endpoint file.
-- `text-completions.js` (646 lines) -- Text completion APIs (Ollama, vLLM,
+- `text-completions.js` (646 lines): Text completion APIs (Ollama, vLLM,
   KoboldCpp, etc.)
-- `kobold.js` (281 lines) -- KoboldAI-specific completion endpoint.
+- `kobold.js` (281 lines): KoboldAI-specific completion endpoint.
 
 ### 2.4 Route Mounting Map
 
@@ -166,9 +166,9 @@ modern `/api/characters/create` equivalents using HTTP 308 redirects.
 | `src/tokenizers/` | Tokenizer model files (sentencepiece `.model`, tiktoken `.json`) |
 | `src/types/` | TypeScript declaration files (`byaf.d.ts`, `spec-v2.d.ts`) |
 | `src/electron/` | Electron desktop app wrapper |
-| `src/git/` | `client.js` -- Git operations for extensions auto-update |
-| `src/png/` | `encode.js` -- PNG chunk encoding for character card metadata |
-| `src/validator/` | `TavernCardValidator.js` -- Character card format validation |
+| `src/git/` | `client.js`: Git operations for extensions auto-update |
+| `src/png/` | `encode.js`: PNG chunk encoding for character card metadata |
+| `src/validator/` | `TavernCardValidator.js`: Character card format validation |
 | `src/additional-headers.js` | Provider-specific header injection |
 | `src/character-card-parser.js` | PNG/JSON character card reading/writing |
 | `src/request-proxy.js` | Outgoing HTTP request proxy configuration |
@@ -220,7 +220,7 @@ extensions via `initLibraryShims()`.
 
 ### 3.3 The God Object: `script.js`
 
-`public/script.js` (12,481 lines) is the application's central nervous system. It:
+`public/script.js` (12,481 lines) is the application's main coordinator. It:
 
 - Imports from **74 local module files** and the library bundle.
 - Exports **217 symbols** (variables, functions, constants) consumed by other modules.
@@ -231,7 +231,7 @@ extensions via `initLibraryShims()`.
 - Ends with a massive jQuery document-ready block that wires up hundreds of UI
   event handlers.
 
-This file acts as the application's **implicit dependency hub** -- almost every
+This file acts as the application's **implicit dependency hub**: almost every
 other frontend module imports something from it.
 
 ### 3.4 Frontend Module Breakdown (`public/scripts/`)
@@ -271,7 +271,7 @@ They are organized into flat files and a few subdirectories:
 
 ### 3.5 Built-in Extensions
 
-Each extension lives in `public/scripts/extensions/<name>/` and contains an
+Each extension is located in `public/scripts/extensions/<name>/` and contains an
 `index.js` entry point, optional HTML templates, and CSS:
 
 | Extension | Lines | Purpose |
@@ -323,13 +323,13 @@ export const eventSource = new EventEmitter([
 
 `public/scripts/st-context.js` provides a `getContext()` function that exposes the
 application's global state as a stable API surface for extensions. It imports from
-`script.js` and re-exports a curated set of functions and variables. This is the
+`script.js` and re-exports a selected set of functions and variables. This is the
 recommended way for extensions to interact with the core.
 
 
 ## 4. Middleware Stack (`src/middleware/`)
 
-Nine middleware files, all small and focused:
+The backend has nine small middleware files:
 
 | File | Lines | Purpose |
 |------|------:|---------|
@@ -557,10 +557,9 @@ server.js
 
 ### 9.2 Frontend Dependency Flow
 
-The frontend has no dependency hierarchy so much as a gravitational centre. `script.js` is a
-12,481-line god object that both exports to and imports from most feature modules — the
-double-headed edges below are the coupling that makes any one module hard to change in
-isolation:
+The frontend is organized around `script.js`, a 12,481-line module that both exports to and
+imports from most feature modules. The double-headed edges below show the bidirectional coupling
+that makes individual modules hard to change in isolation:
 
 <Figure tag="Figure 1" title="script.js — the bidirectional hub" id="fig-scriptjs-hub">
 <svg viewBox="0 0 720 460" role="img" aria-label="script.js as a bidirectionally coupled hub" style="font-family:var(--vp-font-family-base)">
@@ -593,10 +592,10 @@ isolation:
 </svg>
 <template #caption>
 
-**A hub, not a layer.** `openai.js` imports `Generate` from `script.js` while `script.js`
-imports `oai_settings` from `openai.js`; the same mutual dependency repeats across most modules.
-`events.js` (an EventEmitter with 103 event types) decouples *some* interactions, but shared
-mutable globals like `characters`, `chat`, and `chat_metadata` keep the coupling tight.
+`openai.js` imports `Generate` from `script.js` while `script.js` imports `oai_settings` from
+`openai.js`, and the same mutual dependency repeats across most modules. `events.js` (an
+EventEmitter with 103 event types) decouples some interactions, but shared mutable globals such
+as `characters`, `chat`, and `chat_metadata` keep the modules tightly coupled.
 
 </template>
 </Figure>

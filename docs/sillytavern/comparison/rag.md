@@ -1,9 +1,9 @@
 # RAG Pipeline — SillyTavern v1.17.0 vs The Bannered Mare
 
 This page assumes the [RAG Analysis](/sillytavern/analysis/rag) for how SillyTavern works
-internally, and focuses on where The Bannered Mare diverges and why. Both systems now have
-functional RAG pipelines, though on different architectural foundations — a file-system index
-versus the application's own database:
+internally, and covers where The Bannered Mare diverges and why. Both systems have
+functional RAG pipelines built on different storage layers: a file-system index
+versus the application's own database.
 
 <Figure tag="Figure 1" title="Vectra files vs VectorChord in Postgres" id="fig-cmp-rag">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern vs The Bannered Mare RAG" style="font-family:var(--vp-font-family-base)">
@@ -14,23 +14,23 @@ versus the application's own database:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Store — Vectra (file-system JSON index)</text>
-    <text x="40" y="122">Embeddings — 19 sources (local + cloud)</text>
-    <text x="40" y="154">Ingestion — PDF · HTML · EPUB · DOCX · …</text>
-    <text x="40" y="186">Runs — client-side (browser)</text>
+    <text x="40" y="90">Store: Vectra (file-system JSON index)</text>
+    <text x="40" y="122">Embeddings: 19 sources (local + cloud)</text>
+    <text x="40" y="154">Ingestion: PDF · HTML · EPUB · DOCX · …</text>
+    <text x="40" y="186">Runs: client-side (browser)</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Broad ingestion, portable files</text>
-    <text x="408" y="90">Store — PostgreSQL + VectorChord (vchordrq)</text>
-    <text x="408" y="122">Embeddings — 4 adapters (llama.cpp · OpenAI · Ollama · TEI)</text>
-    <text x="408" y="154">Ingestion — text (Data Bank manual entry)</text>
-    <text x="408" y="186">Runs — server-side async service</text>
+    <text x="408" y="90">Store: PostgreSQL + VectorChord (vchordrq)</text>
+    <text x="408" y="122">Embeddings: 4 adapters (llama.cpp · OpenAI · Ollama · TEI)</text>
+    <text x="408" y="154">Ingestion: text (Data Bank manual entry)</text>
+    <text x="408" y="186">Runs: server-side async service</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">One store for data + vectors</text>
   </g>
 </svg>
 <template #caption>
 
-**Same three-tier Data Bank, different substrate.** SillyTavern indexes into per-source Vectra
-directories on disk; The Bannered Mare keeps embeddings in the same PostgreSQL database as
-everything else, so a single query can span messages and Data Bank entries.
+SillyTavern indexes into per-source Vectra directories on disk. The Bannered Mare keeps
+embeddings in the same PostgreSQL database as the rest of the application, so one query can
+search both messages and Data Bank entries.
 
 </template>
 </Figure>
@@ -62,12 +62,12 @@ with no support for external vector databases ([Analysis §2 ›](/sillytavern/a
 type), storing embeddings directly in the same database as all other application data.
 
 - Table: `embeddings` (SQLAlchemy model at `src/core/persistence/models/rag.py`)
-- Vector column: `pgvector.sqlalchemy.Vector(768)` — dimension pinned, since the vchordrq
-  index requires a fixed-dimension column
-- Index: `ix_embeddings_vchordrq` — a flat VectorChord **vchordrq** RaBitQ index, built via
+- Vector column: `pgvector.sqlalchemy.Vector(768)` (dimension is pinned because the vchordrq
+  index requires a fixed-dimension column)
+- Index: `ix_embeddings_vchordrq`, a flat VectorChord **vchordrq** RaBitQ index built via
   `vchordrq (embedding vector_cosine_ops)` with `residual_quantization = true`
-- Similarity search: cosine distance (`<=>` operator) as `ORDER BY ... LIMIT` — the shape the
-  vchordrq index accelerates — with a score-threshold floor
+- Similarity search: cosine distance (`<=>` operator) with `ORDER BY ... LIMIT` (the query shape
+  the vchordrq index accelerates), with a score-threshold floor
 - Repository: `AsyncEmbeddingRepository` (`src/rag/repository_async.py`) with raw SQL for the
   vector query and standard SQLAlchemy for CRUD; optional `vchordrq.epsilon` /
   `vchordrq.max_scan_tuples` tuning is applied per search
@@ -79,9 +79,9 @@ type), storing embeddings directly in the same database as all other application
 
 The VectorChord approach has several structural advantages over Vectra:
 
-- No separate service -- vectors live in the same PostgreSQL instance, managed by
-  Alembic migrations, backed up with the rest of the database
-- SQL-level filtering -- WHERE clauses narrow the result set alongside the vector scan,
+- No separate service: vectors are stored in the same PostgreSQL instance, managed by
+  Alembic migrations, and backed up with the rest of the database
+- SQL-level filtering: WHERE clauses narrow the result set during the vector scan,
   rather than post-filtering results in application code
 - The flat RaBitQ index scales to IVF partitioning (`vchordrq` `lists`) for larger datasets
   without changing application code
@@ -98,8 +98,8 @@ The VectorChord approach has several structural advantages over Vectra:
 
 ## 3. Embedding Providers
 
-SillyTavern offers 19 embedding sources — mostly OpenAI-compatible `/embeddings` wrappers, plus a
-zero-config in-process ONNX option and two browser-side embedders — with per-source batching quirks
+SillyTavern offers 19 embedding sources (mostly OpenAI-compatible `/embeddings` wrappers, plus a
+zero-config in-process ONNX option and two browser-side embedders), with per-source batching quirks
 ([Analysis §3 ›](/sillytavern/analysis/rag#_3-embedding-providers)).
 
 **The Bannered Mare** exposes four embedding adapters in `EmbeddingService`
@@ -113,8 +113,7 @@ zero-config in-process ONNX option and two browser-side embedders — with per-s
 | **HF TEI** | `huggingface` | `POST {huggingface_url}/embed` | None (local) | Text Embeddings Inference native dialect (`inputs` key, bare list response) |
 
 The `llamacpp` and `openai` adapters both speak the standard `/v1/embeddings`
-contract, so the four-adapter architecture covers substantially more than four
-providers in practice.
+contract, so these four adapters cover many more than four providers.
 
 **Asymmetric embeddings.** The default model is **EmbeddingGemma**, which is
 asymmetric: queries and documents are embedded with different prompt prefixes.
@@ -142,11 +141,11 @@ Batching: 10 items per batch for all adapters (constant `BATCH_SIZE` in
 | Zero-config local option | Yes (ONNX `all-mpnet-base-v2`) | Requires running llama.cpp, Ollama, or TEI |
 | Browser-side embedding | Yes (WebLLM, KoboldCpp) | No (server-side only) |
 | Asymmetric embedding support | Cohere only | Yes (query/document prompt prefixes; default EmbeddingGemma) |
-| Provider-specific quirks | Handled per-adapter (9 backend files) | Minimal -- four clean adapters |
+| Provider-specific quirks | Handled per-adapter (9 backend files) | Minimal (four adapters) |
 
-The breadth gap is real but narrow in practice: most of ST's 19 sources use the
-OpenAI-compatible protocol, which The Bannered Mare's `llamacpp`/`openai` adapters
-already handle. The main gap is the lack of a zero-config local option -- The Bannered
+The breadth gap is smaller than the raw counts suggest: most of ST's 19 sources use the
+OpenAI-compatible protocol, which The Bannered Mare's `llamacpp` and `openai` adapters
+already handle. The main missing piece is a zero-config local option. The Bannered
 Mare requires running llama.cpp, Ollama, or a TEI server (or supplying an API key),
 while ST can run ONNX embeddings in-process with no setup.
 
@@ -154,11 +153,11 @@ while ST can run ONNX embeddings in-process with no setup.
 ## 4. Document Processing and Text Chunking
 
 SillyTavern ingests 10+ file formats (PDF, HTML, Markdown, EPUB, DOCX/XLSX/PPTX,
-ODT/ODP/ODS, up to 350 MB) and chunks with `splitRecursive` — a recursive delimiter chain
+ODT/ODP/ODS, up to 350 MB) and chunks with `splitRecursive`, a recursive delimiter chain
 (`\n\n`, `\n`, ` `, `""`) with sentence-trimmed symmetric overlap ([Analysis §4 ›](/sillytavern/analysis/rag#_4-document-processing)).
 
 **The Bannered Mare's** document ingestion is **text-only**. Data Bank entries are created via
-the REST API with plain text content -- there is no file upload or format conversion pipeline.
+the REST API with plain text content; there is no file upload or format conversion pipeline.
 Adding file processing (PDF, EPUB, etc.) is a future enhancement.
 
 **Text chunking** uses `chunk_text()` (`src/rag/chunker.py`), a recursive
@@ -181,17 +180,17 @@ Configurable parameters (via `RAGSettings`):
 | Max file size | 350 MB | N/A (text input only) |
 | Translation before chunking | Yes (optional) | No |
 
-The chunking algorithms are functionally equivalent. ST's sentence-boundary trimming
-on overlaps is slightly more sophisticated, while The Bannered Mare's `. ` delimiter
-provides a sentence-aware split step that ST lacks. The significant gap is document
-ingestion: The Bannered Mare cannot process binary file formats.
+The chunking algorithms are functionally equivalent. ST trims overlaps at sentence
+boundaries, while The Bannered Mare's `. ` delimiter adds a sentence-aware split
+step that ST lacks. The main gap is document ingestion: The Bannered Mare cannot
+process binary file formats.
 
 
 ## 5. Data Bank (Knowledge Base)
 
 SillyTavern's Data Bank is a three-tier attachment system (global / character / chat, stored in
-settings and chat metadata) fed by six ingestion sources — file upload, Fandom, MediaWiki, web
-scraping, YouTube transcripts, and manual notepad entry — managed via `/db*` slash commands
+settings and chat metadata) fed by six ingestion sources (file upload, Fandom, MediaWiki, web
+scraping, YouTube transcripts, and manual notepad entry) and managed via `/db*` slash commands
 ([Analysis §5 ›](/sillytavern/analysis/rag#_5-data-bank)).
 
 **The Bannered Mare** keeps the same three-tier scoping model, implemented as a relational entity:
@@ -208,13 +207,13 @@ Model: `DataBankEntry` (`src/core/persistence/models/rag.py`)
 - Cascade deletes: deleting a character or chat removes associated entries
 
 CRUD via REST API (`src/rag/router.py`, prefix `/api/data-bank`):
-- `GET /` -- list entries with optional `scope`, `character_id`, `chat_id` filters
-- `POST /` -- create entry
-- `GET /{id}` -- get by ID
-- `PUT /{id}` -- update
-- `DELETE /{id}` -- delete
+- `GET /`: list entries with optional `scope`, `character_id`, `chat_id` filters
+- `POST /`: create entry
+- `GET /{id}`: get by ID
+- `PUT /{id}`: update
+- `DELETE /{id}`: delete
 
-Service layer: `DataBankService` (`src/rag/service.py`) -- CRUD with synchronous
+Service layer: `DataBankService` (`src/rag/service.py`) handles CRUD with synchronous
 database access through `DataBankRepository` (`src/rag/repository.py`). The router
 (`src/rag/router.py`) wires each mutation to the retrieval service (best-effort,
 skipped when RAG is disabled): create embeds the new entry, update re-indexes it
@@ -234,14 +233,14 @@ wiki scraping, or YouTube transcript extraction.
 
 The scoping model is equivalent. The Bannered Mare's relational storage provides referential
 integrity (cascade deletes, indexed foreign keys) that ST's JSON-in-settings approach
-lacks. ST has far richer ingestion sources.
+lacks. ST supports far more ingestion sources.
 
 
 ## 6. Chat Vectorization
 
-SillyTavern's `synchronizeChat()` incrementally vectorizes chat messages for memory recall —
+SillyTavern's `synchronizeChat()` incrementally vectorizes chat messages for memory recall by
 hash-diffing against the Vectra collection, optionally summarizing and chunking before embedding,
-triggered on a debounced schedule with configurable query/insert/protect/threshold parameters
+on a debounced schedule with configurable query/insert/protect/threshold parameters
 ([Analysis §6 ›](/sillytavern/analysis/rag#_6-chat-vectorization-smart-context)).
 
 **The Bannered Mare** vectorizes messages via `RetrievalService.vectorize_message()`
@@ -259,11 +258,11 @@ Retrieval via `RetrievalService.retrieve()`:
 3. Filter by `threshold` (default 0.3), return top-K results
 
 **Optional reranking.** When `RerankSettings.enabled` is true (off by default), the
-retriever casts a wider net -- it pulls up to `candidates` (default 30) vector hits
+retriever casts a wider net: it pulls up to `candidates` (default 30) vector hits
 with the vector similarity floor dropped to 0.0, then a cross-encoder reranker
 (`RerankService`, an HF TEI `/rerank` model such as `BAAI/bge-reranker-v2-m3`)
 reorders them. Hits scoring at least the reranker `score_threshold` are kept and cut
-to `max_results`. A slow or down reranker never breaks retrieval -- it falls back to
+to `max_results`. If the reranker is slow or unavailable, retrieval falls back to
 the raw vector ranking.
 
 Configuration (`RAGSettings` in `src/core/config.py`):
@@ -291,7 +290,7 @@ loop.
 ## 7. Query Pipeline and Prompt Injection
 
 SillyTavern runs its query pipeline before every generation (via a `generate_interceptor` hook),
-walking a four-step flow — Data Bank, message attachments, World Info, chat memory — and injecting
+walking a four-step flow (Data Bank, message attachments, World Info, chat memory) and injecting
 results through two configurable channels (`3_vectors` chat memory and `4_vectors_data_bank`) with
 position and role controls ([Analysis §7 ›](/sillytavern/analysis/rag#_7-query-pipeline), [§8 ›](/sillytavern/analysis/rag#_8-prompt-injection)).
 
@@ -310,9 +309,9 @@ The component order is configurable per `PromptTemplate` via `component_order` a
 `components_enabled`, allowing `rag_context` to be repositioned or disabled.
 
 Additionally, manual semantic search is exposed via the REST API:
-- `POST /api/rag/search` -- query with text, optional scope filters, configurable
+- `POST /api/rag/search`: query with text, optional scope filters, configurable
   threshold and max results
-- `GET /api/rag/status` -- returns current RAG configuration (provider, model,
+- `GET /api/rag/status`: returns current RAG configuration (provider, model,
   dimensions, chunk settings, threshold)
 
 | Aspect | ST | The Bannered Mare |
@@ -325,14 +324,13 @@ Additionally, manual semantic search is exposed via the REST API:
 | Manual search API | `/db-search` slash command | `POST /api/rag/search` REST endpoint |
 
 ST's injection system is more configurable (per-channel templates, role selection,
-depth control). The Bannered Mare's approach is simpler -- a single prompt component in the
-template pipeline -- but benefits from the template system's existing component ordering
-and enable/disable mechanism.
+depth control). The Bannered Mare uses a single prompt component in the template pipeline, reusing the
+template system's existing component ordering and enable/disable mechanism.
 
 
 ## 8. World Info Vector Activation
 
-SillyTavern supports dual activation for World Info — keyword matching plus optional semantic
+SillyTavern supports dual activation for World Info: keyword matching plus optional semantic
 search that vectorizes entries into per-world collections and force-activates matches via
 `WORLDINFO_FORCE_ACTIVATE`, supplementing (not replacing) keyword hits ([Analysis §9 ›](/sillytavern/analysis/rag#_9-world-info-vector-integration)).
 
@@ -344,9 +342,9 @@ search that vectorizes entries into per-world collections and force-activates ma
 - No semantic search path
 
 The RAG infrastructure (embedding service, VectorChord search) is now in place, so
-adding a vector activation channel alongside the keyword engine would be an additive
-change -- vectorize lore entries into the existing `embeddings` table with
-`source_type='lore'`, query during activation, merge results with keyword matches.
+adding a vector activation channel alongside the keyword engine would be straightforward:
+vectorize lore entries into the existing `embeddings` table with
+`source_type='lore'`, query during activation, and merge results with keyword matches.
 The activation engine itself would not need reworking.
 
 
@@ -359,33 +357,33 @@ embedding source, chat/file/Data Bank vectorization, World Info vectorization, a
 **The Bannered Mare** uses three Pydantic settings models in `src/core/config.py`:
 
 **`EmbeddingSettings`** (nested in `RAGSettings.embedding`):
-- `provider` -- `"llamacpp"` (default), `"openai"`, `"ollama"`, or `"huggingface"`
-- `model` -- embedding model name (default `embeddinggemma`)
-- `dimensions` -- vector dimensions (default 768)
-- `llamacpp_url` -- llama.cpp endpoint (default `http://localhost:8080`)
-- `huggingface_url` -- HF TEI endpoint (default `http://localhost:8080`)
-- `ollama_url` -- Ollama endpoint (default `http://localhost:11434`)
-- `openai_url` -- OpenAI-compatible endpoint (default `https://api.openai.com/v1`)
-- `openai_key_env` -- env var name for API key
-- `query_prefix` / `document_prefix` -- asymmetric-embedding prompt prefixes
+- `provider`: `"llamacpp"` (default), `"openai"`, `"ollama"`, or `"huggingface"`
+- `model`: embedding model name (default `embeddinggemma`)
+- `dimensions`: vector dimensions (default 768)
+- `llamacpp_url`: llama.cpp endpoint (default `http://localhost:8080`)
+- `huggingface_url`: HF TEI endpoint (default `http://localhost:8080`)
+- `ollama_url`: Ollama endpoint (default `http://localhost:11434`)
+- `openai_url`: OpenAI-compatible endpoint (default `https://api.openai.com/v1`)
+- `openai_key_env`: env var name for API key
+- `query_prefix` / `document_prefix`: asymmetric-embedding prompt prefixes
 
 **`RerankSettings`** (nested in `RAGSettings.rerank`):
-- `enabled` -- master toggle for reranking (default False)
-- `huggingface_url` -- TEI rerank endpoint (default `http://localhost:8091`)
-- `model` -- reranker model, informational (default `BAAI/bge-reranker-v2-m3`)
-- `candidates` -- wide-net vector-hit count fed to the reranker (default 30)
-- `score_threshold` -- reranker relevance floor (default 0.3)
+- `enabled`: master toggle for reranking (default False)
+- `huggingface_url`: TEI rerank endpoint (default `http://localhost:8091`)
+- `model`: reranker model, informational (default `BAAI/bge-reranker-v2-m3`)
+- `candidates`: wide-net vector-hit count fed to the reranker (default 30)
+- `score_threshold`: reranker relevance floor (default 0.3)
 
 **`RAGSettings`** (at `settings.rag`):
-- `enabled` -- master toggle (default False)
-- `embedding` -- nested `EmbeddingSettings`
-- `rerank` -- nested `RerankSettings`
-- `chunk_size` -- characters per chunk (default 500)
-- `chunk_overlap` -- overlap characters (default 50)
-- `similarity_threshold` -- cosine similarity cutoff (default 0.3)
-- `max_results` -- top-K limit (default 5)
-- `query_messages` -- recent messages for query construction (default 2)
-- `vectorize_messages` -- toggle message embedding (default True)
+- `enabled`: master toggle (default False)
+- `embedding`: nested `EmbeddingSettings`
+- `rerank`: nested `RerankSettings`
+- `chunk_size`: characters per chunk (default 500)
+- `chunk_overlap`: overlap characters (default 50)
+- `similarity_threshold`: cosine similarity cutoff (default 0.3)
+- `max_results`: top-K limit (default 5)
+- `query_messages`: recent messages for query construction (default 2)
+- `vectorize_messages`: toggle message embedding (default True)
 
 All settings are configurable via environment variables using the
 `env_nested_delimiter="__"` convention (e.g., `RAG__EMBEDDING__MODEL=text-embedding-3-small`).
@@ -439,7 +437,7 @@ ST's plain JSON settings do not.
 | Type safety | Pydantic schemas + BasedPyright across the full pipeline vs. untyped JavaScript objects |
 | Configuration validation | Pydantic model validation at startup vs. runtime JS checks |
 | Reranking | Optional cross-encoder reranker over HF TEI (`BAAI/bge-reranker-v2-m3`) vs. no built-in reranking |
-| Asymmetric embeddings | First-class query/document prompt prefixes (EmbeddingGemma) vs. Cohere-only `input_type` |
+| Asymmetric embeddings | Built-in query/document prompt prefixes (EmbeddingGemma) vs. Cohere-only `input_type` |
 
 ### Remaining Gaps
 
@@ -451,4 +449,4 @@ ST's plain JSON settings do not.
 | Pre-embed summarization | Not implemented | Would reduce embedding costs for long messages |
 | Message chunking | Not implemented | Long messages are embedded whole rather than chunked |
 | Entry enable/disable toggle | Not implemented | Data Bank entries can only be created or deleted |
-| Browser-side embedding | N/A | Server-side architecture by design; not a gap, a different model |
+| Browser-side embedding | N/A | Server-side only; outside the scope of this architecture |

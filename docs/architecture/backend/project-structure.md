@@ -1,11 +1,10 @@
 # Project Structure
 
-The backend is a **modular monolith** built from **vertical slices**. Rather than
-grouping code by technical layer — every router in one place, every model in another —
-it is organized around **domains**: characters, chat sessions, providers, prompts, and
-so on. Each domain owns its whole stack, top to bottom, in a single folder. The result
-is high cohesion (everything about a feature lives together), easy navigation (one place
-to look), and clean modularity (slices barely reach across each other).
+The backend is a **modular monolith** organized into **vertical slices**. Instead of
+grouping files by technical layer (all routers together, all models together), code is
+grouped by **domain**: characters, chat sessions, providers, prompts, and so on. Each
+domain keeps its router, service, repository, and schemas in one directory. Keeping related
+code together makes navigation straightforward and limits coupling between slices.
 
 ## 1. Directory Structure Atlas
 
@@ -30,7 +29,7 @@ backend/
 │   │   ├── models.py         # Pass-through re-export of the centralized ORM model
 │   │   ├── schemas.py        # Pydantic schemas (DTOs for requests and responses)
 │   │   └── dependencies.py   # FastAPI dependencies (database session & service providers)
-│   ├── fixtures/             # Startup seed data (providers, families, models, templates)
+│   ├── fixtures/             # Startup bootstrap data (providers, default templates)
 │   ├── demo/                 # Minimal HTML chat UI served at /demo for manual testing
 │   └── main.py               # Application entrypoint
 ├── tests/                    # Test suite mirroring the src/ structure
@@ -38,18 +37,18 @@ backend/
 └── alembic.ini               # Alembic configuration
 ```
 
-The current domain slices are: **admin**, **audit**, **bookmarks**, **character**,
+The current domain slices are **admin**, **audit**, **bookmarks**, **character**,
 **chat_message**, **chat_session**, **health**, **lore**, **model**,
 **persona**, **preset**, **profile**, **prompt_fragment**, **prompt_template**,
-**provider**, **rag**, and **st_import** (SillyTavern import). Not every slice carries the
-full router/service/repository set — the shape follows the need:
+**provider**, **rag**, and **st_import** (SillyTavern import). Each slice includes only the
+files it needs:
 
 - **Router-only slices:** `admin` (queries persisted audit logs through the `audit`
   slice's service) and `bookmarks` (thin read endpoints over existing models).
-- **No-router slices:** `audit` exposes no router of its own — the `admin` slice serves
-  its data — and holds a writer, an async repository, a service, and schemas.
-- **Import-only slice:** `st_import` has a parser, mapper, service, schemas, and errors
-  but no ORM model of its own; it maps SillyTavern data onto the `character` slice.
+- **No-router slices:** `audit` has no router of its own (its data is served by `admin`)
+  and contains a writer, an async repository, a service, and schemas.
+- **Import-only slice:** `st_import` contains a parser, mapper, service, schemas, and errors
+  without its own ORM model; it maps SillyTavern data into the `character` slice.
 
 Three things sit outside the domain slices: the **shared kernel** (`src/core/`), which
 holds infrastructure every slice depends on; the **fixtures** package, which seeds default
@@ -73,12 +72,11 @@ Defines the full domain exception hierarchy rooted at `BanneredMareException`. A
 provider-facing errors (`ProviderException` and its specializations `ProviderAuthError`,
 `ProviderTimeoutError`, `ProviderRateLimitError`, `ProviderInvalidRequestError`) it defines
 the general domain exceptions `BadRequestError`, `NotFoundError`, `ConflictError`,
-`ValidationError`, and `PayloadTooLargeError`. Each declares a `status_code`, and both
-services and routers raise these domain exceptions rather than FastAPI `HTTPException` — no
-code in `src/` raises `HTTPException`. A single global handler in `main.py`
-(`_domain_exception_handler`) translates any `BanneredMareException` to the matching HTTP
-status (404, 409, 422, 413, 502, …). Routers still rely on FastAPI's built-in Pydantic
-validation for request-payload shape.
+`ValidationError`, and `PayloadTooLargeError`. Each declares a `status_code`. Services and routers raise these domain exceptions instead
+of FastAPI `HTTPException` (no code in `src/` raises `HTTPException`). A single global
+handler in `main.py` (`_domain_exception_handler`) translates any `BanneredMareException`
+to the matching HTTP status (404, 409, 422, 413, 502, …). Routers still rely on FastAPI's
+built-in Pydantic validation for request-payload shape.
 
 ### Persistence Foundation (`persistence/`)
 
@@ -90,21 +88,19 @@ persistence utilities (nanoid generation). This layer is detailed in
 
 ### Utilities (`utils/`)
 
-A small toolbox every slice can reach for: `storage` (avatar/asset file handling with
-Pillow), `upload` (reading size-capped uploads into a transport-agnostic `UploadedFile`),
-`reasoning` (extracting `<think>`-style reasoning from model output), `validators`
-(identifier validation), and `openapi` (generating the API schema). Two things that used to
-live here do not: Jinja2 prompt/greeting rendering is its own top-level `src/templating/`
-package (its render context is domain-aware, so it can't sit in the shared kernel), and
-token counting lives in `src/core/tokenization/` — a multi-backend tokenizer registry
-rather than a single tiktoken helper.
+Shared helper modules include `storage` (avatar and asset file handling with Pillow),
+`upload` (reading size-capped uploads into a transport-agnostic `UploadedFile`), `reasoning`
+(extracting `<think>`-style reasoning from model output), `validators` (identifier
+validation), and `openapi` (generating the API schema). Jinja2 prompt and greeting
+rendering is in a top-level `src/templating/` package because its render context depends on
+domain models. Token counting is in `src/core/tokenization/`, which provides a
+multi-backend tokenizer registry.
 
 ## 3. The Vertical-Slice Pattern
 
-Each domain module (e.g., `character`, `chat_session`, `provider`) is an independent unit
-whose files are single-responsibility layers. A request always travels the same path down
-through them — and only the service layer is allowed to fan out sideways to external
-providers:
+Each domain module (for example `character`, `chat_session`, `provider`) is separated into
+single-responsibility layers. A request follows the same path down through these layers,
+and only the service layer calls external providers:
 
 <Figure tag="Figure 1" title="How a request travels through one slice" id="fig-slice-flow">
 <svg viewBox="0 0 720 470" role="img" aria-label="Request flow through a vertical slice" style="font-family:var(--vp-font-family-base)">
@@ -117,15 +113,15 @@ providers:
   <text x="360" y="43" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">HTTP request</text>
   <!-- Router -->
   <rect x="170" y="92" width="380" height="58" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
-  <text x="360" y="116" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">router.py — API layer</text>
+  <text x="360" y="116" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">router.py (API layer)</text>
   <text x="360" y="135" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">routing · Pydantic DTO validation · JSON serialization</text>
   <!-- Service -->
   <rect x="170" y="182" width="380" height="58" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
-  <text x="360" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">service.py — business layer</text>
+  <text x="360" y="206" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">service.py (business layer)</text>
   <text x="360" y="225" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">domain rules · multi-repository orchestration</text>
   <!-- Repository -->
   <rect x="170" y="272" width="380" height="58" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
-  <text x="360" y="296" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">repository.py — data-access layer</text>
+  <text x="360" y="296" text-anchor="middle" font-size="13" font-weight="700" fill="var(--tbm-dgm-ink)">repository.py (data-access layer)</text>
   <text x="360" y="315" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">SQLAlchemy CRUD &amp; query building</text>
   <!-- DB -->
   <rect x="230" y="362" width="260" height="54" rx="12" fill="var(--tbm-dgm-data-soft)" stroke="var(--tbm-dgm-data)"/>
@@ -147,28 +143,26 @@ providers:
 </svg>
 <template #caption>
 
-**One direction down, one exit sideways.** The router only speaks HTTP; the service holds
-all domain logic and is the sole layer allowed to call external providers; the repository
-is the only layer that touches the database. `dependencies.py` injects the service and a
-scoped session into the router via FastAPI `Depends`.
+The router handles HTTP only, the service holds domain logic and is the only layer that
+calls external providers, and the repository is the only layer that queries the database.
+`dependencies.py` injects the service and a scoped session into the router via FastAPI
+`Depends`.
 
 </template>
 </Figure>
 
-1. **Router layer (`router.py`)** — parses HTTP requests, verifies authorization, validates
-   payloads via Pydantic schemas (`schemas.py`), and returns serialized JSON. It is strictly
-   prohibited from containing raw database operations or multi-repository orchestration.
-2. **Service layer (`service.py`)** — the home of business logic. Coordinates operations
-   across repositories, applies domain validations, and drives work like building prompt
-   messages or calling external LLM adapters. It is completely agnostic of the HTTP layer
-   (no `Request` objects, no `JSONResponse`).
-3. **Repository layer (`repository.py`)** — executes database queries, updates, and deletes
-   using SQLAlchemy 2.0 `select()` statements. It returns ORM entities rather than Pydantic
-   schemas. A handful of slices (`chat_message`, `chat_session`, `audit`, `rag`) also ship a
+1. **Router layer (`router.py`)**: parses HTTP requests, checks authorization, validates
+   payloads with Pydantic schemas (`schemas.py`), and returns serialized JSON. It must not
+   contain raw database queries or coordinate multiple repositories.
+2. **Service layer (`service.py`)**: holds business logic. Coordinates repositories, applies
+   domain checks, builds prompt messages, and calls external LLM adapters. It does not
+   depend on HTTP types (no `Request` or `JSONResponse`).
+3. **Repository layer (`repository.py`)**: runs database queries, updates, and deletes
+   using SQLAlchemy 2.0 `select()` statements and returns ORM entities instead of Pydantic
+   schemas. A few slices (`chat_message`, `chat_session`, `audit`, `rag`) also include a
    `repository_async.py` for the async paths described in the persistence guide. ORM classes
-   themselves live centrally in `core/persistence/models/`; each slice's `models.py` is a
-   thin pass-through re-export.
-4. **Dependencies (`dependencies.py`)** — declares FastAPI `Depends` factories that inject
+   are defined in `core/persistence/models/`, and each slice's `models.py` re-exports them.
+4. **Dependencies (`dependencies.py`)**: defines FastAPI `Depends` factories that inject
    repositories, services, and scoped database sessions into routers.
 
 ## 4. Initialization and Seeding (`src/main.py`)
@@ -180,9 +174,9 @@ scoped session into the router via FastAPI `Depends`.
 - Includes every domain slice's router.
 - Runs startup tasks in the lifespan handler:
   1. Ensures the local storage directories exist (`ensure_storage_directories`).
-  2. Seeds minimal bootstrap metadata if missing — built-in `Provider` rows and default
-     `PromptTemplate`s (models are discovered live instead of seeded). Seeding is best-effort: a
-     failure is logged but does not abort startup.
+  2. Seeds minimal bootstrap records if missing: built-in `Provider` rows and default
+     `PromptTemplate`s (models are discovered live instead of seeded). Seeding is
+     best-effort; a failure is logged without aborting startup.
 
 Schema migrations are applied separately through Alembic (`alembic upgrade head`), not by
 `main.py` at boot.

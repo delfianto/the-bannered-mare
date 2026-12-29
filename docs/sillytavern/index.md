@@ -8,12 +8,11 @@ title: SillyTavern Study
 >
 > *Historical design study:* comparisons below reflect The Bannered Mare's architecture at the
 > time of writing (including the former `ModelFamily` / seeded model catalog design, since
-> replaced by live discovery and capability archetypes — see [Providers & Models](/api/providers-and-models)).
+> replaced by live discovery and capability archetypes; see [Providers & Models](/api/providers-and-models)).
 
-Each topic below is a **comparison** of how SillyTavern and The Bannered Mare solve the same
-problem. Every comparison drills into a deep **analysis** of SillyTavern's own implementation
-— reconstructed from its source — which is kept as a reference and linked inline wherever the
-detail matters.
+Each topic below compares how SillyTavern and The Bannered Mare solve the same problem. Where
+more detail is useful, the comparison links inline to a source-level analysis of SillyTavern's
+implementation, kept here for reference.
 
 <Figure tag="Figure 1" title="Read the comparison; drill into the analysis" id="fig-study-lenses">
 <svg viewBox="0 0 720 200" role="img" aria-label="Each topic is a comparison that drills into a deep analysis" style="font-family:var(--vp-font-family-base)">
@@ -37,10 +36,8 @@ detail matters.
 </svg>
 <template #caption>
 
-**Comparison first, analysis on demand.** Each topic's comparison page sets SillyTavern's
-approach beside The Bannered Mare's; where you want the incumbent's implementation in full, it
-links into the matching analysis page — kept as a reference archive rather than a separate
-reading track.
+Each comparison page puts SillyTavern's approach next to The Bannered Mare's and links to the
+matching analysis page when you want the full SillyTavern implementation details.
 
 </template>
 </Figure>

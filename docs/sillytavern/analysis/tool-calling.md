@@ -2,7 +2,7 @@
 
 ## Overview
 
-SillyTavern implements a full-featured tool calling (function calling) system that allows LLMs to invoke registered tools, receive results, and continue generating with that context. The system is designed to work across multiple providers with provider-specific format translations handled transparently on the backend.
+SillyTavern's tool calling (function calling) system lets LLMs invoke registered tools, receive their results, and continue generating with that output. The backend translates tool schemas and messages into each provider's format.
 
 The generation loop is recursive: the model may request a tool, the `ToolManager` runs it, the
 result is fed back, and generation repeats until the model returns a plain answer:
@@ -22,7 +22,7 @@ result is fed back, and generation repeats until the model returns a plain answe
     <text x="330" y="134" font-size="10" fill="var(--tbm-dgm-ink-2)">data.tools · tool_choice = auto</text>
     <rect x="470" y="188" width="170" height="48" rx="10" fill="var(--tbm-dgm-data-soft)" stroke="var(--tbm-dgm-data)"/>
     <text x="555" y="210" font-size="12" font-weight="700" fill="var(--tbm-dgm-ink)">Final response</text>
-    <text x="555" y="226" font-size="10" fill="var(--tbm-dgm-ink-2)">no tool_call — done</text>
+    <text x="555" y="226" font-size="10" fill="var(--tbm-dgm-ink-2)">no tool_call (done)</text>
     <rect x="170" y="278" width="320" height="46" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <text x="330" y="306" font-size="12" fill="var(--tbm-dgm-ink)">ToolManager runs action(params)</text>
     <rect x="170" y="352" width="320" height="46" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
@@ -46,10 +46,9 @@ result is fed back, and generation repeats until the model returns a plain answe
 </svg>
 <template #caption>
 
-**Recurse until there's nothing left to call.** `ToolManager.registerFunctionToolsOpenAI` sets
-`tool_choice = 'auto'`; if the model emits a `tool_call`, the manager runs the matching
-`action(params)`, appends the result as a `tool`-role message, and re-generates — looping until
-a response arrives with no tool call.
+`ToolManager.registerFunctionToolsOpenAI` sets `tool_choice = 'auto'`. When the model returns a
+`tool_call`, the manager runs the matching `action(params)`, appends the result as a `tool`-role
+message, and triggers another generation until a response arrives with no tool call.
 
 </template>
 </Figure>
@@ -58,11 +57,11 @@ a response arrives with no tool call.
 
 | File | Role |
 |------|------|
-| `public/scripts/tool-calling.js` (1,143 lines) | Core `ToolManager` class -- registration, invocation, parsing, UI |
-| `public/script.js` | Generation loop -- orchestrates the tool call recursion cycle |
-| `public/scripts/openai.js` | Chat completion prompt builder -- token budgeting, message reconstruction |
-| `src/endpoints/backends/chat-completions.js` | Backend proxy -- translates tools for each provider API |
-| `src/prompt-converters.js` | Message format conversion -- tool_calls/tool messages per provider |
+| `public/scripts/tool-calling.js` (1,143 lines) | Core `ToolManager` class: registration, invocation, parsing, UI |
+| `public/script.js` | Generation loop: manages the tool call recursion cycle |
+| `public/scripts/openai.js` | Chat completion prompt builder: token budgeting, message reconstruction |
+| `src/endpoints/backends/chat-completions.js` | Backend proxy: translates tools for each provider API |
+| `src/prompt-converters.js` | Message format conversion: tool_calls/tool messages per provider |
 
 
 ## 1. Tool Registration
@@ -142,7 +141,7 @@ This OpenAI format is the single internal representation. Provider-specific tran
 
 ### 2.1 Image Generation Tool ("GenerateImage")
 
-The only built-in tool ships with the Stable Diffusion extension:
+The only built-in tool comes from the Stable Diffusion extension:
 
 ```js
 // public/scripts/extensions/stable-diffusion/index.js:5414-5441
@@ -174,7 +173,7 @@ This tool is conditionally registered based on `extension_settings.sd.function_t
 
 ### 2.2 No Other Built-in Tools
 
-SillyTavern ships with no other built-in function tools. All additional tools come from extensions or user-defined slash commands.
+SillyTavern has no other built-in function tools. All additional tools come from extensions or user-defined slash commands.
 
 
 ## 3. Provider Integration
@@ -582,8 +581,8 @@ A recursive merge function (lines 564-598) that concatenates string fields, recu
 `#getToolCallsFromData()` (lines 690-752) normalizes the final response into a uniform `[{id, function: {name, arguments}}]` format from:
 
 - OpenAI: `data.choices[0].message.tool_calls`
-- Claude: `data.content.filter(c => c.type === 'tool_use')` -- converted via `convertClaudeToolCall`
-- Gemini: `data.responseContent.parts.filter(p => p.functionCall)` -- converted via `convertGoogleToolCall`
+- Claude: `data.content.filter(c => c.type === 'tool_use')`, converted via `convertClaudeToolCall`
+- Gemini: `data.responseContent.parts.filter(p => p.functionCall)`, converted via `convertGoogleToolCall`
 - Cohere: `data.message.tool_calls`
 - Streaming accumulator: `data[0]` (array of arrays from streaming)
 
@@ -980,12 +979,11 @@ export function addReasoningContentToToolCalls(messages) {
 </svg>
 <template #caption>
 
-**One recursive path, split across the browser and the Node backend.** The frontend
-registers a tool, ships `data.tools` with `sendOpenAIRequest()`, and the backend builds the
-provider-specific request body (each provider differs) before calling the real provider
-API. The streamed response is parsed by `parseToolCalls()`, each tool's `action()` is run
-and its result saved back into the chat, and `Generate()` re-enters one level deeper —
-looping until the model stops calling tools or `RECURSE_LIMIT` (5) is hit.
+The frontend registers a tool and sends `data.tools` via `sendOpenAIRequest()`. The backend
+builds each provider's request body format before calling the upstream API. The frontend parses
+the streamed response with `parseToolCalls()`, runs each tool's `action()`, saves the results
+to the chat, and calls `Generate()` again with `depth + 1` until the model stops calling tools
+or `RECURSE_LIMIT` (5) is reached.
 
 </template>
 </Figure>

@@ -4,14 +4,14 @@ title: Architecture
 
 # Architecture
 
-The Bannered Mare is a monorepo with two independent halves that meet at a single,
-typed HTTP contract. The **backend** is a headless FastAPI service — a modular
-monolith organized as vertical domain slices — that owns providers, characters,
-prompts, RAG, and streaming. The **frontend** is a Vue 3 single-page app that talks
-to it exclusively through a generated `openapi-fetch` client, with a bespoke parser
-for the server-sent event (SSE) stream that carries live completions.
+The Bannered Mare is a monorepo with two separate applications that communicate over a
+typed HTTP API. The **backend** is a headless FastAPI service organized as a modular
+monolith with vertical domain slices. It handles providers, characters, prompts, RAG, and
+streaming. The **frontend** is a Vue 3 single-page app that calls the backend through a
+generated `openapi-fetch` client and parses the server-sent event (SSE) stream with a
+custom parser.
 
-<Figure tag="Figure 1" title="System map — one request's worth of the platform" id="fig-system-map">
+<Figure tag="Figure 1" title="System map" id="fig-system-map">
 <svg viewBox="0 0 900 640" role="img" aria-label="The Bannered Mare system map" style="font-family:var(--vp-font-family-base)">
   <defs>
     <marker id="tbm-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -28,7 +28,7 @@ for the server-sent event (SSE) stream that carries live completions.
     <rect x="126" y="120" width="150" height="42" rx="9" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <text x="201" y="146" fill="var(--tbm-dgm-ink)">Screens &amp; Components</text>
     <rect x="292" y="120" width="150" height="42" rx="9" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
-    <text x="367" y="146" fill="var(--tbm-dgm-ink)">State — Pinia</text>
+    <text x="367" y="146" fill="var(--tbm-dgm-ink)">State (Pinia)</text>
     <rect x="458" y="120" width="166" height="42" rx="9" fill="var(--tbm-dgm-frontend-soft)" stroke="var(--tbm-dgm-frontend)"/>
     <text x="541" y="140" font-weight="700" fill="var(--tbm-dgm-frontend)">openapi-fetch client</text>
     <text x="541" y="155" font-size="10" fill="var(--tbm-dgm-ink-2)">typed from openapi.json</text>
@@ -55,9 +55,9 @@ for the server-sent event (SSE) stream that carries live completions.
   <!-- ===== Data + Providers tier ===== -->
   <rect x="70" y="486" width="350" height="128" rx="14" fill="var(--tbm-dgm-data-soft)" stroke="var(--tbm-dgm-data)" stroke-opacity=".55" stroke-dasharray="5 4"/>
   <text x="86" y="510" font-size="12" font-weight="700" letter-spacing=".05em" fill="var(--tbm-dgm-data)">🗄  PostgreSQL + VectorChord</text>
-  <text x="86" y="540" font-size="11.5" fill="var(--tbm-dgm-ink)">Persistence — sessions, characters, messages</text>
-  <text x="86" y="562" font-size="11.5" fill="var(--tbm-dgm-ink)">Vector embeddings — RAG retrieval</text>
-  <text x="86" y="590" font-size="10.5" fill="var(--tbm-dgm-faint)">One store, one owner: the backend</text>
+  <text x="86" y="540" font-size="11.5" fill="var(--tbm-dgm-ink)">Persistence: sessions, characters, messages</text>
+  <text x="86" y="562" font-size="11.5" fill="var(--tbm-dgm-ink)">Vector embeddings: RAG retrieval</text>
+  <text x="86" y="590" font-size="10.5" fill="var(--tbm-dgm-faint)">Accessed only by the backend</text>
   <rect x="480" y="486" width="350" height="128" rx="14" fill="var(--tbm-dgm-provider-soft)" stroke="var(--tbm-dgm-provider)" stroke-opacity=".55" stroke-dasharray="5 4"/>
   <text x="496" y="510" font-size="12" font-weight="700" letter-spacing=".05em" fill="var(--tbm-dgm-provider)">🔌  LLM Providers</text>
   <g font-size="10.5" text-anchor="middle" fill="var(--tbm-dgm-ink)">
@@ -82,38 +82,36 @@ for the server-sent event (SSE) stream that carries live completions.
 </svg>
 <template #caption>
 
-**The whole platform on one page.** A browser drives the Vue SPA; every call crosses
-a single typed HTTP boundary into the FastAPI service, whose domain slices all share
-one shape (`router · service · repository`). The backend is the sole owner of the
-PostgreSQL + VectorChord store and the sole caller of the external LLM providers —
-completions stream back the same way they came, over SSE. Click the diagram to enlarge.
+The browser loads the Vue SPA. All requests go over the typed HTTP API to the FastAPI
+service, where each domain slice uses the same layout (`router`, `service`, `repository`).
+Only the backend connects to PostgreSQL with VectorChord and calls external LLM providers.
+Completions stream back over SSE. Click the diagram to enlarge.
 
 </template>
 </Figure>
 
 ## Backend
 
-- [Project Structure](/architecture/backend/project-structure) — the modular-monolith / vertical-slice layout
-- [Data Model](/architecture/backend/data-model) — the entities, their ownership, and the domain boundaries
-- [Persistence Layer](/architecture/backend/persistence) — SQLAlchemy 2.0, repositories, migrations
-- [LLM Integration](/architecture/backend/llm-integration) — the provider adapters and streaming
-- [Prompt System](/architecture/backend/prompt-system) — how prompts are assembled
-- [Characters & Personas](/architecture/backend/characters-and-personas) — the character/persona model
+- [Project Structure](/architecture/backend/project-structure): modular-monolith and vertical-slice layout
+- [Data Model](/architecture/backend/data-model): entities, delete rules, and domain boundaries
+- [Persistence Layer](/architecture/backend/persistence): SQLAlchemy 2.0, repositories, and migrations
+- [LLM Integration](/architecture/backend/llm-integration): provider adapters and streaming
+- [Prompt System](/architecture/backend/prompt-system): how prompts are assembled
+- [Characters & Personas](/architecture/backend/characters-and-personas): the character and persona models
 
 ## Frontend
 
-- [Project Structure](/architecture/frontend/project-structure) — the feature-based, layered `src/` layout
-- [Design System](/architecture/frontend/design-system) — DaisyUI 5 and the visual language
-- [Main Screens](/architecture/frontend/main-screens) — the app's top-level surfaces
-- [Core Components](/architecture/frontend/core-components) — the reusable building blocks
-- [LLM Harness](/architecture/frontend/llm-harness) — driving live inference from the client
-- [Mock Harness](/architecture/frontend/mock-harness) — developing against a simulated backend
-- [Backend Connection](/architecture/frontend/backend-connection) — the typed client and SSE parser
-- [State & Localization](/architecture/frontend/state-and-localization) — Pinia stores and vue-i18n
+- [Project Structure](/architecture/frontend/project-structure): feature-based, layered `src/` layout
+- [Design System](/architecture/frontend/design-system): DaisyUI 5 and styling conventions
+- [Main Screens](/architecture/frontend/main-screens): top-level views in the app
+- [Core Components](/architecture/frontend/core-components): reusable UI components
+- [LLM Harness](/architecture/frontend/llm-harness): calling live inference from the client
+- [Mock Harness](/architecture/frontend/mock-harness): developing against a simulated backend
+- [Backend Connection](/architecture/frontend/backend-connection): generated HTTP client and SSE parser
+- [State & Localization](/architecture/frontend/state-and-localization): Pinia stores and vue-i18n
 
 ## API Reference
 
-The single HTTP contract between the two halves has its own
-[**API Reference**](/api/) section — every endpoint, grouped by domain, with the
-cross-cutting conventions (base URL, the response envelope, pagination, filtering, and
-errors) documented up front.
+The HTTP API connecting the frontend and backend is documented in the
+[**API Reference**](/api/) section. It lists every endpoint grouped by domain, along with
+shared conventions for the base URL, response envelope, pagination, filtering, and errors.

@@ -1,15 +1,14 @@
 # LLM Harness
 
-The LLM harness is the frontend's connection-management surface. It lets users define
-credentials, inspect active services, sync available models, load and unload local weights,
-and tune parameters — all by driving backend endpoints through composables, never by talking
-to providers directly.
+The LLM harness handles provider connections in the frontend. Users configure credentials,
+check active services, sync available models, load and unload local weights, and adjust
+parameters through composables that call backend endpoints rather than contacting providers
+directly.
 
 ## 1. Architectural Role
 
-The harness sits between UI state and the backend. Views trigger actions on composables, the
-composables call the typed client, and the backend fans out to the database and to the actual
-local or cloud providers:
+Views call actions on composables, composables call the typed API client, and the backend
+handles database access and requests to local or cloud providers:
 
 <Figure tag="Figure 1" title="From UI action to provider" id="fig-harness">
 <svg viewBox="0 0 720 430" role="img" aria-label="LLM harness request path" style="font-family:var(--vp-font-family-base)">
@@ -23,7 +22,7 @@ local or cloud providers:
   <text x="360" y="58" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">provider detail view</text>
   <rect x="235" y="112" width="250" height="56" rx="10" fill="var(--tbm-dgm-frontend-soft)" stroke="var(--tbm-dgm-frontend)"/>
   <text x="360" y="136" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">useProvider.ts · useModels.ts</text>
-  <text x="360" y="154" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">composables — state + orchestration</text>
+  <text x="360" y="154" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">composables: state + orchestration</text>
   <rect x="250" y="208" width="220" height="56" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
   <text x="360" y="232" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">FastAPI backend</text>
   <text x="360" y="250" text-anchor="middle" font-size="11" fill="var(--tbm-dgm-ink-2)">/api/providers</text>
@@ -55,25 +54,23 @@ local or cloud providers:
 </svg>
 <template #caption>
 
-**Everything routes through the backend.** The composables never reach a provider directly;
-they call `/api/providers`, and the backend is the single point that queries the database and
-issues the outbound network request to a local or cloud provider.
+Composables call `/api/providers` on the backend, which handles database queries and outbound
+requests to local or cloud providers.
 
 </template>
 </Figure>
 
 It manages:
 
-- **Provider status** — active/disabled toggles, base URLs, and environment variables.
-- **Model synchronization** — triggering sync calls to discover new local downloads.
-- **Dynamic loading/unloading** — spinning up or releasing model weights on local nodes
-  (LM Studio).
-- **Inference parameter overrides** — key/value editors for defaults derived from resolved
+- **Provider status**: active/disabled toggles, base URLs, and environment variables.
+- **Model synchronization**: sync calls to discover new local downloads.
+- **Dynamic loading/unloading**: loading or releasing model weights on local servers (LM Studio).
+- **Inference parameter overrides**: key/value editors for defaults derived from resolved
   capabilities, model overrides, or session presets.
 
 ## 2. The `useProvider` Composable
 
-State and orchestration for the connection manager are encapsulated in `useProvider`
+Connection state and API calls are in `useProvider`
 ([useProvider.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/composables/useProvider.ts)):
 
 ```typescript
@@ -109,55 +106,54 @@ export function useProvider() {
 
 ### Key Operations
 
-- **`syncNow(id)`** — forces the backend to re-query the provider for its model list and refresh
+- **`syncNow(id)`**: tells the backend to re-query the provider for its model list and refresh
   the cached available models.
-- **`searchModels(id, query)`** — searches the provider's catalog (used to add models beyond the
-  synced set).
-- **`setModelFilter(id, allowedModels)`** — persists a curated allow-list; the response carries the
-  freshly-filtered available list, so no separate refetch is needed.
-- **`loadModel(id, identifier)`** — tells the local provider (e.g., LM Studio) to load the
+- **`searchModels(id, query)`**: searches the provider's catalog to add models outside the
+  synced list.
+- **`setModelFilter(id, allowedModels)`**: saves an allow-list. The response returns the
+  filtered list, so no separate refetch is needed.
+- **`loadModel(id, identifier)`**: tells a local provider (such as LM Studio) to load the
   specified weights into memory.
-- **`unloadModel(id, identifier)`** — tells the local provider to release the weights.
-- **`deleteModel(id, identifier)`** / **`persistModel(id, identifier)`** — remove a discovered model
-  or persist it as a first-class registered model.
+- **`unloadModel(id, identifier)`**: tells the local provider to release the weights.
+- **`deleteModel(id, identifier)`** / **`persistModel(id, identifier)`**: removes a discovered
+  model or saves it as a registered model.
 
 ## 3. UI Components and Views
 
-LLM configuration is split between the tabbed **Connections** list page and dedicated
-detail/edit views under `views/settings/`.
+LLM configuration is split between the tabbed **Connections** list page and detail/edit views
+under `views/settings/`.
 
 ### Connections List (`ConnectionsView.vue` + `src/components/connections/`)
 
 [ConnectionsView.vue](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/views/ConnectionsView.vue)
-hosts two tabs (selected via the `?tab=` query param):
+has two tabs (selected via the `?tab=` query param):
 
-- **`ProvidersTab.vue`** — lists all configured API connections (OpenAI, Anthropic, Google,
-  OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen/Go, Custom) with active indicators.
-- **`ModelsTab.vue`** — lists canonical models (registries) with their resolved capability profile,
+- **`ProvidersTab.vue`**: lists configured API connections (OpenAI, Anthropic, Google,
+  OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen/Go, Custom) with active status indicators.
+- **`ModelsTab.vue`**: lists canonical models (registries) with their resolved capability profile,
   active route's provider, upstream availability badge, and route count.
 
-Prompt-side resources (presets, templates, fragments) are **not** here — they live on the
-Loadouts page (`ProfilesView.vue`); see [Main Screens](main-screens.md).
+Prompt-side resources (presets, templates, fragments) are on the Loadouts page
+(`ProfilesView.vue`); see [Main Screens](main-screens.md).
 
 ### Detail / Edit Views (`views/settings/`)
 
 Clicking a row opens a full-page editor:
 
-- **`ProviderView.vue`** (`/settings/providers/:id`) — the central provider hub: change API keys,
-  environment-variable names, and endpoints; trigger a model sync; and manage discovered models
-  (load, unload, delete, persist, and curate the allow-list via the model filter). This view
-  drives `useProvider`.
-- **`ModelView.vue`** (`ModelCreateModal` for new) — edit a canonical model: display name,
-  resolved capability readout, inference parameters, plus a **Routes** section showing each
-  provider route (including `Unavailable upstream` badges), allowing you to add/remove routes and
-  pick the **active route**. Flipping the active route redirects every chat already using that
+- **`ProviderView.vue`** (`/settings/providers/:id`): the provider editor for API keys,
+  environment-variable names, endpoints, model sync, and discovered models (load, unload,
+  delete, persist, and allow-list editing via the model filter). This view uses `useProvider`.
+- **`ModelView.vue`** (`ModelCreateModal` for new): edits a canonical model's display name,
+  resolved capability readout, and inference parameters, plus a **Routes** section showing each
+  provider route (including `Unavailable upstream` badges) where you can add/remove routes and
+  choose the **active route**. Changing the active route redirects existing chats using that
   model.
-- **`TemplateView.vue`**, **`FragmentView.vue`**, **`PresetView.vue`** — edit a prompt template,
+- **`TemplateView.vue`**, **`FragmentView.vue`**, **`PresetView.vue`**: edit a prompt template,
   fragment, or preset.
 
 ### Shared Parameter Inputs
 
-- **`ModelInferenceParams.vue`** — parameter editor used when editing a model; renders each
-  parameter through the recursive **`ParamInput.vue`** (sliders for ranged numbers, toggles,
-  enums, lists, nested objects — see [Core Components](core-components.md)), with tooltip help
-  sourced from the `useSettingsStore` parameter docs.
+- **`ModelInferenceParams.vue`**: parameter editor used when editing a model. It renders each
+  parameter with the recursive **`ParamInput.vue`** (sliders for ranged numbers, toggles,
+  enums, lists, and nested objects; see [Core Components](core-components.md)), with tooltip help
+  from the `useSettingsStore` parameter docs.

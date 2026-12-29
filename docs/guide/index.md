@@ -22,7 +22,7 @@ something needs adjusting on your platform, pull requests and issues are welcome
 
 | Method | Best for | What you install |
 |--------|----------|------------------|
-| **[Docker Compose](/guide/docker)** *(recommended)* | Most users & homelabs — cleanly isolates PostgreSQL + VectorChord, the backend, and the web UI in one `docker compose up` | Docker Engine + Compose (or Docker Desktop / OrbStack) |
+| **[Docker Compose](/guide/docker)** *(recommended)* | Most users and homelabs. Runs PostgreSQL + VectorChord, the backend, and the web UI from one `docker compose up` | Docker Engine + Compose (or Docker Desktop / OrbStack) |
 | **[Standalone](/guide/standalone)** | Developers, custom setups, or running directly on your OS without containerizing the app | Python 3.14+ (`uv`), Bun, and PostgreSQL 19 + VectorChord (still easiest via Docker) |
 
 > **Current packaging note:** Only the database image (`ghcr.io/delfianto/postgres:19`) is
@@ -34,13 +34,13 @@ something needs adjusting on your platform, pull requests and issues are welcome
 
 1. **Install and start the app** using [Deploy with Docker](/guide/docker) *(preferred)* or
    [Run Standalone](/guide/standalone).
-2. **Connect a model provider** — follow [Connect Providers & Models](/guide/connecting-providers)
+2. **Connect a model provider.** Follow [Connect Providers & Models](/guide/connecting-providers)
    to add an API key or local server and discover live models (no manual model seeding required).
-3. **Run the Setup Wizard** — open the app in your browser, visit **Setup** (`/setup`) if you're
+3. **Run the Setup Wizard.** Open the app in your browser, visit **Setup** (`/setup`) if you're
    starting fresh, and create your first **Loadout** (Profile).
-4. **Start playing** — read [Using the App](/guide/using-the-app) for importing TavernCard
+4. **Start playing.** Read [Using the App](/guide/using-the-app) for importing TavernCard
    PNG/JSON characters, organizing lorebooks, using long-term memory (RAG), and customizing themes.
-5. **Tune or troubleshoot** — check [Configuration & Troubleshooting](/guide/configuration) for
+5. **Tune or troubleshoot.** Check [Configuration & Troubleshooting](/guide/configuration) for
    environment variables, backups, RAG embeddings, and common fixes.
 
 ## Just want to click around the UI first?
@@ -61,14 +61,14 @@ requires `localhost` or HTTPS). Everything inside mock mode is sample data in yo
 
 The Bannered Mare has **no built-in user login or authentication**. It is built to run on
 `localhost` or a trusted private network. If you want to reach it away from home, keep it behind
-a VPN (such as Tailscale or WireGuard), an SSH tunnel, or an authenticating reverse proxy — never
+a VPN (such as Tailscale or WireGuard), an SSH tunnel, or an authenticating reverse proxy. Do not
 expose port `8000` or the database directly to the public internet.
 
 ## Looking for developer docs?
 
 If you are contributing code or studying the internals, the technical reference lives separately:
 
-- [Architecture](/architecture/) — modular monolith layout, data model, prompt pipeline, and Vue SPA
-- [API Reference](/api/) — REST endpoints, pagination, filtering, and SSE streaming
-- [LLM Providers](/providers/) — per-provider wire-format notes for adapter authors
-- [SillyTavern Study](/sillytavern/) — point-in-time design comparison against SillyTavern
+- [Architecture](/architecture/): modular monolith layout, data model, prompt pipeline, and Vue SPA
+- [API Reference](/api/): REST endpoints, pagination, filtering, and SSE streaming
+- [LLM Providers](/providers/): per-provider wire-format notes for adapter authors
+- [SillyTavern Study](/sillytavern/): point-in-time design comparison against SillyTavern

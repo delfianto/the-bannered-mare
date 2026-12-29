@@ -19,7 +19,7 @@ Bannered Mare diverges and why.
 11. [Trade-off Analysis](#_11-trade-off-analysis)
 
 
-The systems answer one question differently — *where does customization logic live?*
+The two systems differ on where customization logic runs.
 
 <Figure tag="Figure 1" title="Customization in the app vs in the client" id="fig-cmp-extensions">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern plugins vs The Bannered Mare API extensibility" style="font-family:var(--vp-font-family-base)">
@@ -30,23 +30,23 @@ The systems answer one question differently — *where does customization logic 
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Lives — inside the application</text>
-    <text x="40" y="122">Mechanism — 2 plugin runtimes (server + frontend)</text>
-    <text x="40" y="154">Hooks — 103 event types, interceptors</text>
-    <text x="40" y="186">Distribution — git install / update / branch</text>
+    <text x="40" y="90">Runs: inside the application</text>
+    <text x="40" y="122">Mechanism: 2 plugin runtimes (server + frontend)</text>
+    <text x="40" y="154">Hooks: 103 event types, interceptors</text>
+    <text x="40" y="186">Distribution: git install / update / branch</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">14 built-in + unlimited third-party</text>
-    <text x="408" y="90">Lives — in the client</text>
-    <text x="408" y="122">Mechanism — compose CRUD API primitives</text>
-    <text x="408" y="154">Hooks — none (no plugin runtime)</text>
-    <text x="408" y="186">Distribution — n/a; the API is the surface</text>
+    <text x="408" y="90">Runs: in the client</text>
+    <text x="408" y="122">Mechanism: compose CRUD API primitives</text>
+    <text x="408" y="154">Hooks: none (no plugin runtime)</text>
+    <text x="408" y="186">Distribution: n/a; the API is the surface</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">0 plugins by design</text>
   </g>
 </svg>
 <template #caption>
 
-**Two homes for behavior.** SillyTavern runs extension code inside the app via hooks, events, and
-interceptors; The Bannered Mare exposes every primitive as a CRUD endpoint and lets a client or
-automation script compose them — so customization lives outside the server.
+SillyTavern runs extension code inside the application using hooks, events, and interceptors.
+The Bannered Mare exposes its resources as CRUD endpoints and lets a client or automation script
+compose them outside the server.
 
 </template>
 </Figure>
@@ -65,20 +65,20 @@ This is the most structurally different area between the two systems. SillyTaver
 | **Extension settings** | Dedicated persistence layer per extension | N/A |
 | **Extension distribution** | Git-based install/update/branch management | N/A |
 
-The difference is not a gap in capability -- it reflects two different answers to the question "where does customization logic live?"
+The difference comes down to where customization logic runs:
 
-- **SillyTavern:** Customization lives inside the application. Extensions modify behavior at runtime through hooks, interceptors, and event handlers.
-- **The Bannered Mare:** Customization lives in the client. The API exposes every primitive (characters, presets, templates, lore, providers, models) as CRUD endpoints. A frontend or automation script composes these primitives however it wants.
+- **SillyTavern:** Customization runs inside the application. Extensions modify behavior at runtime through hooks, interceptors, and event handlers.
+- **The Bannered Mare:** Customization runs in the client. The API exposes each resource (characters, presets, templates, lore, providers, models) as CRUD endpoints, and a frontend or automation script combines them as needed.
 
 
 ## 2. SillyTavern's Extension Ecosystem
 
-SillyTavern runs two independent plugin runtimes — server plugins (`./plugins/`, scoped Express routers) and frontend extensions (`public/scripts/extensions/`, manifest-driven ES modules with full app access via `getContext()`) — shipping 14 built-in extensions plus an unlimited git-installed third-party ecosystem, with no sandboxing ([Analysis §1 ›](/sillytavern/analysis/extensions#_1-extension-architecture-overview), [§2 ›](/sillytavern/analysis/extensions#_2-server-plugins), [§3 ›](/sillytavern/analysis/extensions#_3-frontend-extensions), [§4 ›](/sillytavern/analysis/extensions#_4-built-in-extensions-catalog)).
+SillyTavern runs two independent plugin runtimes: server plugins (`./plugins/`, scoped Express routers) and frontend extensions (`public/scripts/extensions/`, manifest-driven ES modules with full app access via `getContext()`). It includes 14 built-in extensions plus git-installed third-party extensions, with no sandboxing ([Analysis §1 ›](/sillytavern/analysis/extensions#_1-extension-architecture-overview), [§2 ›](/sillytavern/analysis/extensions#_2-server-plugins), [§3 ›](/sillytavern/analysis/extensions#_3-frontend-extensions), [§4 ›](/sillytavern/analysis/extensions#_4-built-in-extensions-catalog)).
 
 
 ## 3. The Bannered Mare's Extensibility Model
 
-The Bannered Mare has no plugin loader, no extension directory, no event bus, and no hook system. This is a deliberate architectural choice, not an omission.
+The Bannered Mare has no plugin loader, extension directory, event bus, or hook system by design.
 
 ### 3.1 API-First Extensibility
 
@@ -103,11 +103,11 @@ The system mounts roughly 18 routers, most providing full CRUD:
 | Health | `/health` | Readiness checks |
 | Admin Logs | `/admin/logs` | HTTP, LLM audit, and error log querying with aggregation |
 
-Any behavior that ST achieves through an extension, a Bannered Mare client can achieve by calling these endpoints in the right sequence. The "extension logic" lives in the client, not the server.
+Any workflow that ST builds as an extension has to be built in a Bannered Mare client by calling these endpoints in sequence.
 
 ### 3.2 Composable Primitives
 
-Several of ST's built-in extensions map directly to first-class The Bannered Mare API resources:
+Several of ST's built-in extensions map directly to standard Bannered Mare API resources:
 
 - **Connection Manager** (ST extension) maps to the Providers, Models, and Presets APIs. A client can switch a chat's model, preset, or persona with a single PUT to `/api/chats/{id}`.
 - **Summarize / Memory** (ST extension) has no built-in equivalent, but a client can implement summarization by reading chat history via the messages API, calling an LLM through any provider, and storing the result (e.g., as a lore entry or system prompt update).
@@ -124,7 +124,7 @@ A typed registry mapping `ProviderType` enums to adapter classes. Adding a new p
 Prompt templates are user-editable Jinja2 strings stored in the database. Users control prompt structure (system messages, variable injection, conditional blocks) through template authoring, not code.
 
 **Lore Activation Engine** (`src/lore/activation_engine.py`):
-A stateless keyword/regex matching engine that activates lore entries based on recent message content. Supports primary keys, secondary keys with AND/NOT logic, regex patterns, case sensitivity, whole-word matching, priority ordering, and token budgets. This is data-driven extensibility -- behavior changes by editing lore entries, not code.
+A stateless keyword/regex matching engine that activates lore entries based on recent message content. Supports primary keys, secondary keys with AND/NOT logic, regex patterns, case sensitivity, whole-word matching, priority ordering, and token budgets. Matching behavior changes when you edit lore entries rather than server code.
 
 **Preset Parameter System** (`src/provider/gateway.py`):
 Three-layer parameter merging: ModelFamily defaults, Model overrides, Preset overrides. Users control generation parameters through API-managed presets without touching server code.
@@ -177,15 +177,15 @@ One API call replaces the entire profile-switching mechanism. The client decides
 
 ST's Memory extension monitors message count/word count thresholds, calls an LLM to generate a summary, and injects it into the prompt via `setExtensionPrompt()`. A The Bannered Mare client can replicate this:
 
-1. `GET /api/chats/{id}/messages` -- read history
+1. `GET /api/chats/{id}/messages` to read history
 2. Call any LLM (through The Bannered Mare or directly) with a summarization prompt
 3. Store the summary as a lore entry (`POST /api/lorebooks/{id}/entries`) with `constant: true` and appropriate insertion position
 
-The trigger logic (message count thresholds, word count gates) lives in the client.
+The trigger logic (message count thresholds, word count gates) stays in the client.
 
 **Quick Replies** --> Client UI
 
-ST's Quick Replies are macro buttons that execute slash commands on events. In a headless API, this is purely a frontend concern -- the client renders buttons and maps them to API calls.
+ST's Quick Replies are macro buttons that run slash commands on events. With a headless API, that belongs in the frontend: the client renders buttons and maps them to API calls.
 
 ### 5.2 Capabilities That Require Client-Side Implementation
 
@@ -210,7 +210,7 @@ These ST extensions cover domains that a headless chat API does not address:
 - **Data Bank** (file attachments, web scraping)
 - **Vector Storage** (RAG embeddings)
 
-These are not "missing features" -- they represent different scope decisions. A headless API handles text-based LLM interactions. Multimedia, voice synthesis, and vector search are adjacent systems that a client or sidecar service would integrate independently.
+These domains fall outside the scope of a headless text-chat API. Multimedia, voice synthesis, and vector search belong in a client or sidecar service that integrates with the API.
 
 
 ## 6. Provider Extensibility
@@ -234,37 +234,37 @@ _REGISTRY: dict[ProviderType, type[ProviderAdapter]] = {
 
 The adapter abstraction (`ProviderAdapter`) defines 5 abstract methods: `build_url`, `build_headers`, `build_payload`, `parse_response`, `parse_stream_line` (plus a default `get_timeout`). Adding a new provider means writing one Python class and adding one registry entry.
 
-The `ProviderType.CUSTOM` entry with `OpenAIAdapter` as the fallback means any OpenAI-compatible API (text-generation-webui, vLLM, etc.) can be configured through the API without any code changes -- just register a new provider with the custom type and its base URL. (Ollama and LM Studio, though OpenAI-compatible, are first-class provider types with their own adapters for local model discovery and load/unload.)
+The `ProviderType.CUSTOM` entry with `OpenAIAdapter` as the fallback lets you configure any OpenAI-compatible API (text-generation-webui, vLLM, etc.) through the API without code changes by registering a provider with the custom type and its base URL. Ollama and LM Studio also have dedicated provider types and adapters to handle local model discovery and load/unload.
 
 **Trade-off:** ST supports more providers out of the box. The Bannered Mare's adapter pattern is more uniform but requires a code change for genuinely new API formats.
 
 
 ## 7. Prompt Pipeline Extensibility
 
-SillyTavern lets extensions inject into the prompt via `setExtensionPrompt(...)`, abort or modify generation through `generate_interceptor` hooks, and apply regex find/replace at 6 pipeline stages — layered, extension-ordered transformations ([Analysis §6 ›](/sillytavern/analysis/extensions#_6-deep-dive-regex-scripts)).
+SillyTavern lets extensions inject content into the prompt via `setExtensionPrompt(...)`, abort or modify generation through `generate_interceptor` hooks, and apply regex find/replace at 6 pipeline stages in extension order ([Analysis §6 ›](/sillytavern/analysis/extensions#_6-deep-dive-regex-scripts)).
 
 **The Bannered Mare** assembles the prompt in `PromptBuilder` using four inputs:
-1. **System template** -- Jinja2 template from the active prompt template
-2. **Lore entries** -- Activated by the keyword engine, inserted at configured positions (`before_character`, `after_character`, `at_depth`, `before_examples`)
-3. **Chat history** -- Messages from the database
-4. **Preset parameters** -- Merged from family defaults, model overrides, and preset overrides
+1. **System template:** Jinja2 template from the active prompt template
+2. **Lore entries:** Activated by the keyword engine and inserted at configured positions (`before_character`, `after_character`, `at_depth`, `before_examples`)
+3. **Chat history:** Messages from the database
+4. **Preset parameters:** Merged from family defaults, model overrides, and preset overrides
 
 There are no runtime interceptors or hooks. The pipeline is deterministic: given the same inputs (template, lore, messages, preset), the same prompt is always produced.
 
 A client that needs regex-style transformations or pre-generation interception must implement that logic before calling the send/stream endpoints.
 
-**Trade-off:** ST's pipeline is more flexible at runtime -- extensions can modify prompts in ways the core developers did not anticipate. The Bannered Mare's pipeline is more predictable -- the prompt is a pure function of its configured inputs, making it easier to debug and reproduce.
+**Trade-off:** ST's pipeline is more flexible at runtime because extensions can change prompts in ways core code did not anticipate. The Bannered Mare's pipeline is more predictable: the prompt is a pure function of its configured inputs, which makes it easier to debug and reproduce.
 
 
 ## 8. Message Processing Extensibility
 
-SillyTavern passes messages through multiple transform stages — regex scripts (6 placement targets), event handlers, generate interceptors, and macro substitution — ordered by loading order and event priority ([Analysis §6 ›](/sillytavern/analysis/extensions#_6-deep-dive-regex-scripts)).
+SillyTavern passes messages through multiple transform stages: regex scripts (6 placement targets), event handlers, generate interceptors, and macro substitution, ordered by loading order and event priority ([Analysis §6 ›](/sillytavern/analysis/extensions#_6-deep-dive-regex-scripts)).
 
 **The Bannered Mare** stores and retrieves messages without transformation. The API returns message content exactly as received from the LLM (after optional `<think>` tag parsing for reasoning content). The template engine applies Jinja2 variable substitution at prompt assembly time, but message content itself is not modified.
 
 If a client needs to display transformed messages (e.g., with regex replacements, markdown rendering, or custom formatting), it applies those transforms after fetching from the API.
 
-**Trade-off:** ST's message processing pipeline is richer and enables features like automatic regex replacement and expression detection without client code. The Bannered Mare's approach keeps the server as a clean data store -- the message in the database is the message the LLM produced, with no server-side mutations, making it simpler to audit and replay conversations.
+**Trade-off:** ST handles more transformations on the server, including automatic regex replacement and expression detection without client code. The Bannered Mare keeps stored messages unmodified so that what sits in the database matches what the LLM returned, making conversations easier to audit and replay.
 
 
 ## 9. Event Systems
@@ -290,46 +290,46 @@ SillyTavern lets third-party developers write frontend extensions and server plu
 
 The integration boundary is HTTP. There is no way to inject code into the server at runtime.
 
-**Trade-off:** ST offers deeper integration -- extensions can modify internal behavior in ways the API surface alone cannot express. The Bannered Mare offers cleaner boundaries -- the server's behavior is fully defined by its own code and database state, never by third-party code running inside it. This makes the server more predictable and easier to secure, but means the client must implement any "smart" behavior that ST would handle via extensions.
+**Trade-off:** ST allows deeper integration because extensions can modify internal behavior that an HTTP API cannot expose. The Bannered Mare keeps a cleaner boundary: server behavior depends only on its own code and database state, with no third-party code running in-process. That makes the server easier to predict and secure, while pushing custom behavior to the client.
 
 
 ## 11. Trade-off Analysis
 
 ### What SillyTavern Gains from Extensions
 
-1. **Feature density without core bloat** -- TTS, image generation, translation, and vector storage are extensions, not core code. The core can stay focused on chat while extensions handle adjacent domains.
-2. **Community contribution model** -- Third-party developers can add features without forking or contributing to the core codebase.
-3. **Runtime customization** -- Users can enable/disable features, change behavior, and install new capabilities without restarting or redeploying.
-4. **Integrated UX** -- Extensions render UI directly in the application, providing a seamless experience rather than requiring external tools.
+1. **Feature density without core bloat:** TTS, image generation, translation, and vector storage are extensions instead of core code, keeping the core smaller.
+2. **Community contribution model:** Third-party developers can add features without forking or submitting changes to core.
+3. **Runtime customization:** Users can enable, disable, or install features without restarting or redeploying.
+4. **Integrated UX:** Extensions render UI directly inside the application without requiring external tools.
 
 ### What SillyTavern Pays for Extensions
 
-1. **Complexity** -- 2,600+ lines just for extension loading/management. The 103-event system creates implicit coupling between independently developed extensions.
-2. **Ordering dependencies** -- `loading_order`, `makeLast()`, and multiple extension injection points create a priority system that can produce surprising results when extensions interact.
-3. **Security surface** -- Extensions run with full access to browser context and application state. No sandboxing, no capability model, no code review gate.
-4. **Debugging difficulty** -- When something goes wrong in the prompt or message pipeline, the cause could be any of N active extensions, processed in priority order with regex transforms at 6 stages.
+1. **Complexity:** 2,600+ lines just for extension loading and management. The 103-event system creates implicit coupling between independently developed extensions.
+2. **Ordering dependencies:** `loading_order`, `makeLast()`, and multiple extension injection points create a priority system that can produce surprising results when extensions interact.
+3. **Security surface:** Extensions run with full access to browser context and application state, with no sandboxing, capability model, or code review gate.
+4. **Debugging difficulty:** When something goes wrong in the prompt or message pipeline, the cause could be any of N active extensions processed in priority order with regex transforms at 6 stages.
 
 ### What The Bannered Mare Gains from No Extensions
 
-1. **Predictability** -- Given a set of inputs (template, lore, messages, preset, model), the system always produces the same prompt. No hidden side effects from extensions.
-2. **Security** -- No third-party code runs inside the server. The attack surface is the API boundary, which is validated by Pydantic schemas.
-3. **Debuggability** -- Every prompt is a deterministic function of database state. If a prompt is wrong, the cause is in the template, lore entries, or message history -- all of which are inspectable via the API.
-4. **Client freedom** -- Any frontend technology (web, mobile, CLI, automation) can build on the API. The server does not assume a browser environment.
+1. **Predictability:** Given a set of inputs (template, lore, messages, preset, model), the system always produces the same prompt with no hidden side effects from extensions.
+2. **Security:** No third-party code runs inside the server. The attack surface is the API boundary, which is validated by Pydantic schemas.
+3. **Debuggability:** Every prompt is a deterministic function of database state. If a prompt is wrong, the cause is in the template, lore entries, or message history, all of which are inspectable via the API.
+4. **Client freedom:** Any frontend technology (web, mobile, CLI, automation) can build on the API. The server does not assume a browser environment.
 
 ### What The Bannered Mare Pays for No Extensions
 
-1. **Client burden** -- Features that ST handles with built-in extensions (regex, summarization, translation, connection profiles) must be implemented by every client independently.
-2. **No shared ecosystem** -- There is no mechanism for community-contributed server-side features. Contributions must be PRs to the core codebase.
-3. **No runtime customization** -- Changing server behavior requires code changes and redeployment. Users cannot install/enable/disable features through a UI.
-4. **Feature parity gap** -- ST's 14 built-in extensions represent years of community-driven feature development. A headless API starts from zero on those capabilities.
+1. **Client burden:** Features that ST handles with built-in extensions (regex, summarization, translation, connection profiles) must be implemented by every client independently.
+2. **No shared ecosystem:** There is no mechanism for community-contributed server-side features. Contributions must be PRs to the core codebase.
+3. **No runtime customization:** Changing server behavior requires code changes and redeployment. Users cannot install, enable, or disable features through a UI.
+4. **Feature parity gap:** ST's 14 built-in extensions represent years of community-driven feature development. A headless API starts from zero on those capabilities.
 
 ### The Core Trade-off
 
-SillyTavern optimizes for **feature completeness in a single application**. Everything a user needs for AI roleplay -- chat, TTS, image generation, regex processing, summarization, vector search -- is available as extensions within one running instance.
+SillyTavern optimizes for **feature completeness in a single application**. Features such as chat, TTS, image generation, regex processing, summarization, and vector search are available as extensions in one running instance.
 
-The Bannered Mare optimizes for **a clean API contract with client autonomy**. The server handles what a server should handle (persistence, LLM routing, prompt assembly, streaming) and leaves everything else to the client layer. This is a bet that the right abstraction boundary is HTTP, not an in-process plugin API.
+The Bannered Mare optimizes for **a clean API contract with client autonomy**. The server handles persistence, LLM routing, prompt assembly, and streaming, and leaves other features to clients over HTTP.
 
-Neither approach is inherently superior. The right choice depends on whether the deployment is a "batteries-included local app" (ST's model) or a "backend service powering diverse frontends" (The Bannered Mare's model).
+The right choice depends on whether you want a self-contained local app (ST's model) or a backend service supporting multiple frontends (The Bannered Mare's model).
 
 
 ## Summary Statistics

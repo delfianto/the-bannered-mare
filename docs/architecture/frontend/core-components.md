@@ -1,36 +1,36 @@
 # Core Components
 
-This page outlines The Bannered Mare's frontend component architecture — Vue 3 components
-styled with Tailwind CSS and DaisyUI 5 primitives.
+This page covers the frontend component layout: Vue 3 components styled with Tailwind CSS and
+DaisyUI 5 classes.
 
 
 ## 1. App Shell and Navigation Layout
 
 ### `AppShell.vue` and `AppSidebar.vue`
 
-- **`AppShell.vue`**: The root layout — a flex row holding `AppSidebar` and a `<main>` scroll container that renders the active `<RouterView />`.
-- **`AppSidebar.vue`**: The fixed left navigation rail. It collapses/expands between an icon rail (68px) and the full panel (260px); the collapsed state comes from `useSidebar()` and is toggled by clicking the brand flame button.
+- **`AppShell.vue`**: The root layout, a flex row containing `AppSidebar` and a `<main>` scroll container that renders the active `<RouterView />`.
+- **`AppSidebar.vue`**: The fixed left navigation rail. It collapses and expands between a 68px icon rail and a 260px panel; `useSidebar()` stores the state, and clicking the brand flame button toggles it.
 - **Sidebar Actions**:
-  - Exposes the main navigation entries: **Home**, **Sessions** (`/chats`), **Discover** (`/characters`), **Lorebooks**, **Data Bank** (`/memory`), **Bookmarks**, **Connections**, and **Loadouts** (`/loadouts`, the profiles page).
-  - Renders the app name as the **Brand Wordmark** using the `font-cinzel` heading font (the `font-medieval` BlackChancery face is used elsewhere for the wordmark).
-  - Shows a **Favorites** list of recent bookmarked sessions (avatars linking straight into a chat).
-  - Footer holds the **Settings** link and the **Theme Switcher** — an `AppToggle` (DaisyUI `toggle`) when expanded, or an icon button when collapsed, wired to `useTheme().toggleTheme()`.
+  - Lists the main navigation links: **Home**, **Sessions** (`/chats`), **Discover** (`/characters`), **Lorebooks**, **Data Bank** (`/memory`), **Bookmarks**, **Connections**, and **Loadouts** (`/loadouts`, the profiles page).
+  - Displays the app name as the **Brand Wordmark** in `font-cinzel` (the `font-medieval` BlackChancery face is used elsewhere for the wordmark).
+  - Shows a **Favorites** list of recent bookmarked sessions with avatars linking directly to each chat.
+  - Includes the **Settings** link and **Theme Switcher** in the footer, wired to `useTheme().toggleTheme()`. When expanded it renders an `AppToggle` (DaisyUI `toggle`); when collapsed it renders an icon button.
 
 
 ## 2. Message and Narrative Rendering
 
 ### `MessageBubble.vue`
 
-- **Role**: Renders chat history dialogue bubbles for both the user and assistant, including inline edit mode, per-message action icons, and swipe arrows / an alternative-count badge for assistant replies.
-- **Narrative Rendering**: Delegates message text to `NarrativeText.vue` rather than parsing Markdown. `NarrativeText` splits the content with a regex into typed nodes — `*action*` (asterisk-wrapped stage directions), `"dialogue"` (quoted speech), plain narration, `break` paragraph gaps, and `gfx` blocks (model-drawn HTML cards wrapped in `<!-- GFX_START -->…<!-- GFX_END -->` markers) — and styles each differently. It does **not** use `markdown-it`, but it **does** use `dompurify` and `v-html`: each `gfx` block is sanitized with `DOMPurify.sanitize` (a presentational tag/attr allowlist matching the backend's `nh3` config) and injected via `v-html`, while all other text is rendered through normal template bindings.
-- **Note**: `markdown-it` is still listed as a dependency but is not currently wired into the chat rendering path; `dompurify` **is** in use — it sanitizes the `gfx` HTML blocks described above before injection.
+- **Role**: Renders user and assistant message bubbles, including inline editing, per-message actions, and swipe arrows with an alternative-count badge on assistant replies.
+- **Narrative Rendering**: Delegates message text to `NarrativeText.vue`, which splits content with a regex into typed nodes instead of parsing Markdown: `*action*` (asterisk-wrapped stage directions), `"dialogue"` (quoted speech), plain narration, `break` paragraph gaps, and `gfx` blocks (model-drawn HTML cards wrapped in `<!-- GFX_START -->…<!-- GFX_END -->` markers). Each node type gets its own styling. Regular text renders through standard Vue template bindings; each `gfx` block is sanitized with `DOMPurify.sanitize` (using a presentational tag and attribute allowlist matching the backend's `nh3` config) and injected with `v-html`.
+- **Note**: `markdown-it` is still listed as a dependency, though the chat renderer does not use it. `dompurify` is actively used to sanitize the `gfx` HTML blocks above before injection.
 
 
 ## 3. Specialized Parameter Input Handlers
 
 ### `ParamInput.vue`
 
-- **Role**: A recursive component that dynamically renders the right input control from a parameter's schema definition (`schema.type`).
+- **Role**: Recursive component that picks an input control from a parameter's schema definition (`schema.type`).
 - **Type mapping**: Branches on the schema type:
   - **`boolean`** → toggle switch.
   - **enabled/disabled enum** → a two-state toggle (special-cased when an `enum` has exactly the `str_values` `enabled` / `disabled`).
@@ -48,31 +48,31 @@ styled with Tailwind CSS and DaisyUI 5 primitives.
 
 ### `ParchmentInput.vue`
 
-- **Role**: The primary chat message text area.
+- **Role**: Main chat message input.
 - **Features**:
-  - **Auto-Grow**: Automatically grows in height as the user inputs multi-line messages, resetting upon submission.
-  - **Fantasy Aesthetic**: Styled with cream borders, warm box shadows, and transition effects.
-  - **Key Bindings**: Submits on `Enter` (unless `Shift+Enter` is pressed for a newline).
+  - **Auto-Grow**: Expands vertically for multi-line messages and resets after submission.
+  - **Styling**: Cream borders, warm box shadows, and transitions.
+  - **Key Bindings**: Submits on `Enter`; `Shift+Enter` inserts a newline.
 
 
 ## 5. Modals and Action Banners
 
-- **`ProfilePickerModal.vue`**: Shown when starting a new tale and more than one profile (loadout) exists. Lists the profiles with their resolved model and template names and emits the chosen `profileId`.
-- **`ImportPresetModal.vue`**: Handles importing a SillyTavern preset JSON via file browse or drag-and-drop, driving `usePresetImport` and reporting the `STImportResult`.
-- **`SetupPromptBanner.vue`**: Inline banner (rendered on Home) that nudges users to create their first profile when no profile with a model attached exists. It links to `/setup` and can be dismissed (persisted to `localStorage` under `"bannered-mare:setup-dismissed"`).
+- **`ProfilePickerModal.vue`**: Opens when starting a new chat if more than one profile (loadout) exists. Lists each profile with its resolved model and template names and emits the selected `profileId`.
+- **`ImportPresetModal.vue`**: Imports a SillyTavern preset JSON via file picker or drag-and-drop, calls `usePresetImport`, and displays the `STImportResult`.
+- **`SetupPromptBanner.vue`**: Inline banner on Home prompting users to create their first profile when none has a model attached. Links to `/setup` and can be dismissed (saved in `localStorage` under `"bannered-mare:setup-dismissed"`).
 
 
 ## 6. Shared UI Primitives
 
-DaisyUI is CSS-only, so the app's interactive building blocks live as a small set of shared Vue
-components under `components/shared/`. **Three** are registered globally in `main.ts` (usable in
-any template without an import) — `AppIcon`, `SelectMenu`, and `AppToggle`; the rest (e.g.
-`AppTooltip`) are imported per-component from `@/components/shared/`:
+DaisyUI is CSS-only, so shared interactive controls are small Vue components in
+`components/shared/`. **Three** are registered globally in `main.ts` and can be used without
+importing: `AppIcon`, `SelectMenu`, and `AppToggle`. The rest (such as `AppTooltip`) are
+imported from `@/components/shared/` as needed:
 
-- **`AppIcon`** (global): the single icon component, backed by `lucide-vue-next` (a name → component registry in `icons.ts`). Always `<AppIcon name="i-lucide-*" />` — never a raw icon `<span>`.
-- **`SelectMenu`** (global): a searchable, teleported dropdown — the replacement for a listbox. Supports `v-model`, `items`, `value-key`, `search-input`, and keyboard navigation; the default slot is the trigger button, and the listbox width matches it automatically.
-- **`AppToggle`** (global): a DaisyUI `toggle` switch (`v-model` / `change` / `disabled`) used for every on/off control.
-- **`AppTooltip`** (imported per-component, **not** global): a hover/focus tooltip that **teleports** its bubble to `<body>`, so it escapes ancestor `overflow-hidden` (e.g. the collapsed sidebar). Props: `text`, `side`, `disabled`.
+- **`AppIcon`** (global): The single icon component, backed by `lucide-vue-next` (using a name-to-component map in `icons.ts`). Use `<AppIcon name="i-lucide-*" />` instead of raw icon `<span>` elements.
+- **`SelectMenu`** (global): A searchable, teleported dropdown that replaces a listbox. Supports `v-model`, `items`, `value-key`, `search-input`, and keyboard navigation; the default slot is the trigger button, and the dropdown matches its width automatically.
+- **`AppToggle`** (global): A DaisyUI `toggle` switch (`v-model`, `change`, `disabled`) used for on/off controls.
+- **`AppTooltip`** (imported per component, **not** global): A hover and focus tooltip that teleports its bubble to `<body>`, escaping parent `overflow-hidden` clipping (such as the collapsed sidebar). Props: `text`, `side`, `disabled`.
 
-Everything else is hand-rolled Tailwind using DaisyUI's component classes (`btn`, `badge`, `tabs`,
-`card`, …) and the token utilities described in the [Design System](./design-system).
+All other UI elements use Tailwind utilities with DaisyUI component classes (`btn`, `badge`,
+`tabs`, `card`, …) and the theme tokens described in the [Design System](./design-system).

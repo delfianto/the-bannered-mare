@@ -37,10 +37,9 @@ the user's own hardware (CPU/GPU). No cloud dependency, no usage costs, no rate 
 | **Native API** | `/api/*` | Ollama-specific JSON | NDJSON (newline-delimited JSON) | Full feature access, model management |
 | **OpenAI-compatible API** | `/v1/*` | OpenAI-compatible JSON | SSE (`text/event-stream`) | Drop-in replacement for OpenAI clients |
 
-**Key Insight for The Bannered Mare:** The OpenAI-compatible endpoint handles chat completions
-with the same request/response shape as OpenAI. The native API is needed exclusively
-for model management operations (list, pull, show, delete). This means the OllamaAdapter
-for chat can largely reuse OpenAI adapter logic.
+For The Bannered Mare, the OpenAI-compatible endpoint handles chat completions with the same
+request and response shape as OpenAI, while the native API is only needed for model management
+(list, pull, show, delete). As a result, `OllamaAdapter` can reuse most of `OpenAIAdapter`.
 
 
 ## 2. Authentication
@@ -280,7 +279,7 @@ Tool definition format is identical to OpenAI:
      }]
    }
    ```
-3. No `tool_call_id` field -- tools are correlated by name and order, not by ID.
+3. No `tool_call_id` field: tools are correlated by name and order instead of by ID.
 4. `tool_choice` is NOT supported (model always decides autonomously).
 5. Parallel tool calling is supported (multiple tool_calls in one response).
 
@@ -354,7 +353,7 @@ shared `TokenUsage` abstraction. Store in `CompletionResponse.raw` for observabi
 ### 4.3 Mapping to TokenUsage
 
 The shipped `TokenUsage` uses `input_tokens`/`output_tokens` (not `prompt_tokens`/
-`completion_tokens`). Note: this native-API mapping is illustrative — the `OllamaAdapter`
+`completion_tokens`). Note: this native-API mapping is illustrative. `OllamaAdapter`
 actually reads OpenAI-shaped usage from the `/v1/*` endpoint via the inherited `parse_response`.
 
 ```python
@@ -430,8 +429,8 @@ When `think: true`, chunks alternate between `thinking` and `content` fields:
 
 **Endpoint:** `POST /v1/chat/completions`
 
-This is the recommended endpoint for The Bannered Mare chat completions. It speaks the
-OpenAI protocol, which means the OpenAI adapter logic can be largely reused.
+This is the recommended endpoint for The Bannered Mare chat completions. Because it follows the
+OpenAI protocol, most of the OpenAI adapter logic can be reused.
 
 ### 6.1 Supported Features
 
@@ -474,15 +473,15 @@ OpenAI protocol, which means the OpenAI adapter logic can be largely reused.
 These features exist in the OpenAI API but are NOT available through Ollama's
 compatible endpoint:
 
-1. **`tool_choice`** -- Cannot force a specific tool or "none"/"required" mode.
-2. **`n`** -- Cannot request multiple completions. Always 1.
-3. **`logit_bias`** -- No token-level probability manipulation.
-4. **`logprobs` / `top_logprobs`** -- No log probability output.
-5. **`user`** -- No user tracking field.
-6. **Image URLs** -- Only base64-encoded images. Cannot pass HTTP URLs.
-7. **Audio content** -- Not supported.
-8. **`max_completion_tokens`** -- Use `max_tokens` instead.
-9. **Structured output (`json_schema`)** -- Use `"json"` format or the native API's
+1. **`tool_choice`:** cannot force a specific tool or "none"/"required" mode.
+2. **`n`:** cannot request multiple completions. Always 1.
+3. **`logit_bias`:** no token-level probability manipulation.
+4. **`logprobs` / `top_logprobs`:** no log probability output.
+5. **`user`:** no user tracking field.
+6. **Image URLs:** only base64-encoded images. Cannot pass HTTP URLs.
+7. **Audio content:** not supported.
+8. **`max_completion_tokens`:** use `max_tokens` instead.
+9. **Structured output (`json_schema`):** use `"json"` format or the native API's
    schema-based `format` field.
 
 ### 6.4 Response Format
@@ -588,8 +587,8 @@ Also available as OpenAI-compatible: `GET /v1/models` (returns OpenAI-format mod
 }
 ```
 
-**Key field:** `capabilities` -- tells us if a model supports vision, tool calling, etc.
-Useful for The Bannered Mare to auto-detect model features.
+**Key field:** `capabilities` tells you whether a model supports vision, tool calling, and
+similar features. Useful for The Bannered Mare to auto-detect model features.
 
 ### 7.3 POST /api/pull — Download Model
 
@@ -744,8 +743,8 @@ Rationale:
 
 ### 9.2 Class Design
 
-The shipped `OllamaAdapter` (`src/provider/adapters/ollama.py`) is a thin subclass of
-`OpenAIAdapter` — it overrides only the URL, headers, and timeout. It does **not** override
+The current `OllamaAdapter` (`src/provider/adapters/ollama.py`) is a thin subclass of
+`OpenAIAdapter` that overrides only the URL, headers, and timeout. It does **not** override
 `build_payload()`, so parameters pass through the inherited `_OPENAI_PARAMS` allowlist unchanged
 (there is no field-popping or `keep_alive`/`num_ctx` handling):
 
@@ -765,9 +764,9 @@ class OllamaAdapter(OpenAIAdapter):
     # build_payload(), parse_response(), parse_stream_line() inherited from OpenAIAdapter
 ```
 
-Model management (list, load/unload, pull, delete) lives outside the adapter, in the
-`ModelDiscoveryClient` protocol implemented by `OllamaDiscoveryClient`
-(`src/provider/discovery.py`) — it is **not** part of the `ProviderAdapter` interface:
+Model management (list, load/unload, pull, delete) sits outside the adapter in the
+`ModelDiscoveryClient` protocol, implemented by `OllamaDiscoveryClient`
+(`src/provider/discovery.py`). It is **not** part of the `ProviderAdapter` interface:
 
 ```python
 class OllamaDiscoveryClient:
@@ -827,12 +826,12 @@ async def parse_ndjson_stream(
 
 ### 10.1 Auto-Discovery via GET /api/tags
 
-Ollama can report all locally available models. This is critical for The Bannered Mare's
-UX -- users should see which models are available without manual configuration.
+Ollama can list all locally available models, so users can see what is installed without
+manual configuration.
 
 This is implemented by `OllamaDiscoveryClient.list_models()` (`src/provider/discovery.py`), which
 calls `GET /api/tags` (installed) plus `GET /api/ps` (loaded) and returns typed `DiscoveredModel`
-records — `identifier`, `display_name`, `state` (`loaded`/`not-loaded`), `size_bytes`, and
+records with `identifier`, `display_name`, `state` (`loaded`/`not-loaded`), `size_bytes`, and
 `quantization` (from `details.quantization_level`). `max_context_length` is left `None` because it
 would require a per-model `/api/show` call, which the client does not make today.
 
@@ -865,10 +864,10 @@ This allows The Bannered Mare to:
 
 Format: `name:tag` with optional namespace.
 
-- `llama3.2:latest` -- name with default tag
-- `llama3.2:70b` -- name with size tag
-- `llama3.2:70b-q4_K_M` -- name with size and quantization
-- `myuser/custom-model:v1` -- namespaced model
+- `llama3.2:latest`: name with default tag
+- `llama3.2:70b`: name with size tag
+- `llama3.2:70b-q4_K_M`: name with size and quantization
+- `myuser/custom-model:v1`: namespaced model
 
 Tag defaults to `latest` if omitted.
 
@@ -903,7 +902,7 @@ most mappings are identical to the OpenAI adapter.
 ### 11.1 Payload, response, and message mapping
 
 Because `OllamaAdapter` inherits `build_payload()`, `parse_response()`, and `parse_stream_line()`
-from `OpenAIAdapter` unchanged, the mapping is **identical to OpenAI** — see
+from `OpenAIAdapter` unchanged, the mapping is **identical to OpenAI**; see
 [OPENAI.md §13.2](/providers/openai#13-openai-adapter-spec). In particular:
 
 - Messages are passed through as OpenAI-shaped `{role, content}` dicts (no per-message reformatting).
@@ -913,8 +912,8 @@ from `OpenAIAdapter` unchanged, the mapping is **identical to OpenAI** — see
 
 ### 11.2 Fields and their real behavior
 
-The earlier notion of a hand-tuned Ollama allowlist does not exist — the adapter simply reuses
-`_OPENAI_PARAMS`. That changes what actually happens to several fields:
+There is no hand-tuned Ollama allowlist; the adapter reuses `_OPENAI_PARAMS`. That changes what
+actually happens to several fields:
 
 | Field | Real behavior | Notes |
 |---|---|---|
@@ -925,7 +924,7 @@ The earlier notion of a hand-tuned Ollama allowlist does not exist — the adapt
 | `keep_alive`, `num_ctx`, `num_gpu`, `top_k`, `mirostat` | **Not sent** | Not in `_OPENAI_PARAMS`; would need the native API |
 | `TokenUsage.cache_*` | Usually 0 | Not applicable to local models |
 
-There is no `extra`/`keep_alive` passthrough — Ollama-specific options are simply not forwarded
+There is no `extra` or `keep_alive` passthrough, so Ollama-specific options are not forwarded
 through the OpenAI-compatible chat path today.
 
 

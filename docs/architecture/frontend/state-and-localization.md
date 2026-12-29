@@ -28,12 +28,12 @@ For UI states (such as active theme or sidebar view toggles), the application us
 
 The Bannered Mare combines backend DTO schemas with frontend-specific types:
 
-- **API Types**: Imported directly from `src/api/schema.d.ts` (e.g., `components["schemas"]["ChatResponse"]`). Several `src/types/` modules re-export these under friendlier aliases — e.g. `chat.ts` (`Chat`, `Message`, `ChatCharacterInfo`) and `discover.ts` (`Character`).
+- **API Types**: Imported directly from `src/api/schema.d.ts` (for example, `components["schemas"]["ChatResponse"]`). Several `src/types/` modules re-export these under shorter aliases, such as `chat.ts` (`Chat`, `Message`, `ChatCharacterInfo`) and `discover.ts` (`Character`).
 - **Frontend Types**:
-  - `MoodChip` — chat UI mood chips (`types/chat.ts`).
-  - `DialoguePair`, `LorebookEntry`, `CharacterData`, `CreatorTab` — character creator forms (`types/creator.ts`).
-  - `ViewMode`, `SortOption`, `FilterState` — library browsing state (`types/discover.ts`).
-  - `yaml.d.ts` — module declaration so `.yaml` scenario files can be imported (mock harness).
+  - `MoodChip`: chat UI mood chips (`types/chat.ts`).
+  - `DialoguePair`, `LorebookEntry`, `CharacterData`, `CreatorTab`: character creator forms (`types/creator.ts`).
+  - `ViewMode`, `SortOption`, `FilterState`: library browsing state (`types/discover.ts`).
+  - `yaml.d.ts`: module declaration so `.yaml` scenario files can be imported (mock harness).
 
 
 ## 4. Internationalization (i18n)
@@ -41,10 +41,10 @@ The Bannered Mare combines backend DTO schemas with frontend-specific types:
 The application supports multiple languages using `vue-i18n` (initialized in `src/i18n.ts`):
 
 - **Translation Catalogs**: Stored as JSON files in [src/locales/](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/locales/):
-  - `en.json` (English - authoritative key mapping reference)
+  - `en.json` (English, reference catalog for translation keys)
   - `de.json` (German)
   - `es.json` (Spanish)
   - `fr.json` (French)
   - `pt.json` (Portuguese)
-- **Interpolation**: Utilizes dynamic parameters (e.g. `{name}`, `{count}`) to format contextual labels at runtime.
+- **Interpolation**: Uses dynamic parameters (e.g. `{name}`, `{count}`) to format labels at runtime.
 - **Active locale persistence**: The chosen locale is stored in `localStorage` under key `"locale"` (default `en`); `setLocale()` also updates the `<html lang>` attribute.

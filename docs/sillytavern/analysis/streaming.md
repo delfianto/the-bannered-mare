@@ -3,8 +3,8 @@
 Analysis of the full streaming pipeline: provider API to backend proxy to SSE to
 frontend parser to UI rendering.
 
-The defining choice is that the backend is a *transparent* proxy — it forwards the provider's
-byte stream without parsing or reformatting it:
+The backend acts as a pass-through proxy and forwards the provider's byte stream without parsing
+or reformatting it:
 
 <Figure tag="Figure 1" title="Provider → transparent proxy → UI" id="fig-stream-pipeline">
 <svg viewBox="0 0 900 196" role="img" aria-label="SillyTavern streaming pipeline" style="font-family:var(--vp-font-family-base)">
@@ -44,9 +44,9 @@ byte stream without parsing or reformatting it:
 </svg>
 <template #caption>
 
-**The backend moves bytes, not meaning.** `forwardFetchResponse()` pipes the provider's stream
-straight through with `Readable.pipe()` — no buffering, no reformatting — and tears down the
-upstream connection when the browser socket closes. All SSE parsing happens in the frontend.
+`forwardFetchResponse()` pipes the provider's stream through with `Readable.pipe()` without
+buffering or reformatting, and destroys the upstream stream when the browser socket closes.
+All SSE parsing happens in the frontend.
 
 </template>
 </Figure>
@@ -56,7 +56,7 @@ upstream connection when the browser socket closes. All SSE parsing happens in t
 
 **File:** `src/util.js` (lines 708-744)
 
-The backend acts as a transparent SSE proxy. The core function is
+The backend acts as a pass-through SSE proxy. The core function is
 `forwardFetchResponse()`, which pipes the raw byte stream from a provider's HTTP
 response directly through to the Express response:
 
@@ -239,7 +239,7 @@ The SSE parsing logic:
 5. **Event dispatch**: Events with empty data are skipped. A trailing newline is
    trimmed from data. A `MessageEvent` is created and enqueued.
 
-This is a faithful implementation of the
+This follows the
 [WHATWG SSE specification](https://html.spec.whatwg.org/multipage/server-sent-events.html#dispatchMessage).
 
 ### Usage pattern (common across all frontends)
@@ -319,7 +319,7 @@ dispatch is by `chat_completion_source`:
 
 ## 5. Reasoning / Thinking Content
 
-SillyTavern has a comprehensive reasoning system spread across three layers.
+SillyTavern handles reasoning content across three layers.
 
 ### 5.1 Stream-level parsing (`parseStreamData`)
 
@@ -343,7 +343,7 @@ This class manages the full lifecycle of reasoning during streaming:
 - **Types**: `Model` (from API), `Parsed` (extracted from message text), `Manual`,
   `Edited`
 - **Hidden reasoning models**: o1, o3, gpt-4.5, gemini-2.0-flash-thinking-exp,
-  gemini-2.0-pro-exp -- these models produce reasoning but do not expose it.
+  gemini-2.0-pro-exp. These models run reasoning internally without exposing it.
   The handler tracks duration without content.
 - **Auto-parse**: For providers that embed thinking in XML-like blocks within the
   message text (lines 459-506), the handler uses configurable
@@ -460,9 +460,8 @@ wall-clock elapsed time.
 ### 8.1 Backend errors
 
 In `forwardFetchResponse()`, if the upstream provider returns a non-200 status,
-the status code is forwarded to the browser. The stream body is still piped -- this
-means error JSON from providers arrives as stream data, which the frontend must
-parse.
+the status code is forwarded to the browser and the stream body is still piped, so
+error JSON from providers arrives as stream data that the frontend must parse.
 
 If the fetch itself fails (network error), each provider handler catches the
 error and returns 500 if headers have not been sent:
@@ -518,8 +517,8 @@ In `StreamingProcessor.generate()` (`script.js`, lines 3821-3828):
 
 `onErrorStreaming()` (lines 3741-3752) aborts the controller, marks the processor
 as stopped, unlocks the UI, and emits the `MESSAGE_RECEIVED` and
-`CHARACTER_MESSAGE_RENDERED` events. The partial result is preserved -- whatever
-text was accumulated before the error is kept in `this.result` and returned.
+`CHARACTER_MESSAGE_RENDERED` events. The partial result is preserved: whatever
+text was accumulated before the error stays in `this.result` and is returned.
 
 ### 8.4 SmoothEventSourceStream error handling
 
@@ -763,8 +762,7 @@ DOM innerHTML (or morphdom with stream-fadein)
 
 ### Key architectural patterns
 
-1. **Transparent proxy**: The backend never parses or transforms SSE data (except
-   Ollama). This means provider-specific parsing happens entirely on the frontend.
+1. **Pass-through proxy**: Aside from Ollama, the backend does not parse or transform SSE data, so provider-specific parsing runs entirely in the frontend.
 
 2. **Uniform generator interface**: All APIs (OpenAI, text completion, NovelAI,
    KoboldAI) return the same async generator shape:

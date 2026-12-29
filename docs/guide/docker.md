@@ -4,12 +4,12 @@ title: Deploy with Docker
 
 # Deploy with Docker (Recommended)
 
-Running The Bannered Mare with Docker Compose keeps all three pieces cleanly isolated and easy to
-start, stop, back up, and update:
+Running The Bannered Mare with Docker Compose keeps the three services separate and makes them
+easy to start, stop, back up, and update:
 
-- **`db`** — PostgreSQL 19 with `pgvector` and PGSTY VectorChord (`ghcr.io/delfianto/postgres:19`)
-- **`backend`** — FastAPI server (runs database migrations on start and stores uploads in `/data`)
-- **`frontend`** — Built Vue 3 web app served by Nginx (also proxies `/api`, `/admin`, and `/health`
+- **`db`**: PostgreSQL 19 with `pgvector` and PGSTY VectorChord (`ghcr.io/delfianto/postgres:19`)
+- **`backend`**: FastAPI server (runs database migrations on start and stores uploads in `/data`)
+- **`frontend`**: Built Vue 3 web app served by Nginx (also proxies `/api`, `/admin`, and `/health`
   with SSE streaming buffering disabled)
 
 > **Note:** The repository does not yet commit prebuilt backend/frontend images or a
@@ -19,7 +19,7 @@ start, stop, back up, and update:
 ::: warning Platform & OS disclaimer
 These steps are designed and verified on **Linux** (amd64).
 
-Windows and macOS instructions are provided as best-effort guidance — **the maintainer does not
+Windows and macOS instructions are provided as best-effort guidance. **The maintainer does not
 use Windows or macOS**, so those steps cannot be verified 100%.
 :::
 
@@ -30,7 +30,7 @@ use Windows or macOS**, so those steps cannot be verified 100%.
 Install Docker Engine and the Docker Compose plugin using your distro's packages or the official
 Docker repository, and make sure `docker compose version` works.
 
-### Windows *(unverified — best effort)*
+### Windows *(unverified, best effort)*
 
 1. Install **Docker Desktop for Windows** with the **WSL 2 backend** enabled.
 2. Keep the cloned repository **inside your WSL 2 Linux filesystem** (for example
@@ -38,7 +38,7 @@ Docker repository, and make sure `docker compose version` works.
    permissions.
 3. Run the commands in this guide from your WSL 2 terminal.
 
-### macOS *(unverified — best effort)*
+### macOS *(unverified, best effort)*
 
 1. Install **Docker Desktop for Mac** or **OrbStack**.
 2. **Apple Silicon (M1–M4) note:** `ghcr.io/delfianto/postgres:19` is published for
@@ -55,8 +55,8 @@ cd the-bannered-mare
 
 ## 3. Add the Docker files
 
-Create these four files in a `deploy/` folder (or at the repo root — adjust `context:` paths if
-you place them elsewhere).
+Create these four files in a `deploy/` folder (or at the repo root, adjusting the `context:`
+paths if you place them elsewhere).
 
 ### `deploy/Dockerfile.backend`
 
@@ -225,13 +225,13 @@ OPENCODE_GO_API_KEY=
 # OLLAMA_HOST=http://host.docker.internal:11434
 # LMSTUDIO_HOST=http://host.docker.internal:1234
 
-# Optional: semantic memory (RAG) — requires a running embedding server.
+# Optional: semantic memory (RAG). Requires a running embedding server.
 # RAG__ENABLED=false
 # RAG__EMBEDDING__PROVIDER=llamacpp
 # RAG__EMBEDDING__LLAMACPP_URL=http://host.docker.internal:8080
 ```
 
-> **Production safety check:** With `ENVIRONMENT=production`, the backend deliberately refuses to
+> **Production safety check:** With `ENVIRONMENT=production`, the backend refuses to
 > boot if `CORS_ORIGINS` contains `"*"` or `DATABASE_URL` is still the example placeholder. Setting
 > explicit `CORS_ORIGINS` and a real `POSTGRES_PASSWORD` (as shown above) satisfies both checks.
 

@@ -47,7 +47,7 @@ dozens of providers (OpenAI, Anthropic, Google, Meta, Mistral, Cohere, etc.) thr
     </marker>
   </defs>
   <rect x="210" y="16" width="300" height="76" rx="10" fill="var(--tbm-dgm-frontend-soft)" stroke="var(--tbm-dgm-frontend)"/>
-  <text x="360" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Client — The Bannered Mare</text>
+  <text x="360" y="42" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Client: The Bannered Mare</text>
   <text x="360" y="61" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">POST /api/v1/chat/completions</text>
   <text x="360" y="78" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">model: "anthropic/claude-sonnet-4"</text>
   <rect x="200" y="150" width="320" height="96" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
@@ -57,7 +57,7 @@ dozens of providers (OpenAI, Anthropic, Google, Meta, Mistral, Cohere, etc.) thr
   <text x="360" y="231" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">rate limits · retries · fallbacks</text>
   <rect x="240" y="304" width="240" height="76" rx="10" fill="var(--tbm-dgm-provider-soft)" stroke="var(--tbm-dgm-provider)"/>
   <text x="360" y="332" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Anthropic API</text>
-  <text x="360" y="351" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">— or OpenAI, Google, Mistral, …</text>
+  <text x="360" y="351" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">or OpenAI, Google, Mistral, …</text>
   <text x="360" y="368" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">receives a native provider call</text>
   <g stroke="var(--tbm-dgm-arrow)" stroke-width="1.6" fill="none" marker-end="url(#tbm-ah)">
     <path d="M360 92 L360 148"/>
@@ -68,20 +68,19 @@ dozens of providers (OpenAI, Anthropic, Google, Meta, Mistral, Cohere, etc.) thr
 </svg>
 <template #caption>
 
-**One endpoint, many providers behind it.** The client always speaks the OpenAI-shaped
-OpenRouter API with a single key; OpenRouter translates each request to the downstream provider
-named by the model prefix and manages that provider's auth, limits, and fallbacks.
+The client sends OpenAI-compatible requests to OpenRouter with a single API key. OpenRouter
+translates each request for the downstream provider identified by the model prefix and handles
+that provider's auth, rate limits, and fallbacks.
 
 </template>
 </Figure>
 
 ### 1.2 Why This Matters for The Bannered Mare
 
-OpenRouter is the **lowest-friction path** to multi-model support. Because it speaks the
-OpenAI protocol, The Bannered Mare does not ship a dedicated OpenRouter adapter at all:
-`ProviderType.OPENROUTER` maps straight to `OpenAIAdapter` in the adapter registry
-(`src/provider/adapters/__init__.py`). Only the base URL and API key differ, and those live in
-the `Provider` record.
+OpenRouter is the simplest way to support multiple models. Because it uses the OpenAI
+protocol, The Bannered Mare has no dedicated OpenRouter adapter: `ProviderType.OPENROUTER` maps
+directly to `OpenAIAdapter` in the adapter registry (`src/provider/adapters/__init__.py`). Only
+the base URL and API key differ, and both are stored on the `Provider` record.
 
 
 ## 2. Authentication & Extra Headers
@@ -93,7 +92,7 @@ Authorization: Bearer or-v1-abc123...
 ```
 
 OpenRouter API keys are prefixed with `or-` (though older keys may use `sk-or-`).
-Authentication works identically to OpenAI — a Bearer token in the Authorization header.
+Authentication matches OpenAI and uses a Bearer token in the `Authorization` header.
 
 ### 2.2 Optional Headers (Recommended)
 
@@ -123,10 +122,10 @@ Content-Type: application/json
 ### 2.4 For The Bannered Mare
 
 The Provider model already stores `api_key_env_var` for credential lookup. The extra headers
-(`HTTP-Referer`, `X-Title`) are **not currently sent** — because OpenRouter is served by the
-shared `OpenAIAdapter`, whose `build_headers()` emits only `Content-Type` and the Bearer token.
-Adding them would require either a dedicated OpenRouter adapter or a header hook on the base
-adapter; today they are simply omitted (they are optional for API access).
+(`HTTP-Referer`, `X-Title`) are **not currently sent** because OpenRouter uses the shared
+`OpenAIAdapter`, whose `build_headers()` only emits `Content-Type` and the Bearer token.
+Sending them would require a dedicated OpenRouter adapter or a header hook on the base
+adapter. Since they are optional for API access, they are omitted for now.
 
 
 ## 3. Request Schema — OpenAI + Extensions
@@ -206,11 +205,10 @@ These fields are **added by OpenRouter** and not part of the standard OpenAI spe
   automatically tries the next model in the `models` array
 - The `route: "fallback"` strategy tries models in order until one succeeds
 - The response `model` field reflects which model actually served the request
-- This is transparent to the caller — the response format is identical
+- This is transparent to the caller; the response format does not change
 
-**Relevance to The Bannered Mare:** This is extremely valuable for reliability. A roleplay
-session should not break because one provider has an outage. The UI could let users
-configure a fallback chain.
+**Relevance to The Bannered Mare:** Fallback routing keeps roleplay sessions running if one
+provider has an outage. The UI could expose a configurable fallback chain.
 
 #### 3.2.3 `provider` — Provider Preferences
 
@@ -233,7 +231,7 @@ configure a fallback chain.
 | `provider.order` | `string[]` | Preferred provider order. OpenRouter tries these first. |
 | `provider.require` | `string[]` | Required provider features (e.g., `"moderation"`, `"no-logging"`). |
 | `provider.allow_fallbacks` | `boolean` | Whether to fall back to other providers if preferred ones fail. Default `true`. |
-| `provider.data_collection` | `string` | `"allow"` or `"deny"` — controls whether providers may train on your data. |
+| `provider.data_collection` | `string` | `"allow"` or `"deny"`: controls whether providers may train on your data. |
 | `provider.quantizations` | `string[]` | Preferred quantization levels: `"fp32"`, `"fp16"`, `"bf16"`, `"int8"`, `"int4"`. |
 | `provider.sort` | `string` | Sort providers by: `"price"`, `"throughput"`, `"latency"`. |
 | `provider.ignore` | `string[]` | Provider names to never route to. |
@@ -280,8 +278,8 @@ provider serving it. Use the `provider` preferences to control which provider se
 a given model.
 
 Suffixes may indicate variants:
-- `:free` — free tier (rate-limited, lower priority)
-- `:extended` — extended context length version
+- `:free`: free tier (rate-limited, lower priority)
+- `:extended`: extended context length version
 
 ### 3.4 Complete Request Example
 
@@ -424,15 +422,15 @@ data: [DONE]                                           ← stream end signal
 ### 5.3 Stream Options
 
 The `stream_options: { include_usage: true }` parameter is supported, following
-the same behavior as OpenAI — an additional chunk with `usage` data is emitted after
+the same behavior as OpenAI: an additional chunk with `usage` data is emitted after
 the final content chunk.
 
 ### 5.4 Implications for The Bannered Mare
 
 Because streaming is identical to OpenAI, the existing `OpenAIAdapter.parse_stream_line()`
-method works **without modification** — which is exactly why OpenRouter reuses `OpenAIAdapter`
-directly. The only difference is that chunk `id` fields use the `gen-` prefix and `model` may
-reflect a fallback model (both are opaque to the adapter).
+method works **without modification**, which is why OpenRouter reuses `OpenAIAdapter`
+directly. The only differences are that chunk `id` fields use the `gen-` prefix and `model` may
+reflect a fallback model; the adapter treats both as opaque strings.
 
 
 ## 6. Models Endpoint
@@ -509,12 +507,12 @@ The models endpoint supports query parameters for filtering:
 
 ### 6.5 Relevance to The Bannered Mare
 
-The models endpoint is **extremely valuable** for The Bannered Mare:
+The models endpoint supports several features in The Bannered Mare:
 
 1. **Auto-discovery:** Instead of manually seeding model records in the database,
    The Bannered Mare can query OpenRouter for available models and present them to users
 2. **Pricing display:** The pricing data lets users see cost per token before selecting
-   a model — important for users managing their OpenRouter credits
+   a model, which helps users manage their OpenRouter credits
 3. **Context length:** Knowing the context window helps the PromptBuilder decide how
    much conversation history to include
 4. **Capability detection:** The `architecture.modality` field indicates whether a model
@@ -546,8 +544,7 @@ User needs:
   - OpenRouter API key → for ALL of the above
 ```
 
-For self-hosted The Bannered Mare users, this dramatically simplifies setup. One key,
-one provider configuration, access to everything.
+For self-hosted The Bannered Mare users, setup only takes one API key and one provider entry.
 
 ### 7.2 Automatic Fallbacks
 
@@ -568,9 +565,9 @@ and users can use the `provider` preferences to optimize for price, speed, or la
 
 ### 7.5 No Translation Overhead for The Bannered Mare
 
-Because OpenRouter speaks the OpenAI protocol, The Bannered Mare gets access to Anthropic,
-Google, Meta, and dozens of other models **without implementing their native APIs**.
-There is no OpenRouter-specific adapter at all — `OpenAIAdapter` does all the work.
+Because OpenRouter uses the OpenAI protocol, The Bannered Mare can reach Anthropic,
+Google, Meta, and dozens of other models without implementing their native APIs.
+`OpenAIAdapter` handles all requests directly; there is no OpenRouter-specific adapter.
 
 
 ## 8. Key Differences from OpenAI — Summary Table
@@ -582,27 +579,27 @@ There is no OpenRouter-specific adapter at all — `OpenAIAdapter` does all the 
 | **Extra headers** | None | `HTTP-Referer`, `X-Title` | Not sent (shared `OpenAIAdapter` headers only) |
 | **Model IDs** | `gpt-4o`, `o3` | `openai/gpt-4o`, `anthropic/claude-sonnet-4` | Passed through in the payload |
 | **Response ID** | `chatcmpl-...` | `gen-...` | No code change (ID is opaque, and not surfaced on `CompletionResponse`) |
-| **`models` / `route` / `transforms` / `provider`** | N/A | Fallback + routing + prefs | **Not sent** — dropped by `OpenAIAdapter`'s `_OPENAI_PARAMS` allowlist |
+| **`models` / `route` / `transforms` / `provider`** | N/A | Fallback + routing + prefs | **Not sent** (dropped by `OpenAIAdapter`'s `_OPENAI_PARAMS` allowlist) |
 | **402 error** | N/A | Insufficient credits | Falls through to generic `ProviderException` (no dedicated mapping) |
-| **Models endpoint** | `GET /v1/models` (sparse) | `GET /v1/models` (rich: pricing, context, arch) | Listed via `OpenAIDiscoveryClient` (id + display name only) |
+| **Models endpoint** | `GET /v1/models` (sparse) | `GET /v1/models` (includes pricing, context, arch) | Listed via `OpenAIDiscoveryClient` (id + display name only) |
 | **Streaming** | SSE `data:` lines | Identical | `OpenAIAdapter.parse_stream_line()` (no override) |
 | **Payload** | OpenAI-native | OpenAI pass-through + extras | Standard OpenAI params only; OpenRouter extras not forwarded |
 
-**Bottom line:** OpenRouter is served entirely by the shared `OpenAIAdapter` — only `base_url`
-and the API key differ (both config). OpenRouter-specific extras (`models`, `route`,
-`transforms`, `provider`) and the 402 credit-error mapping are **not yet implemented**.
+OpenRouter uses only the shared `OpenAIAdapter`; only `base_url` and the API key differ
+(both set in config). OpenRouter-specific extras (`models`, `route`, `transforms`, `provider`)
+and the 402 credit-error mapping are **not yet implemented**.
 
 
 ## 9. OpenRouterAdapter Implementation Spec
 
 ::: warning Not implemented
-The Bannered Mare does **not** ship an `OpenRouterAdapter`. `ProviderType.OPENROUTER` maps to
-`OpenAIAdapter` in the registry, and the current adapter interface is different from what this
-section sketches (adapters are stateless — see [OPENAI.md §12.4](/providers/openai#12-multi-provider-architecture)
+The Bannered Mare does **not** include an `OpenRouterAdapter`. `ProviderType.OPENROUTER` maps to
+`OpenAIAdapter` in the registry, and the current adapter interface differs from what this
+section sketches (adapters are stateless; see [OPENAI.md §12.4](/providers/openai#12-multi-provider-architecture)
 for the real hook signatures; there is no `CompletionRequest`, and `parse_stream_chunk` is
-`parse_stream_line`). The rest of this section describes how a dedicated adapter *could* be added
-if OpenRouter-specific features (fallback routing, extra headers, 402 mapping, rich model
-listing) were ever needed. It is a design sketch, not current code.
+`parse_stream_line`). The rest of this section outlines how a dedicated adapter *could* be added
+if OpenRouter-specific features (fallback routing, extra headers, 402 mapping, detailed model
+listing) were ever needed. This section is a design sketch for a future adapter.
 :::
 
 ### 9.1 Proposed File Location (if added)
@@ -674,7 +671,7 @@ Note: The parent `OpenAIAdapter.build_payload()` already applies `request.extra`
 `payload.update(request.extra)`. However, explicitly handling OpenRouter fields here
 makes the intent clear and allows validation/transformation of these fields if needed
 in the future. If the parent's `extra` handling is sufficient, this override can be
-omitted entirely — the OpenRouter-specific params will pass through automatically.
+omitted entirely, since the OpenRouter-specific params will pass through automatically.
 
 ### 9.5 `list_models()` Method
 
@@ -759,8 +756,8 @@ This is the primary advantage of OpenRouter: ~90% code reuse with `OpenAIAdapter
 The tables below use the proposed `CompletionRequest` / `CompletionChunk` types from the earlier
 adapter design. The shipped canonical types are `CompletionResponse`, `StreamChunk`, and
 `TokenUsage` (`src/provider/adapters/base.py`); requests are a plain OpenAI `messages` list plus a
-`parameters` dict. In practice, since OpenRouter is served by `OpenAIAdapter`, only standard
-OpenAI parameters flow through — the `extra`-based OpenRouter fields below are not currently sent.
+`parameters` dict. Because OpenRouter uses `OpenAIAdapter`, only standard OpenAI parameters
+are forwarded; the `extra`-based OpenRouter fields below are not currently sent.
 :::
 
 ### 10.1 CompletionRequest → OpenRouter Payload
@@ -846,8 +843,8 @@ extra = {
 
 ## 11. Implementation Plan
 
-::: warning Deferred — not built
-This plan was never executed. The project deliberately routes `ProviderType.OPENROUTER` to
+::: warning Deferred (not built)
+This plan was never executed. The project routes `ProviderType.OPENROUTER` to
 `OpenAIAdapter` instead of building a dedicated adapter, because OpenRouter is OpenAI-compatible
 and the extra features below were not required. The steps remain as a reference for if/when a
 dedicated adapter is added; the registry snippet showing `ProviderType.OPENROUTER:
@@ -867,9 +864,9 @@ File: src/provider/adapters/openrouter.py
 
 1. Define `OpenRouterAdapter(OpenAIAdapter)` with:
    - Class constant: `DEFAULT_BASE_URL = "https://openrouter.ai/api/v1"`
-   - Override: `build_headers()` — inject `HTTP-Referer`, `X-Title`
-   - Override: `_map_error()` — handle 402 status
-   - New method: `list_models()` — query `/models` endpoint
+   - Override: `build_headers()`: inject `HTTP-Referer`, `X-Title`
+   - Override: `_map_error()`: handle 402 status
+   - New method: `list_models()`: query `/models` endpoint
 2. Define `OpenRouterModel` dataclass for parsed model data
 3. Register in `ProviderGateway._adapters`:
    ```python
@@ -965,9 +962,8 @@ python src/core/utils/openapi.py
 | Tests | ~120-150 | 45 min |
 | **Total** | **~220-270** | **~1.5 hours** |
 
-This is the lightest adapter in the entire multi-provider system, which is exactly the
-point — OpenRouter's OpenAI compatibility means minimal engineering effort for maximum
-model coverage.
+This would be the smallest adapter in the multi-provider system because OpenRouter's OpenAI
+compatibility keeps the changes minimal.
 
 
 ## Appendix A: OpenRouter Model ID Examples

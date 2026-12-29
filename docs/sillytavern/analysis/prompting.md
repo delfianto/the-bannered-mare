@@ -2,7 +2,7 @@
 
 ## Executive Summary
 
-SillyTavern's prompting system is a client-side prompt assembly pipeline that constructs chat completion API messages from character data, user prompts, and various injection points. The prompt is assembled in the browser via JavaScript classes (`ChatCompletion`, `Message`, `MessageCollection`, `PromptManager`), macro-expanded with a rich template engine, and then converted server-side to provider-specific formats before being sent to the API.
+SillyTavern's prompting system is a client-side prompt assembly pipeline that constructs chat completion API messages from character data, user prompts, and various injection points. The prompt is assembled in the browser via JavaScript classes (`ChatCompletion`, `Message`, `MessageCollection`, `PromptManager`), macro-expanded with a template engine, and then converted server-side to provider-specific formats before being sent to the API.
 
 The assembly runs almost entirely in the browser; only the final format translation happens on
 the server:
@@ -57,22 +57,21 @@ the server:
 </svg>
 <template #caption>
 
-**Assembled in the browser, translated on the server.** Steps 1–6 build a single flat message
-array within a token budget entirely client-side; only step 7 (`prompt-converters.js`) reshapes
-that array into each provider's wire format. The `PromptManager` order in step 3 is what lets
-users reorder and toggle prompt sections per character.
+Steps 1–6 build a flat message array within a token budget in the browser, and step 7
+(`prompt-converters.js`) converts that array into each provider's request format on the server.
+The `PromptManager` order in step 3 lets users reorder and toggle prompt sections per character.
 
 </template>
 </Figure>
 
 Key files:
-- `public/scripts/openai.js` (6996 lines) -- Core prompt assembly pipeline and ChatCompletion class
-- `public/scripts/PromptManager.js` (2144 lines) -- Prompt ordering, UI, and per-character configuration
-- `public/scripts/macros.js` (746 lines) -- Legacy macro/template engine
-- `public/scripts/macros/` -- New experimental macro engine (lexer, parser, registry)
-- `public/scripts/instruct-mode.js` (870 lines) -- Instruct mode wrapping
-- `public/scripts/power-user.js` -- Context templates and story string rendering
-- `src/prompt-converters.js` (1445 lines) -- Server-side provider-specific format conversion
+- `public/scripts/openai.js` (6996 lines): Core prompt assembly pipeline and ChatCompletion class
+- `public/scripts/PromptManager.js` (2144 lines): Prompt ordering, UI, and per-character configuration
+- `public/scripts/macros.js` (746 lines): Legacy macro/template engine
+- `public/scripts/macros/`: New experimental macro engine (lexer, parser, registry)
+- `public/scripts/instruct-mode.js` (870 lines): Instruct mode wrapping
+- `public/scripts/power-user.js`: Context templates and story string rendering
+- `src/prompt-converters.js` (1445 lines): Server-side provider-specific format conversion
 
 
 ## 1. Prompt Assembly Pipeline
@@ -107,7 +106,7 @@ This is the primary orchestrator. It performs the following steps:
 
 ### 1.3 Prompt Preparation: `preparePromptsForChatCompletion()` (line 1338)
 
-This function creates the "system prompts" array -- prompt objects with identifiers that will be merged into the user-configured prompt order. These include:
+This function creates the "system prompts" array, containing prompt objects with identifiers that are merged into the user-configured prompt order. These include:
 
 | Identifier | Source | Role |
 |---|---|---|
@@ -154,16 +153,16 @@ This is the function that actually fills the `ChatCompletion` object with messag
 1. **Reserve 3 tokens** for the assistant priming (`<|start|>assistant<|message|>`)
 2. **Add character-definition prompts** in configured order:
    - `worldInfoBefore`, `main`, `worldInfoAfter`, `charDescription`, `charPersonality`, `scenario`, `personaDescription`
-3. **Reserve budget for control prompts** (impersonate, quiet prompt) -- these are always placed last
+3. **Reserve budget for control prompts** (impersonate, quiet prompt): these are always placed last
 4. **Add system prompts** (`nsfw`, `jailbreak`) and user-relative prompts
 5. **Add `enhanceDefinitions`** prompt (if present)
 6. **Add `bias`** prompt (if present)
 7. **Inject extension prompts** (`summary`, `authorsNote`, `vectorsMemory`, etc.) relative to the `main` prompt
 8. **Reserve budget for tool calls** if tool calling is supported
-9. **Handle continue mode** -- displaces the continued message, optionally adds assistant prefill
+9. **Handle continue mode**: displaces the continued message, optionally adds assistant prefill
 10. **Populate in-chat injections** via `populationInjectionPrompts()` (absolute-positioned prompts)
-11. **Populate chat history** via `populateChatHistory()` -- fills messages newest-first until budget is exhausted
-12. **Populate dialogue examples** via `populateDialogueExamples()` -- adds example dialogues if budget allows
+11. **Populate chat history** via `populateChatHistory()`: fills messages newest-first until budget is exhausted
+12. **Populate dialogue examples** via `populateDialogueExamples()`: adds example dialogues if budget allows
 13. **Free control prompt reservation** and add control prompts at the end
 
 The `pin_examples` setting controls whether dialogue examples are added before or after chat history. If pinned, examples are always included (budget permitting); otherwise, chat history gets priority.
@@ -220,17 +219,17 @@ getPromptCollection(generationType) {
 ### 2.3 Prompt Properties
 
 Each `Prompt` object (line 80-196) has:
-- `identifier` -- Unique string ID
-- `role` -- `system`, `user`, or `assistant`
-- `content` -- Prompt text (macro-expanded at assembly time)
-- `name` -- Display name
-- `system_prompt` -- Whether it is a built-in system prompt
-- `marker` -- Whether it is a placeholder/marker (no editable content)
-- `injection_position` -- `RELATIVE` (0) or `ABSOLUTE` (1)
-- `injection_depth` -- Depth in chat for absolute injections (default: 4)
-- `injection_order` -- Priority ordering for absolute injections (default: 100)
-- `injection_trigger` -- Array of generation types that trigger this prompt (e.g., `["normal"]`)
-- `forbid_overrides` -- Prevents character card override
+- `identifier`: Unique string ID
+- `role`: `system`, `user`, or `assistant`
+- `content`: Prompt text (macro-expanded at assembly time)
+- `name`: Display name
+- `system_prompt`: Whether it is a built-in system prompt
+- `marker`: Whether it is a placeholder/marker (no editable content)
+- `injection_position`: `RELATIVE` (0) or `ABSOLUTE` (1)
+- `injection_depth`: Depth in chat for absolute injections (default: 4)
+- `injection_order`: Priority ordering for absolute injections (default: 100)
+- `injection_trigger`: Array of generation types that trigger this prompt (e.g., `["normal"]`)
+- `forbid_overrides`: Prevents character card override
 
 ### 2.4 Injection Positions
 
@@ -663,7 +662,7 @@ Each provider has a dedicated converter:
 - Supports video and audio inline data
 
 **Cohere** (`convertCohereMessages`, line 384):
-- No names support -- prepends character name to message content
+- No names support: prepends character name to message content
 - Returns `{chatHistory: messages}` format
 
 **MistralAI** (`convertMistralMessages`, line 699):
@@ -679,11 +678,11 @@ Each provider has a dedicated converter:
 **Generic Merge** (`mergeMessages`, line 823):
 - Used for Custom API / OpenAI-compatible endpoints
 - Modes controlled by `custom_prompt_post_processing` setting:
-  - `merge` -- Merge consecutive same-role messages, prepend names
-  - `semi` -- Same as merge + force mid-prompt system to user role
-  - `strict` -- Semi + add placeholder user messages where needed
-  - `single` -- Everything becomes user role (for single-role APIs)
-  - `*_tools` variants -- Preserve tool messages during merging
+  - `merge`: Merge consecutive same-role messages, prepend names
+  - `semi`: Same as merge + force mid-prompt system to user role
+  - `strict`: Semi + add placeholder user messages where needed
+  - `single`: Everything becomes user role (for single-role APIs)
+  - `*_tools` variants: Preserve tool messages during merging
 
 **Text Completion** (`convertTextCompletionPrompt`, line 957):
 - Flattens messages into `"Role: content\nassistant:"` format
@@ -777,4 +776,4 @@ Character Card + Chat History + World Info + Extensions
 
 6. **Two-level ordering**: The prompt order defines the macro structure (what goes where), while within the chat history, message ordering is chronological. Depth injections provide a third axis for placing content at specific positions within the conversation.
 
-7. **Macro evaluation timing**: Macros are evaluated at assembly time by `preparePrompt()` calling `substituteParams()`. This means macros have access to the current character, chat state, and extension data at generation time -- not at configuration time.
+7. **Macro evaluation timing**: Macros are evaluated at assembly time by `preparePrompt()` calling `substituteParams()`. This means macros have access to the current character, chat state, and extension data at generation time instead of configuration time.

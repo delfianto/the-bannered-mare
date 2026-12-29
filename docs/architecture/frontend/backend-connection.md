@@ -1,23 +1,23 @@
 # Backend Connection
 
-The frontend talks to the FastAPI backend two ways: a **strongly-typed `openapi-fetch`
-client** for ordinary CRUD, and a **custom SSE parser** for real-time completions. Everyday
-requests get compile-time safety from the generated schema; the streaming path drops down to
-raw `fetch` because it needs the response body as a live byte stream.
+The frontend talks to the FastAPI backend in two ways: an **`openapi-fetch` client** generated
+from the OpenAPI schema for standard CRUD calls, and a **custom SSE parser** over raw `fetch`
+for streaming completions. Ordinary requests get compile-time type checking from the generated
+schema. Streaming uses raw `fetch` because it reads the response body as a byte stream.
 
 ## 1. Type-Safe Client (`openapi-fetch`)
 
-The client keeps types honest end to end:
+Request and response types come from the backend OpenAPI schema:
 
-- **Schema compilation** — the API surface
+- **Schema compilation**:
   [schema.d.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/api/schema.d.ts)
-  is generated directly from the root `openapi.json` contract:
+  is generated from the root `openapi.json` contract:
   ```bash
   bun run api:gen
   ```
-- **Client factory** — the client
-  ([client.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/api/client.ts))
-  wraps `openapi-fetch`, giving autocompletion and compile-time verification for path
+- **Client factory**:
+  [client.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/api/client.ts)
+  wraps `openapi-fetch`, giving autocompletion and compile-time checks for path
   variables, query params, headers, and body shapes.
 
 ### Standard Query Example
@@ -30,29 +30,25 @@ const { data, error } = await client.GET("/api/providers/{provider_id}", {
 
 ## 2. File Uploads (FormData)
 
-Typed JSON clients don't handle multipart file payloads (Character or Persona avatar images)
-well, so those operations don't go through `openapi-fetch` directly. Instead they route through
-the typed **`multipartFetch<T>()`** wrapper in
-[client.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/api/client.ts) —
-still the browser's native `fetch` under the hood, but centralized so multipart mutations get the
-same base URL and reachability tracking as ordinary calls instead of hardcoding `/api/...`:
+Multipart file uploads (Character and Persona avatars) use **`multipartFetch<T>()`** in
+[client.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/api/client.ts)
+rather than `openapi-fetch`. It wraps the browser's native `fetch` so uploads share the same
+base URL and reachability tracking as regular requests instead of hardcoding `/api/...`:
 
 - Build a `FormData` object with the file binary and metadata fields.
-- Send a plain POST/PUT **without** setting `Content-Type` manually, so the browser appends
-  the correct multipart boundary itself.
+- Send a POST or PUT request **without** setting `Content-Type` manually, so the browser adds
+  the multipart boundary.
 - `multipartFetch` prepends `VITE_API_URL`, reports the response to the shared reachability
-  tracker (`useServerStatus`), and returns an openapi-fetch-shaped `{ data, error }` — the
-  caller supplies the expected `T`, and errors are normalized via `extractApiError` and carry
-  the HTTP status — so call sites branch on `error` exactly like a typed request.
+  tracker (`useServerStatus`), and returns `{ data, error }` in the same shape as `openapi-fetch`.
+  Callers specify the expected type `T`. Errors are normalized with `extractApiError` and include
+  the HTTP status, so call sites check `error` the same way as a regular typed request.
 
 ## 3. Server-Sent Streaming (SSE) Engine
 
-Real-time roleplay replies arrive as Server-Sent Events. The streaming client lives inside
-`useChatMessages`
+Replies stream in as Server-Sent Events. The streaming code is in `useChatMessages`
 ([useChatMessages.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/composables/useChatMessages.ts)),
-shared by both `sendMessage` and `regenerate` via a `readStream(response)` helper. It creates a
-placeholder assistant message in the UI, then reads the response body chunk by chunk, appending
-decoded content to that message until the stream ends:
+where `sendMessage` and `regenerate` both call `readStream(response)`. It inserts a placeholder
+assistant message in the UI and appends decoded chunks to it until the stream ends:
 
 <Figure tag="Figure 1" title="The SSE read loop" id="fig-sse-loop">
 <svg viewBox="0 0 640 700" role="img" aria-label="Server-sent events streaming loop" style="font-family:var(--vp-font-family-base)">
@@ -75,7 +71,7 @@ decoded content to that message until the stream ends:
     <rect x="160" y="170" width="320" height="44" rx="10" fill="var(--tbm-dgm-frontend-soft)" stroke="var(--tbm-dgm-frontend)"/>
     <text x="320" y="197">Create local UUID message in UI</text>
     <rect x="160" y="238" width="320" height="44" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
-    <text x="320" y="265">getReader — read stream body</text>
+    <text x="320" y="265">getReader: read stream body</text>
     <rect x="160" y="306" width="320" height="44" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
     <text x="320" y="333">Decode chunks with TextDecoder</text>
     <rect x="160" y="374" width="320" height="44" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
@@ -117,38 +113,37 @@ decoded content to that message until the stream ends:
 </svg>
 <template #caption>
 
-**A placeholder, then a growing message.** The UI message is created immediately with a local
-UUID so the user sees the reply forming; the first `start` event swaps that client UUID for the
-backend's persisted `message_id`, then each decoded `data:` event appends its `content` and
-loops back to read more, until the stream ends (`[DONE]` is skipped and the reader reports `done`).
+The UI inserts the assistant message immediately with a local UUID so the reply starts appearing
+right away. The first `start` event replaces that local UUID with the backend's persisted
+`message_id`. Each subsequent `data:` event appends its `content` until `[DONE]` is skipped and
+the reader reports `done`.
 
 </template>
 </Figure>
 
 ### Buffer Reassembly & Parsing
 
-Network packets can arrive fragmented, so the parser reassembles events from a running buffer:
+Network packets can arrive split across boundaries, so the parser buffers incoming chunks:
 
 1. Decode each raw chunk (`TextDecoder`, `{ stream: true }`) and append it to a local string buffer.
-2. Split the buffer on double newlines (`\n\n`) to segment individual SSE entries.
-3. `pop()` the last (possibly incomplete) segment back into the buffer, to prepend to the next packet.
+2. Split the buffer on double newlines (`\n\n`) into individual SSE entries.
+3. Pop the last segment (which may be incomplete) back into the buffer so it gets prepended to the next chunk.
 4. For each complete line:
-   - skip anything that doesn't start with `data: `;
-   - slice off the `data: ` prefix; if the payload is `[DONE]`, skip it (`continue`);
-   - otherwise parse the payload as JSON. Backend events are the typed `StreamEvent`
-     discriminated union (`src/types/chat.ts`, mirroring the backend's `StreamEvent`) whose
-     `type` is one of `start` / `text` / `reasoning` / `usage` / `done` / `error` — each variant
-     carrying its own fields (`message_id`, `content`, token counts, `finish_reason`, `message`),
-     **not** a flat `{ text }`.
-5. Dispatch on `event.type`:
-   - `start` → the first event of a reply; it carries the backend's persisted `message_id`.
-     Swap the placeholder's client UUID for it up front (`currentId = event.message_id`) so
-     later edits / re-rolls target the real row instead of a throwaway client id;
+   - skip lines that don't start with `data: `;
+   - strip the `data: ` prefix, and skip `[DONE]` (`continue`);
+   - parse the remaining payload as JSON. Events follow the `StreamEvent` discriminated union in
+     `src/types/chat.ts` (matching the backend's `StreamEvent`), where `type` is `start`, `text`,
+     `reasoning`, `usage`, `done`, or `error`. Each variant carries its own fields (`message_id`,
+     `content`, token counts, `finish_reason`, `message`) instead of a flat `{ text }` object.
+5. Handle `event.type`:
+   - `start` → the first event for a reply, containing the backend's persisted `message_id`.
+     The placeholder swaps its client UUID for it (`currentId = event.message_id`) so edits and
+     regenerations target the stored database row;
    - `text` → append `event.content` to the active message's `content`;
    - `reasoning` → append `event.content` to the message's `reasoning_content`;
-   - `error` → capture `event.message` and stop; the empty placeholder is dropped so a failed
-     generation never lingers as a blank reply.
+   - `error` → store `event.message` and stop; the empty placeholder is removed so failed
+     generations do not leave a blank reply behind.
 
-Each append writes a **new** message object into the array so standard watchers fire and the UI
-re-renders as text grows. When `reader.read()` reports `done`, the loop ends and
-`isGenerating` is set back to `false`.
+Each append replaces the message with a **new** object in the array so watchers trigger and the
+UI updates as text arrives. When `reader.read()` reports `done`, the loop exits and
+`isGenerating` returns to `false`.

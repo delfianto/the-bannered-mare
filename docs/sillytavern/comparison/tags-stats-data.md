@@ -1,10 +1,10 @@
 # Tags, Stats, and Data Integrity — Engineering Comparison
 
 This page assumes the [Tags / Stats / Data Analysis](/sillytavern/analysis/tags-stats-data) for
-how SillyTavern works internally, and focuses on where The Bannered Mare diverges and why.
+how SillyTavern works internally, and covers where The Bannered Mare diverges and why.
 
-Tags capture the systems' broader philosophy — a rich client-side registry versus a plain column
-on the row:
+Tags illustrate the broader difference in scope: SillyTavern uses a client-side registry, while
+The Bannered Mare stores a plain string array column on the row.
 
 <Figure tag="Figure 1" title="Tag registry + map vs a string column" id="fig-cmp-tags">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern vs The Bannered Mare tags" style="font-family:var(--vp-font-family-base)">
@@ -15,23 +15,23 @@ on the row:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Model — tags[] registry + tag_map index</text>
-    <text x="40" y="122">Identity — UUID objects with metadata</text>
-    <text x="40" y="154">Storage — settings.json (client-side)</text>
-    <text x="40" y="186">Extras — colors · folders · sort order</text>
+    <text x="40" y="90">Model: tags[] registry + tag_map index</text>
+    <text x="40" y="122">Identity: UUID objects with metadata</text>
+    <text x="40" y="154">Storage: settings.json (client-side)</text>
+    <text x="40" y="186">Extras: colors · folders · sort order</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Characters + groups</text>
-    <text x="408" y="90">Model — plain string array on the row</text>
-    <text x="408" y="122">Identity — plain strings, no registry</text>
-    <text x="408" y="154">Storage — characters.tags (PostgreSQL)</text>
-    <text x="408" y="186">Extras — none (just strings)</text>
+    <text x="408" y="90">Model: plain string array on the row</text>
+    <text x="408" y="122">Identity: plain strings, no registry</text>
+    <text x="408" y="154">Storage: characters.tags (PostgreSQL)</text>
+    <text x="408" y="186">Extras: none (just strings)</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Characters only (currently)</text>
   </g>
 </svg>
 <template #caption>
 
-**Registry vs column.** SillyTavern keeps a separate tag registry plus a `tag_map` index (with
-colors, folders, and sort order) client-side; The Bannered Mare stores tags as a plain string
-array directly on the `characters` row — no IDs, no metadata.
+SillyTavern keeps a separate tag registry plus a `tag_map` index (with colors, folders, and sort
+order) on the client. The Bannered Mare stores tags as a plain string array directly on the
+`characters` row, with no IDs or metadata.
 
 </template>
 </Figure>
@@ -40,7 +40,7 @@ array directly on the `characters` row — no IDs, no metadata.
 
 SillyTavern stores tags as a flat array of objects in the user's `settings.json` (each with an
 ID, colors, folder type, sort order, and more) plus a separate `tag_map` index binding entities
-to tag IDs -- two structures kept in sync manually
+to tag IDs. Both structures are kept in sync manually
 ([Analysis §1 ›](/sillytavern/analysis/tags-stats-data#_1-tags-system)).
 
 **The Bannered Mare** stores tags as a PostgreSQL array column directly on the `characters` table:
@@ -52,7 +52,7 @@ tags: Mapped[list[str] | None] = mapped_column(
 )
 ```
 
-The `StringList` type resolves to `postgresql.ARRAY(String)` in production and `JSON` for SQLite test environments. Tags are plain strings -- there is no separate tag registry, no tag IDs, no color metadata, and no folder semantics. A character's tags are simply a list of strings stored alongside the character record.
+The `StringList` type resolves to `postgresql.ARRAY(String)` in production and `JSON` for SQLite test environments. Tags are plain strings; there is no separate tag registry, no tag IDs, no color metadata, and no folder semantics. A character's tags are simply a list of strings stored alongside the character record.
 
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|-------------|-----------------|
@@ -73,11 +73,11 @@ The `StringList` type resolves to `postgresql.ARRAY(String)` in production and `
 
 ### 1.1 Design Trade-offs
 
-SillyTavern's tag system is a full-featured organizational tool with ~2,850 lines of dedicated code. Tags have their own identity, visual configuration, and can serve as navigational containers (folders). The trade-off is complexity: tags and their assignments live in two separate structures that must be synchronized, and the server has no awareness of tags at all -- everything is client-side.
+SillyTavern's tag system is a full-featured organizational tool with ~2,850 lines of dedicated code. Tags have their own identity, visual configuration, and can serve as navigational containers (folders). The trade-off is complexity: tags and their assignments are stored in two separate structures that must be synchronized, and the server has no awareness of tags; everything stays on the client.
 
-The Bannered Mare's tags are deliberately minimal. Plain strings on a database column give transactional safety (tags cannot drift out of sync with the character they belong to, since they are part of the same row) but offer no cross-entity tag management. There is no way to rename a tag globally, view all characters sharing a tag, or assign colors. The current design treats tags as metadata annotations rather than a first-class organizational system.
+The Bannered Mare keeps tags minimal. Plain strings on a database column give transactional safety (tags cannot drift out of sync with the character they belong to, since they are part of the same row) but offer no cross-entity tag management. There is no way to rename a tag globally, view all characters sharing a tag, or assign colors. The current design treats tags as simple metadata annotations rather than a full organizational system.
 
-A future evolution path for The Bannered Mare would be a normalized tag table (`id`, `name`, `color`, etc.) with a many-to-many join table to characters and any other taggable entities. This would preserve relational integrity while enabling the richer feature set ST provides.
+A future evolution path for The Bannered Mare would be a normalized tag table (`id`, `name`, `color`, etc.) with a many-to-many join table to characters and any other taggable entities. This would preserve relational integrity while supporting the larger feature set ST provides.
 
 
 ## 2. Search and Filtering
@@ -119,7 +119,7 @@ The `_apply_filters` method supports nine operators: `eq`, `ne`, `gt`, `lt`, `ge
 
 ST's client-side search is powerful for small-to-medium collections: fuzzy matching, weighted relevance, and instant UI updates without network round-trips. The cost is that the entire dataset must be loaded into browser memory, and search performance is bounded by JavaScript execution speed.
 
-The Bannered Mare's server-side filtering is more scalable -- PostgreSQL handles large datasets efficiently -- but currently offers much less search sophistication. There is no fuzzy matching, no relevance scoring, and no multi-field weighted search. The `ILIKE` operator on an array column is functional but limited: it matches against the serialized representation rather than individual array elements.
+The Bannered Mare's server-side filtering scales better with large datasets because PostgreSQL handles the queries, though search features are currently limited. There is no fuzzy matching, no relevance scoring, and no multi-field weighted search. The `ILIKE` operator on an array column is functional but limited: it matches against the serialized representation rather than individual array elements.
 
 PostgreSQL offers paths to close this gap without reimplementing a client-side search engine: `pg_trgm` for trigram-based fuzzy matching, `GIN` indexes on array columns for efficient tag containment queries (`@>` operator), and full-text search with `tsvector`/`tsquery` for weighted multi-field search.
 
@@ -141,7 +141,7 @@ The `AuditWriter` (a fire-and-forget writer backed by PostgreSQL) records every 
 - Average latency
 - Success/error counts and success rate
 
-HTTP request logs (`http_logs`) and application errors (`error_logs`) are stored in their own PostgreSQL tables. Each audit write runs on a dedicated `AsyncSession`, decoupled from the request transaction, and swallows its own errors so logging can never roll back a chat.
+HTTP request logs (`http_logs`) and application errors (`error_logs`) are stored in their own PostgreSQL tables. Each audit write runs on a dedicated `AsyncSession`, decoupled from the request transaction, and swallows its own errors so a logging failure cannot roll back a chat.
 
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|-------------|-----------------|
@@ -159,9 +159,9 @@ HTTP request logs (`http_logs`) and application errors (`error_logs`) are stored
 
 These are fundamentally different metrics for different audiences. ST's stats answer user-facing questions: "How much have I chatted with this character? How many words has the AI generated?" The Bannered Mare's stats answer operational questions: "How many tokens am I consuming? What is the error rate? How much is this costing?"
 
-ST's dual-path approach (real-time + batch rebuild) is pragmatic for file-based storage. The real-time path can drift if the browser crashes, but the batch rebuild provides an authoritative recalculation. The downside is that the rebuild must parse every message in every chat file, which becomes slow for large histories.
+ST's dual-path approach (real-time + batch rebuild) is pragmatic for file-based storage. The real-time path can drift if the browser crashes, while the batch rebuild produces an exact recalculation. The downside is that the rebuild must parse every message in every chat file, which becomes slow for large histories.
 
-The Bannered Mare's approach of logging each LLM call independently to a PostgreSQL audit table avoids the drift problem entirely -- each event is recorded at the time it happens, and aggregation is a read-only query over the recorded data. However, it does not capture RP-specific metrics like word counts or swipe counts. Those would need to be derived from the message data already stored in PostgreSQL, which is straightforward (the `messages` and `message_alternatives` tables contain all the raw data) but not yet implemented.
+The Bannered Mare's approach of logging each LLM call independently to a PostgreSQL audit table avoids the drift problem because each event is recorded when it happens, and aggregation is a read-only query over the recorded data. However, it does not capture RP-specific metrics like word counts or swipe counts. Those would need to be derived from the message data already stored in PostgreSQL, which is straightforward (the `messages` and `message_alternatives` tables contain all the raw data) but not yet implemented.
 
 A per-character stats view for The Bannered Mare could be built entirely from existing data using SQL aggregation over the `messages` table joined to `chats` and `characters`, without any additional storage.
 
@@ -209,7 +209,7 @@ SQLAlchemy ORM relationships use `cascade="all, delete-orphan"` on the Python si
 
 ### 4.1 Design Trade-offs
 
-ST's file-based architecture means data integrity is fundamentally an application-level concern. When a character is deleted, the chat files, thumbnails, tag references, and stat entries must each be cleaned up by separate code paths. If any step fails or is skipped, orphans accumulate. The Data Maid exists precisely because this is a known, expected condition -- it provides a controlled way to detect and resolve the inevitable drift between filesystem state and application state.
+ST's file-based architecture means data integrity is fundamentally an application-level concern. When a character is deleted, the chat files, thumbnails, tag references, and stat entries must each be cleaned up by separate code paths. If any step fails or is skipped, orphans accumulate. The Data Maid exists precisely because this is an expected condition, providing a controlled way to detect and resolve drift between filesystem state and application state.
 
 The Bannered Mare's relational model pushes most integrity concerns down to the database engine. Foreign keys with `CASCADE` and `SET NULL` behaviors guarantee that deleting a character atomically removes all associated chats, messages, alternatives, and lorebooks in a single transaction. There is no possibility of orphaned chat records pointing to a deleted character, because the database will not allow the inconsistency to exist.
 
@@ -230,18 +230,18 @@ The one gap in The Bannered Mare's approach is the filesystem. Avatar images and
 - **Tags + Search:** The `tags__ilike` filter parameter enables searching by tag content, but tags are not integrated into a broader multi-field search.
 - **Tags + Stats:** LLM stats are grouped by provider/model, not by character or tag. No cross-referencing exists.
 - **Data Integrity + Tags:** Tags are part of the character row. Deleting a character deletes its tags atomically.
-- **Data Integrity + Stats:** LLM audit logs live in their own PostgreSQL tables, written on a separate session from request transactions. Character deletion does not affect audit rows (they store `chat_id`/provider/model, not FK-constrained references), and there is no automatic expiration.
+- **Data Integrity + Stats:** LLM audit logs are stored in their own PostgreSQL tables, written on a separate session from request transactions. Character deletion does not affect audit rows (they store `chat_id`/provider/model, not FK-constrained references), and there is no automatic expiration.
 
 
 ## 6. Summary of Key Differences
 
 | Dimension | SillyTavern | The Bannered Mare |
 |-----------|-------------|-----------------|
-| **Tag architecture** | First-class entities with UUID identity, colors, folders, bulk ops | Plain string annotations on the character column |
+| **Tag architecture** | Standalone entities with UUID identity, colors, folders, bulk ops | Plain string annotations on the character column |
 | **Search model** | Client-side fuzzy search with weighted multi-field indexing | Server-side SQL filtering with `ILIKE` operators |
 | **Stats focus** | User-facing RP metrics (words, messages, swipes per character) | Operational metrics (tokens, cost, latency per provider/model) |
 | **Integrity strategy** | Post-hoc detection and cleanup (Data Maid) | Preventive relational constraints (foreign keys, cascades) |
 | **Orphan risk** | Inherent to file-based architecture; mitigated by scanning tools | Minimal for relational data; small gap for filesystem assets |
 | **Complexity** | ~4,500 lines across tags, stats, and data maid | ~50 lines (tag column + filter params); stats via existing logging infrastructure |
 
-The fundamental architectural difference shapes every aspect: SillyTavern's file-based storage requires sophisticated application-level tooling to maintain consistency, while The Bannered Mare's relational database handles most consistency guarantees structurally. Conversely, SillyTavern's tag and stats systems are far more feature-complete for end-user workflows, while The Bannered Mare's current implementations are minimal and focused on operational concerns.
+The architectural difference shapes every aspect: SillyTavern's file-based storage requires application-level tooling to maintain consistency, while The Bannered Mare's relational database enforces most consistency guarantees through constraints. Conversely, SillyTavern's tag and stats systems support a broader set of end-user workflows, while The Bannered Mare's current implementations stay minimal and target operational needs.

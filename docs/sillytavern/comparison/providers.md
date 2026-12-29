@@ -1,10 +1,10 @@
 # LLM Provider System Comparison: SillyTavern v1.17.0 vs The Bannered Mare
 
 This page assumes the [Providers Analysis](/sillytavern/analysis/providers) for how
-SillyTavern works internally, and focuses on where The Bannered Mare diverges and why.
+SillyTavern works internally, and covers where The Bannered Mare diverges and why.
 
-The two systems reach the same providers by opposite means — a big branching dispatcher versus
-a small adapter interface:
+The two systems reach the same providers differently: SillyTavern uses a large branching
+dispatcher, while The Bannered Mare uses a small adapter interface.
 
 <Figure tag="Figure 1" title="if/else dispatch vs the adapter pattern" id="fig-cmp-providers">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern vs The Bannered Mare provider architecture" style="font-family:var(--vp-font-family-base)">
@@ -15,30 +15,30 @@ a small adapter interface:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Dispatch — switch + if/else, one ~2,700-line file</text>
-    <text x="40" y="122">Coverage — ~40+ providers across 2 subsystems</text>
-    <text x="40" y="154">Abstraction — none; a branch per provider</text>
-    <text x="40" y="186">Text vs chat — a second, separate dispatch file</text>
+    <text x="40" y="90">Dispatch: switch + if/else, one ~2,700-line file</text>
+    <text x="40" y="122">Coverage: ~40+ providers across 2 subsystems</text>
+    <text x="40" y="154">Abstraction: none; a branch per provider</text>
+    <text x="40" y="186">Text vs chat: a second, separate dispatch file</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Widest surface area, most coupling</text>
-    <text x="408" y="90">Dispatch — ProviderGateway selects an adapter</text>
-    <text x="408" y="122">Coverage — 8 types via 5 adapter classes</text>
-    <text x="408" y="154">Abstraction — one ProviderAdapter interface</text>
-    <text x="408" y="186">Reuse — xAI/OpenRouter/Custom → OpenAIAdapter</text>
+    <text x="408" y="90">Dispatch: ProviderGateway selects an adapter</text>
+    <text x="408" y="122">Coverage: 8 types via 5 adapter classes</text>
+    <text x="408" y="154">Abstraction: one ProviderAdapter interface</text>
+    <text x="408" y="186">Reuse: xAI/OpenRouter/Custom → OpenAIAdapter</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Fewer providers, uniform shape</text>
   </g>
 </svg>
 <template #caption>
 
-**Same baseline, opposite structure.** Both treat OpenAI-compatible APIs as the common
-denominator, but SillyTavern dispatches through one large branching file while The Bannered Mare
-routes every call through a small, uniform `ProviderAdapter` interface.
+Both systems treat OpenAI-compatible APIs as the common denominator. SillyTavern dispatches
+through one large branching file, while The Bannered Mare routes every call through the
+`ProviderAdapter` interface.
 
 </template>
 </Figure>
 
 ## 1. Provider Count and Scope
 
-SillyTavern supports ~40+ provider integrations split across two independent subsystems — 23 chat
+SillyTavern supports ~40+ provider integrations split across two independent subsystems: 23 chat
 completion providers, 15 text completion backends, and 3 dedicated endpoints (KoboldAI, NovelAI,
 AI Horde) ([Analysis §1 ›](/sillytavern/analysis/providers#_1-provider-registry)).
 
@@ -69,17 +69,17 @@ systems treat OpenAI-compatible APIs as a shared baseline.
 
 ## 2. Architecture Pattern
 
-SillyTavern routes through a single ~2,700-line file (`chat-completions.js`) with a two-tier
-dispatch — a switch statement for 12 bespoke providers and a ~260-line if/else chain for the
-OAI-compatible rest — where each standalone async handler owns the full request lifecycle; text
-completions live in a second, fully separate dispatch file ([Analysis §2 ›](/sillytavern/analysis/providers#_2-backend-request-handlers)).
+SillyTavern routes through a single ~2,700-line file (`chat-completions.js`) with two-tier
+dispatch: a switch statement for 12 custom-protocol providers and a ~260-line if/else chain for
+the remaining OpenAI-compatible ones. Each standalone async handler owns the full request
+lifecycle. Text completions are handled in a second, separate dispatch file ([Analysis §2 ›](/sillytavern/analysis/providers#_2-backend-request-handlers)).
 
 **The Bannered Mare** uses an adapter pattern with a gateway, split into three layers:
 
-1. **`ProviderAdapter` (ABC)**: Defines five abstract methods -- `build_url`,
-   `build_headers`, `build_payload`, `parse_response`, `parse_stream_line` -- plus a
-   default `get_timeout`. Adapters are stateless data transformers that produce
-   request/response shapes but never make HTTP calls.
+1. **`ProviderAdapter` (ABC)**: Defines five abstract methods (`build_url`,
+   `build_headers`, `build_payload`, `parse_response`, `parse_stream_line`) plus a
+   default `get_timeout`. Adapters are stateless data transformers that build
+   request and response shapes without making HTTP calls.
 2. **Adapter Registry** (`adapters/__init__.py`): A `dict[ProviderType, type[ProviderAdapter]]`
    mapping resolved by `get_adapter()`.
 3. **`ProviderGateway`**: Owns the `httpx.AsyncClient`, timeout handling, error mapping,
@@ -105,10 +105,10 @@ Router -> Service -> ProviderGateway -> ProviderAdapter (stateless)
 ## 3. Authentication Handling
 
 SillyTavern stores 40+ named secrets in a per-user JSON file (via `SecretManager`, with rotation
-and masking) and spans five auth patterns — Bearer, `x-api-key`, `api-key`, `?key=` query param,
-and a full Vertex AI JWT/OAuth2 flow — with per-provider reverse-proxy overrides ([Analysis §4 ›](/sillytavern/analysis/providers#_4-authentication)).
+and masking) and supports five auth patterns (Bearer, `x-api-key`, `api-key`, `?key=` query param,
+and a Vertex AI JWT/OAuth2 flow) with per-provider reverse-proxy overrides ([Analysis §4 ›](/sillytavern/analysis/providers#_4-authentication)).
 
-**The Bannered Mare** takes a leaner, environment-variable approach:
+**The Bannered Mare** reads credentials from environment variables:
 
 - **Storage**: Environment variables. Each `ProviderConfig` declares an `env_var_name`
   (e.g., `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`). Custom providers store their env var
@@ -119,7 +119,7 @@ and a full Vertex AI JWT/OAuth2 flow — with per-provider reverse-proxy overrid
   - `Authorization: Bearer <key>` (OpenAI, xAI, OpenRouter, Custom, and LM Studio when a
     token is configured)
   - `x-api-key: <key>` (Anthropic)
-  - No auth (Ollama -- `build_headers` returns only Content-Type; LM Studio defaults to no
+  - No auth (Ollama, where `build_headers` returns only Content-Type; LM Studio defaults to no
     auth but inherits Bearer from `OpenAIAdapter` when a token is set)
 - **Google Gemini** uses API key as a query parameter (`?key=<apiKey>`), handled in
   `GeminiAdapter.build_url()`.
@@ -143,9 +143,9 @@ frontend, sending parameters as-is ([Analysis §5 ›](/sillytavern/analysis/pro
 
 **The Bannered Mare** manages parameters server-side:
 
-- **Model as configured endpoint**: A `Model` entry is not a 1:1 mapping to an upstream
-  model. The same upstream model (identified by `model_identifier`) can have multiple
-  `Model` rows, each with a different `template_id` and parameter overrides -- similar
+- **Model as configured endpoint**: A `Model` entry does not map 1:1 to an upstream
+  model. One upstream model (identified by `model_identifier`) can have multiple
+  `Model` rows, each with a different `template_id` and parameter overrides, similar
   to OpenWebUI's custom model concept. Prompt configuration is handled entirely by the
   template + fragment system (`Model.template_id` -> `PromptTemplate`);
   `Model.system_prompt` was removed.
@@ -180,9 +180,9 @@ frontend, sending parameters as-is ([Analysis §5 ›](/sillytavern/analysis/pro
 
 ## 5. Response Normalization
 
-SillyTavern normalizes to the OpenAI `{ choices: [{ message: { content } }] }` shape — forwarding
-OAI-compatible providers untouched and hand-wrapping non-OAI responses per handler (preserving the
-original alongside), all as plain untyped JS objects ([Analysis §6 ›](/sillytavern/analysis/providers#_6-response-normalisation)).
+SillyTavern normalizes to the OpenAI `{ choices: [{ message: { content } }] }` shape. It forwards
+OpenAI-compatible providers untouched and wraps non-OpenAI responses per handler (keeping the
+original fields alongside), using plain untyped JS objects ([Analysis §6 ›](/sillytavern/analysis/providers#_6-response-normalisation)).
 
 **The Bannered Mare** normalizes into three typed dataclasses:
 
@@ -214,9 +214,9 @@ The unmodified provider JSON is retained in `CompletionResponse.raw`.
 
 ## 6. Streaming
 
-SillyTavern's backend is a transparent SSE proxy — `forwardFetchResponse()` pipes upstream bytes
-straight to the Express response (Ollama's JSONL being the one re-wrapped exception), with an
-`AbortController` tied to socket `close` for cancellation ([Streaming Analysis ›](/sillytavern/analysis/streaming)).
+SillyTavern's backend acts as a transparent SSE proxy. `forwardFetchResponse()` pipes upstream bytes
+straight to the Express response (Ollama's JSONL is the one exception, which is re-wrapped), and an
+`AbortController` tied to socket `close` handles cancellation ([Streaming Analysis ›](/sillytavern/analysis/streaming)).
 
 **The Bannered Mare** parses the stream server-side:
 `ProviderGateway.chat_completion_stream()` uses `httpx.AsyncClient` with
@@ -284,20 +284,19 @@ the relevant beta headers ([Analysis §8 ›](/sillytavern/analysis/providers#_8
 
 ## 8. Reasoning / Extended Thinking Support
 
-SillyTavern activates reasoning by model-name string matching per provider — Anthropic
+SillyTavern activates reasoning by matching model-name strings per provider (Anthropic
 enabled/adaptive modes with budget calculators, Gemini `thinkingConfig`, DeepSeek `-reasoner`,
-xAI binary effort, OpenRouter/Moonshot/Z.AI toggles — and extracts it provider-specifically
-([Analysis §8 ›](/sillytavern/analysis/providers#_8-provider-specific-features)).
+xAI binary effort, and OpenRouter/Moonshot/Z.AI toggles), then extracts reasoning with
+provider-specific code ([Analysis §8 ›](/sillytavern/analysis/providers#_8-provider-specific-features)).
 
 **The Bannered Mare** drives reasoning through the parameter cascade rather than name matching:
 
 - **Anthropic**: `AnthropicAdapter.build_payload()` passes through a `thinking` dict
-  from parameters when `thinking.type == 'enabled'`. No model-name detection or
-  adaptive mode handling -- the parameter cascade supplies the correct config per
-  ModelFamily.
+  from parameters when `thinking.type == 'enabled'`. It does not perform model-name detection or
+  adaptive mode handling; the parameter cascade supplies the config per ModelFamily.
 - **Gemini**: `GeminiAdapter.parse_response()` separates `thought: true` parts from
-  content parts. Thinking budget is not assembled at the adapter level -- it would
-  come through the parameter cascade as `thinkingConfig` in `safety_settings` or
+  content parts. Thinking budget is not assembled at the adapter level; it comes
+  through the parameter cascade as `thinkingConfig` in `safety_settings` or
   generation config.
 - **OpenAI/xAI**: `OpenAIAdapter` supports `reasoning_effort` as a pass-through
   parameter (in `_OPENAI_PARAMS`). Response parsing extracts `reasoning_content` or

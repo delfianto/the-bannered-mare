@@ -1,7 +1,7 @@
 # Provider Landscape & Gap Analysis
 
-> **Scope:** How SillyTavern integrates 25+ LLM API providers vs The Bannered Mare's current
-> abstraction layer. Focus on architectural patterns, not 1:1 feature parity.
+> **Scope:** How SillyTavern integrates 25+ LLM API providers compared with The Bannered Mare's
+> current abstraction layer. Covers architectural patterns rather than 1:1 feature parity.
 
 
 ## Table of Contents
@@ -24,8 +24,8 @@
 - `PROVIDER_CONFIGS` dict maps each type to display name, env var, default URL, key requirement
 
 **Adapter Layer** (`src/provider/adapters/`):
-- The single-client design has been replaced by an adapter pattern. Adapters are **stateless
-  data transformers** — the `ProviderGateway` owns the `httpx` client, timeouts, and error handling.
+- The single-client design was replaced by an adapter pattern. Adapters are **stateless data
+  transformers**, and `ProviderGateway` owns the `httpx` client, timeouts, and error handling.
 - `ProviderAdapter` ABC (`adapters/base.py`) defines the hooks: `build_url()`, `build_headers()`,
   `build_payload()`, `parse_response()`, `parse_stream_line()`, and `get_timeout()`.
 - Concrete adapters: `OpenAIAdapter`, `AnthropicAdapter`, `GeminiAdapter`, `OllamaAdapter`,
@@ -46,9 +46,9 @@
 - `ModelRegistry` stores per-model overrides (and capability overrides under `capabilities["overrides"]`)
 - `ProviderGateway._get_effective_parameters()` merges capability defaults + model overrides + preset overrides
 
-**Key Insight:** The Bannered Mare no longer assumes every provider speaks OpenAI protocol. The
-OpenAI-compatible baseline covers Ollama, LM Studio, vLLM, OpenRouter, xAI, and similar proxies,
-while native Anthropic and Gemini APIs each get a dedicated adapter.
+The Bannered Mare does not assume every provider uses the OpenAI protocol. The OpenAI-compatible
+baseline covers Ollama, LM Studio, vLLM, OpenRouter, xAI, and similar proxies, while Anthropic
+and Gemini each have a dedicated adapter for their native API.
 
 
 ## 2. SillyTavern — Provider Landscape
@@ -74,11 +74,11 @@ with custom request building, auth, and response normalization.
 **File:** `st/src/prompt-converters.js`
 
 Dedicated format converters per provider:
-- `convertClaudeMessages()` — OpenAI format to Anthropic `{system, messages}` with content blocks
-- `convertGooglePrompt()` — OpenAI format to Gemini `{contents[{role, parts}], systemInstruction}`
-- `convertCohereMessages()` — OpenAI format to Cohere v2 `{preamble, messages}`
-- `convertMistralMessages()` — Minor adjustments for Mistral
-- `convertAI21Messages()`, `convertXAIMessages()` — Provider-specific tweaks
+- `convertClaudeMessages()`: OpenAI format to Anthropic `{system, messages}` with content blocks
+- `convertGooglePrompt()`: OpenAI format to Gemini `{contents[{role, parts}], systemInstruction}`
+- `convertCohereMessages()`: OpenAI format to Cohere v2 `{preamble, messages}`
+- `convertMistralMessages()`: Minor adjustments for Mistral
+- `convertAI21Messages()`, `convertXAIMessages()`: Provider-specific tweaks
 
 ### Response Normalization
 
@@ -168,18 +168,18 @@ Per-provider parameter filtering:
 
 ### Gaps — Resolved and Remaining
 
-Most of the gaps identified in the original single-client design have since been closed by the
-adapter layer (see §1). The remaining table tracks their status.
+Most of the gaps from the original single-client design have been closed by the adapter layer
+(see §1). The table below tracks their status.
 
 | Gap | Impact | Status |
 |-----|--------|--------|
-| **Provider-specific adapters** — Anthropic/Gemini APIs are NOT OpenAI-compatible | Native APIs now supported directly | Done (`AnthropicAdapter`, `GeminiAdapter`) |
-| **Message format conversion** — messages translated per provider | Native Anthropic + Gemini integration | Done (each adapter's `build_payload`) |
+| **Provider-specific adapters**: Anthropic/Gemini APIs are not OpenAI-compatible | Native APIs now supported directly | Done (`AnthropicAdapter`, `GeminiAdapter`) |
+| **Message format conversion**: messages translated per provider | Native Anthropic + Gemini integration | Done (each adapter's `build_payload`) |
 | **Response normalization layer** | Native shapes parsed into `CompletionResponse` | Done (each adapter's `parse_response`) |
 | **Provider-specific auth strategies** | Gemini uses `?key=`, Anthropic uses `x-api-key` + version header | Done (each adapter's `build_headers`/`build_url`) |
-| **Parameter allowlists / selective mapping** — each adapter extracts only the params it understands | Avoids sending unknown params | Done (e.g. `OpenAIAdapter._OPENAI_PARAMS`, Gemini `_GENERATION_CONFIG_MAP`) |
-| **Provider-specific features** — thinking mode, safety settings, prompt caching | Advanced Claude/Gemini features | Done (Anthropic `thinking`/`cache_control`, Gemini `safetySettings`) |
-| **Streaming format adaptation** — per-provider SSE parsing | Anthropic and Gemini stream differently | Done (each adapter's `parse_stream_line`) |
+| **Parameter allowlists / selective mapping**: each adapter extracts only the params it understands | Avoids sending unknown params | Done (e.g. `OpenAIAdapter._OPENAI_PARAMS`, Gemini `_GENERATION_CONFIG_MAP`) |
+| **Provider-specific features**: thinking mode, safety settings, prompt caching | Advanced Claude/Gemini features | Done (Anthropic `thinking`/`cache_control`, Gemini `safetySettings`) |
+| **Streaming format adaptation**: per-provider SSE parsing | Anthropic and Gemini stream differently | Done (each adapter's `parse_stream_line`) |
 | **Multi-value API key rotation** | Single key per provider, no fallback | Not implemented (Low priority) |
 
 
@@ -187,15 +187,15 @@ adapter layer (see §1). The remaining table tracks their status.
 
 ### Design: Adapter Pattern with Canonical Message Format
 
-Rather than ST's giant switch statement with 25 handler functions, the implemented design is a
-clean adapter pattern that keeps the single-client simplicity while supporting provider-specific
-needs. The sections below describe what shipped.
+Instead of SillyTavern's large switch statement with 25 handler functions, The Bannered Mare uses
+an adapter pattern to support provider-specific protocols without complicating callers. The
+sections below describe the current implementation.
 
 ### Layer 1: Canonical Types (`adapters/base.py`)
 
-Requests are not wrapped in a `CompletionRequest` object — the gateway passes an OpenAI-format
+Requests are not wrapped in a `CompletionRequest` object. The gateway passes an OpenAI-format
 `messages` list and a merged `parameters` dict straight to the adapter's `build_payload()`. The
-canonical response/streaming types are dataclasses:
+canonical response and streaming types are dataclasses:
 
 ```
 CompletionResponse:
@@ -220,8 +220,8 @@ Tool calling is not yet part of the canonical types.
 
 ### Layer 2: Provider Adapter Interface
 
-`ProviderAdapter` is an `abc.ABC`. Adapters are stateless — they receive everything they need as
-arguments and never hold provider/HTTP state:
+`ProviderAdapter` is an `abc.ABC`. Adapters are stateless: they receive everything they need as
+arguments and do not hold provider or HTTP state:
 
 ```python
 class ProviderAdapter(ABC):
@@ -233,12 +233,12 @@ class ProviderAdapter(ABC):
     def get_timeout(self, model: str) -> float: ...  # non-abstract, defaults to 120.0
 ```
 
-There is no separate `filter_parameters` hook — each adapter's `build_payload()` selectively
-extracts only the parameters it understands.
+There is no separate `filter_parameters` hook. Each adapter's `build_payload()` reads only the
+parameters it understands.
 
 ### Layer 3: Concrete Adapters
 
-**OpenAIAdapter** (baseline — handles OpenAI, OpenRouter, Groq, DeepSeek, vLLM, XAI, etc.):
+**OpenAIAdapter** (baseline; handles OpenAI, OpenRouter, Groq, DeepSeek, vLLM, XAI, etc.):
 - Most providers are OpenAI-compatible; this is the default
 - Parameter allowlist filtering
 - Standard `Bearer` auth
@@ -291,19 +291,20 @@ instantiates the class.
 
 ### Delivered Adapters
 
-All of the following have shipped:
+The following items are implemented:
 
-1. **AnthropicAdapter** — completely different protocol (Messages API)
-2. **GeminiAdapter** — generateContent API with a distinct schema
-3. **Per-adapter parameter selection** — each adapter maps only the params it understands
-4. **OllamaAdapter** and **LMStudioAdapter** — thin subclasses of `OpenAIAdapter` for local servers
-5. **Provider-specific features** — Anthropic thinking + prompt caching, Gemini safety settings
+1. **AnthropicAdapter**: separate protocol (Messages API)
+2. **GeminiAdapter**: generateContent API with a distinct schema
+3. **Per-adapter parameter selection**: each adapter maps only the params it understands
+4. **OllamaAdapter** and **LMStudioAdapter**: subclasses of `OpenAIAdapter` for local servers
+5. **Provider-specific features**: Anthropic thinking and prompt caching, Gemini safety settings
 
 ### What NOT to Build
 
-- **25+ individual provider handlers** — Most providers are OpenAI-compatible. Only build
-  dedicated adapters for genuinely different protocols (Anthropic, Gemini, Cohere).
-- **Secret rotation / multi-key** — Over-engineering for a self-hosted app. Env vars are fine.
-- **Azure OpenAI adapter** — Azure uses OpenAI protocol with different URL pattern; handle
-  via `CUSTOM` provider type with configurable base URL.
-- **Provider health checking** — Not needed for single-user local deployment.
+- **25+ individual provider handlers**: Most providers are OpenAI-compatible. Only add dedicated
+  adapters for genuinely different protocols (Anthropic, Gemini, Cohere).
+- **Secret rotation / multi-key**: Unnecessary complexity for a self-hosted app. Env vars are
+  enough.
+- **Azure OpenAI adapter**: Azure uses the OpenAI protocol with a different URL pattern; configure
+  it with the `CUSTOM` provider type and a custom base URL.
+- **Provider health checking**: Not needed for a single-user local deployment.

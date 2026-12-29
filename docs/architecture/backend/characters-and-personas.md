@@ -1,47 +1,48 @@
 # Characters, Personas & Assets
 
-Roleplay needs cast and crew. The Bannered Mare models three things: **Character cards** (the
-non-player characters the LLM performs), **User Personas** (who the user is within the scene),
+The Bannered Mare models three things for roleplay sessions: **Character cards** (the
+non-player characters the LLM plays), **User Personas** (the user's role in the scene),
 and the **local media assets** (avatars and thumbnails) attached to both.
 
 ## 1. Character Cards (V2-Spec Compatible)
 
-The `Character` entity is a fully loaded character profile, compatible with the TavernCard V2
-character-card specification. Cards can be imported from either a PNG (with the base64 JSON
-embedded in a `chara` `tEXt` chunk) or plain JSON, and both the V2 format and the older V1
-(flat, Pygmalion-style `char_name` / `char_persona` / `char_greeting`) format are parsed;
+The `Character` entity stores a full character profile compatible with the TavernCard V2
+character-card specification. Cards can be imported from a PNG (with base64 JSON embedded
+in a `chara` `tEXt` chunk) or plain JSON. Both V2 and the older V1 format (flat,
+Pygmalion-style `char_name` / `char_persona` / `char_greeting`) are parsed on import;
 export always produces V2 JSON or a V2-embedded PNG.
 
 ### Core Data Structure
 
-- **System prompt override (`system_prompt`)** — a per-character instruction block that
-  replaces the global template's system prompt when active.
-- **Alternate greetings (`alternate_greetings`)** — a list of alternative opening messages;
-  the system can pick one at random or let the user choose when launching a chat.
-- **Example dialogues (`example_dialogues`)** — structured exchanges that illustrate the
-  character's speech patterns and behavior, injected into the prompt context dynamically.
-- **Classification** — `tags`, `species`, `age`, and a `gender` enum (`male`, `female`,
-  `non-binary`, `others`); when gender is `others`, a free-text `custom_gender` holds the
-  actual value. Species/gender/age are read from card extensions (the `bannered_mare`
-  extension namespace, with `chara_personal_details` and top-level fallbacks) on import.
-- **Attribution** — `creator`, `creator_notes` (not sent to the LLM), and
+- **System prompt override (`system_prompt`)**: per-character instructions that replace the
+  global template's system prompt when set.
+- **Alternate greetings (`alternate_greetings`)**: list of alternative opening messages.
+  When starting a chat, the user can choose one or let the app pick one at random.
+- **Example dialogues (`example_dialogues`)**: structured exchanges showing the
+  character's speech patterns and behavior, inserted into the prompt context.
+- **Classification**: `tags`, `species`, `age`, and a `gender` enum (`male`, `female`,
+  `non-binary`, `others`). When `gender` is `others`, the free-text `custom_gender` column
+  holds the value. On import, species, gender, and age are read from card extensions (the
+  `bannered_mare` extension namespace, with fallbacks to `chara_personal_details` and
+  top-level fields).
+- **Attribution**: `creator`, `creator_notes` (not sent to the LLM), and
   `character_version`.
 
 ## 2. User Personas
 
 The `Persona` model defines the profile of the user taking part in the chat session.
 
-- **Name & description** — the name and details of the user's roleplay alias.
-- **Prompt integration** — when a persona is active, its details are injected into the
-  compiled prompt under the `persona` component, telling the LLM who it is interacting with.
+- **Name & description**: the name and details for the user's roleplay alias.
+- **Prompt integration**: when a persona is active, its details are added to the compiled
+  prompt under the `persona` component.
 
 ## 3. Storage & Asset Directory Layout
 
-Media assets such as custom avatars and profile images are saved under the `STORAGE_PATH`
-root — the single directory for *all* binary and generated files. A relative value (the
-default `./storage`) resolves against the repo root rather than the process working
-directory, so the server and the `just db-seed` importer always agree on where files live;
-in Docker or production, set an absolute path such as `STORAGE_PATH=/data`. The layout is:
+Media assets such as custom avatars and profile images are saved under `STORAGE_PATH`, which
+holds all binary and generated files. A relative value (default `./storage`) resolves
+against the repo root instead of the process working directory, so the server and the
+`just db-seed` importer use the same directory. In Docker or production, set an absolute
+path such as `STORAGE_PATH=/data`. The layout is:
 
 ```text
 $STORAGE_PATH/                       # default ./storage at the repo root
@@ -59,9 +60,9 @@ $STORAGE_PATH/                       # default ./storage at the repo root
 └── backups/                         # pg_dump archives written by `just db-backup`
 ```
 
-The original keeps its uploaded extension (one of `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`);
-both derivatives — the large portrait and the head-crop thumbnail — are always re-encoded to
-JPEG regardless of the source format. The three relative paths (e.g.
+The original keeps its uploaded extension (`.png`, `.jpg`, `.jpeg`, `.gif`, or `.webp`).
+Both derivatives (the large portrait and the head-crop thumbnail) are always re-encoded to
+JPEG regardless of the source format. The three relative paths (for example
 `characters/{id}/avatar_original.png`, `characters/{id}/avatar_large.jpg`, and
 `characters/{id}/avatar_thumbnail.jpg`) are stored in the entity's `avatar`, `avatar_large`,
 and `avatar_thumbnail` columns.
@@ -71,10 +72,10 @@ Startup directories are verified and created by `ensure_storage_directories` in
 
 ## 4. Image Processing & Thumbnail Generation
 
-An uploaded avatar is validated up front, then written to the entity's folder; two
-derivatives — a bounded large portrait and a square head-crop thumbnail — are generated from
-it in place. Validation is strict — extension, size, Pillow integrity, and dimensions are all
-checked before anything is written — so a malformed upload is rejected before it touches disk:
+Uploaded avatars are validated before anything is written to disk, then saved in the
+entity's folder. Two derivatives (a bounded large portrait and a square head-crop thumbnail)
+are generated from the original in place. Validation checks the file extension, size,
+Pillow integrity, and dimensions up front, so malformed uploads are rejected early:
 
 <Figure tag="Figure 1" title="The avatar upload pipeline" id="fig-asset-pipeline">
 <svg viewBox="0 0 820 250" role="img" aria-label="Avatar image processing pipeline" style="font-family:var(--vp-font-family-base)">
@@ -115,10 +116,10 @@ checked before anything is written — so a malformed upload is rejected before 
 </svg>
 <template #caption>
 
-**Validate first, then write.** The upload is fully validated before any file is created;
-the original is saved with its uploaded extension, and two JPEG derivatives — a bounded large
-portrait and a square head-crop thumbnail — are generated from it. The service then persists
-the three relative paths on the entity row.
+The upload is validated before any file is written. The original is saved with its
+uploaded extension, and two JPEG derivatives (a bounded large portrait and a square
+head-crop thumbnail) are generated from it. The service then saves the three relative paths
+on the entity row.
 
 </template>
 </Figure>
@@ -127,22 +128,22 @@ the three relative paths on the entity row.
 
 The **Pillow** library handles validation and resizing:
 
-1. **Validation** — checks the extension against an allow-list (`.png`, `.jpg`, `.jpeg`,
-   `.gif`, `.webp`), enforces a 20MB size cap, verifies image integrity, and rejects images
+1. **Validation**: checks the extension against an allow-list (`.png`, `.jpg`, `.jpeg`,
+   `.gif`, `.webp`), enforces a 20MB size limit, verifies image integrity, and rejects images
    larger than 4096×4096.
-2. **Original** — written verbatim (extension preserved) as `avatar_original.{ext}`; no EXIF
-   stripping is applied to the original.
-3. **Large portrait** — the saved original is reopened, converted to RGB if needed
-   (RGBA/palette), scaled into a 512×512 bounding box with `Image.thumbnail((512, 512))`
-   (aspect ratio preserved, never upscaled), and saved as an optimized JPEG (quality 88)
-   named `avatar_large.jpg`.
-4. **Thumbnail** — a square is cropped from the head region (the largest square that fits,
-   centred horizontally and anchored near the top so the crown isn't clipped), resized to
-   256×256 with LANCZOS resampling, and saved as an optimized JPEG (quality 85) named
-   `avatar_thumbnail.jpg`.
-5. **Storage paths** — returns the relative paths (e.g.,
+2. **Original**: written as uploaded (extension preserved) to `avatar_original.{ext}`
+   without stripping EXIF metadata.
+3. **Large portrait**: reopens the saved original, converts it to RGB if needed (RGBA or
+   palette modes), scales it into a 512×512 bounding box with `Image.thumbnail((512, 512))`
+   (preserving aspect ratio, without upscaling), and saves it as an optimized JPEG (quality
+   88) at `avatar_large.jpg`.
+4. **Thumbnail**: crops a square from the head region (the largest square that fits,
+   centered horizontally and anchored near the top to avoid clipping the top of the head),
+   resizes it to 256×256 with LANCZOS resampling, and saves it as an optimized JPEG (quality
+   85) at `avatar_thumbnail.jpg`.
+5. **Storage paths**: returns the relative paths (for example
    `characters/{id}/avatar_original.png`, `characters/{id}/avatar_large.jpg`, and
-   `characters/{id}/avatar_thumbnail.jpg`) stored in the `avatar`, `avatar_large`, and
+   `characters/{id}/avatar_thumbnail.jpg`) to store in the `avatar`, `avatar_large`, and
    `avatar_thumbnail` database columns.
 
 ### Asset Deletion & Cleanup
@@ -151,6 +152,6 @@ When a character or persona is deleted, the service calls `delete_character_file
 `delete_persona_files()`, which recursively removes the entity's storage folder
 (`storage/characters/{id}/` or `storage/personas/{id}/`).
 
-Note that replacing an avatar overwrites the files with matching names but does **not**
-explicitly delete a prior original whose extension differed (e.g. an old `.png` left behind
-when a new `.jpg` is uploaded) — the folder is only fully cleaned on entity deletion.
+Replacing an avatar overwrites files with matching names, but does **not** delete an earlier
+original if its extension differed (for example, an old `.png` remains after uploading a
+`.jpg`). The folder is only emptied when the entity is deleted.

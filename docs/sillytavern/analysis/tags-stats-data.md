@@ -46,8 +46,8 @@ function newTag(tagName) {
 
 ### 1.2 Storage Architecture
 
-Two global structures hold all tag data — a flat list of tag definitions, and a map that links
-each entity to the tag IDs it carries:
+Two global structures hold all tag data: a flat list of tag definitions and a map from each
+entity key to its assigned tag IDs:
 
 <Figure tag="Figure 1" title="Entities → tag_map → tags[]" id="fig-tag-map">
 <svg viewBox="0 0 760 260" role="img" aria-label="Tag map indirection between entities and tag definitions" style="font-family:var(--vp-font-family-base)">
@@ -86,13 +86,13 @@ each entity to the tag IDs it carries:
   <rect x="223" y="111" width="44" height="11" rx="2" fill="var(--tbm-dgm-surface-2)"/>
   <text x="245" y="119" text-anchor="middle" font-size="9" fill="var(--tbm-dgm-faint)">avatar/id</text>
   <text x="535" y="108" text-anchor="middle" font-size="9" fill="var(--tbm-dgm-faint)">by tag id</text>
-  <text x="380" y="222" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-faint)">Both structures live in settings.json — client-side only, no dedicated server endpoint.</text>
+  <text x="380" y="222" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-faint)">Both structures are stored in settings.json (client-side only, no dedicated server endpoint).</text>
 </svg>
 <template #caption>
 
-**Indirection by ID.** An entity never stores tag objects; `tag_map` maps its key (a character's
-avatar filename or a group's id) to an array of tag IDs, which resolve against the flat `tags[]`
-definitions. Deleting a tag means removing its ID from `tags[]` and every `tag_map` entry.
+Entities do not store tag objects directly. `tag_map` maps an entity key (a character's avatar
+filename or a group's id) to an array of tag IDs that resolve against the flat `tags[]` list.
+Deleting a tag removes its ID from `tags[]` and from every `tag_map` entry.
 
 </template>
 </Figure>
@@ -117,7 +117,7 @@ There is no dedicated server endpoint for tags. All tag operations occur client-
 - For characters: the character's `avatar` filename (e.g., `"Alice.png"`)
 - For groups: the group's `id` string
 
-The function `getTagKeyForEntity()` (tags.js:691-722) robustly resolves any entity reference (object, numeric ID, or string key) to its tag map key.
+The function `getTagKeyForEntity()` (tags.js:691-722) resolves any entity reference (object, numeric ID, or string key) to its tag map key.
 
 ### 1.3 What Can Be Tagged
 
@@ -125,7 +125,7 @@ Tags apply to **characters** and **groups** only. Tags themselves can be promote
 
 ### 1.4 Default Tags
 
-SillyTavern ships with six default tags representing common character card formats (tags.js:293-300):
+SillyTavern includes six default tags representing common character card formats (tags.js:293-300):
 
 ```js
 const DEFAULT_TAGS = [
@@ -145,8 +145,8 @@ Tags can serve double duty as virtual folders. Each tag has a `folder_type` prop
 | Folder Type | Icon | Behavior |
 |---|---|---|
 | `NONE` | X (red) | Normal tag, not a folder |
-| `OPEN` | Check (green) | Folder -- shows all contained characters even if not directly selected |
-| `CLOSED` | Eye-slash (yellow) | Folder -- hides contained characters unless the folder is explicitly opened |
+| `OPEN` | Check (green) | Folder: shows all contained characters even if not directly selected |
+| `CLOSED` | Eye-slash (yellow) | Folder: hides contained characters unless the folder is explicitly opened |
 
 Users cycle through these states by clicking the folder indicator in the tag management UI (`onTagAsFolderClick`, tags.js:2081-2096). Folders are enabled globally via a `power_user.bogus_folders` boolean.
 
@@ -160,8 +160,8 @@ Key filtering for folders happens in `filterByTagState()` (tags.js:369-408):
 ### 1.6 Color Coding
 
 Each tag supports two colors:
-- `color` -- Background color (default: semi-transparent black)
-- `color2` -- Foreground/text color (default: theme main text color)
+- `color`: Background color (default: semi-transparent black)
+- `color2`: Foreground/text color (default: theme main text color)
 
 Colors are edited via `<toolcool-color-picker>` web components in the tag management popup. Changes propagate in real-time via `onTagColorize()` (tags.js:2184-2199) with debounced recoloring of all matching tag elements and folder avatars.
 
@@ -179,13 +179,13 @@ if (tagOptions.isCharacterList) {
 
 Tags support bulk operations via multiple mechanisms:
 
-1. **Bulk tag assignment** -- The `selectTag()` handler checks for `#bulk_tags_div[data-characters]` (tags.js:931-932), which contains a JSON-encoded array of character IDs. When present, the tag is added to all characters simultaneously.
+1. **Bulk tag assignment**: The `selectTag()` handler checks for `#bulk_tags_div[data-characters]` (tags.js:931-932), which contains a JSON-encoded array of character IDs. When present, the tag is added to all characters simultaneously.
 
-2. **Bulk tag removal** -- Similarly, `onTagRemoveClick()` (tags.js:1614-1641) checks for bulk character data and removes the tag from multiple entities.
+2. **Bulk tag removal**: Similarly, `onTagRemoveClick()` (tags.js:1614-1641) checks for bulk character data and removes the tag from multiple entities.
 
-3. **Tag pruning** -- `onTagsPruneClick()` (tags.js:1944-1980) removes unused tags (zero assignments in `tag_map`) and dangling `tag_map` entries pointing to deleted characters/groups.
+3. **Tag pruning**: `onTagsPruneClick()` (tags.js:1944-1980) removes unused tags (zero assignments in `tag_map`) and dangling `tag_map` entries pointing to deleted characters/groups.
 
-4. **Tag merging on delete** -- When deleting a tag via `onTagDeleteClick()` (tags.js:2116-2163), the user can optionally merge it into another tag. All entities with the deleted tag receive the replacement.
+4. **Tag merging on delete**: When deleting a tag via `onTagDeleteClick()` (tags.js:2116-2163), the user can optionally merge it into another tag. All entities with the deleted tag receive the replacement.
 
 ### 1.9 Tag Sorting
 
@@ -292,7 +292,7 @@ The toggle cycles `UNDEFINED -> SELECTED -> EXCLUDED -> UNDEFINED` on each click
 
 ### 2.4 AND/OR Logic for Tag Filtering
 
-The tag filter uses **AND logic** by default -- all selected tags must be present. This is hardcoded in `tagFilter()` (filters.js:224-253):
+The tag filter uses **AND logic** by default: all selected tags must be present. This is hardcoded in `tagFilter()` (filters.js:224-253):
 
 ```js
 tagFilter(data) {
@@ -393,9 +393,9 @@ export function performFuzzySearch(type, data, keys, searchValue, fuzzySearchCac
 ```
 
 Key Fuse.js settings:
-- `threshold: 0.2` -- Fairly strict matching (0 = exact, 1 = match anything)
-- `ignoreLocation: true` -- Match anywhere in the string, not just the beginning
-- `useExtendedSearch: true` -- Enables Fuse.js extended syntax (prefix exact, inverse, etc.)
+- `threshold: 0.2`: Low tolerance for fuzzy matches (0 = exact, 1 = match anything)
+- `ignoreLocation: true`: Match anywhere in the string rather than only near the start
+- `useExtendedSearch: true`: Enables Fuse.js extended syntax (prefix exact, inverse, etc.)
 - Results are cached per search term per category to avoid re-computation
 
 ### 3.2 Indexed Fields by Category
@@ -500,7 +500,7 @@ Persistence strategy (stats.js:189-208):
 - **Auto-save interval:** Every 5 minutes (`setInterval(saveStatsToFile, 5 * 60 * 1000)`)
 - **Dirty tracking:** Only writes when `charStats.timestamp > lastSaveTimestamp`
 - **Atomic writes:** Uses `write-file-atomic` to prevent file corruption
-- **Graceful shutdown:** `onExit()` flushes stats to disk on process termination
+- **Shutdown flush:** `onExit()` flushes stats to disk on process termination
 
 ### 4.3 Backend Stat Calculation
 
@@ -582,7 +582,7 @@ A debug function `refreshStats` is registered to allow manual full-rebuild from 
 
 ### 5.1 Purpose
 
-The Data Maid identifies **orphaned files** -- data that exists on disk but is no longer referenced by any active entity. It provides a secure review-and-delete workflow.
+The Data Maid identifies **orphaned files**: files on disk that are no longer referenced by any active entity. It provides a review-and-delete workflow.
 
 ### 5.2 Architecture
 
@@ -680,7 +680,7 @@ The fuzzy search system indexes tag names as a searchable field for both charact
 
 ### 6.2 Tags and Stats
 
-These systems are independent. Stats are keyed by character avatar filename, and tags are assigned to the same key, but there is no direct interaction -- you cannot filter stats by tag, nor does tagging affect stat tracking.
+These systems are independent. Stats are keyed by character avatar filename, and tags are assigned to the same key, but there is no direct interaction: you cannot filter stats by tag, nor does tagging affect stat tracking.
 
 ### 6.3 Data Maid and Tags
 
@@ -710,7 +710,7 @@ Stats follow two paths:
 - **Real-time:** Frontend increments counters on each message and pushes via `POST /api/stats/update`
 - **Batch rebuild:** `POST /api/stats/recreate` re-scans all chat files from scratch
 
-The real-time path is fast but can drift (e.g., if the browser crashes). The batch rebuild is authoritative but slow for large chat histories.
+The real-time path is fast but can drift (for example, if the browser crashes). The batch rebuild produces exact totals from disk, though it is slower on large chat histories.
 
 ### 7.4 Data Maid: Conservative by Design
 

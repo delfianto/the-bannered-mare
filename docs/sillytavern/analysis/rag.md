@@ -65,10 +65,10 @@ which triggers the full RAG pipeline:
 </svg>
 <template #caption>
 
-**Two phases, one index.** Sources are chunked, embedded, and stored in Vectra once; then before
-*every* generation `rearrangeChat` embeds the recent chat, queries the index for the top-K most
-similar chunks above a score threshold, and injects them into the prompt. Switching embedding
-source or model creates a *separate* index — there is no automatic migration.
+Sources are chunked, embedded, and stored in Vectra once. Before each generation,
+`rearrangeChat` embeds the recent chat, queries the index for the top-K most similar chunks above
+a score threshold, and injects them into the prompt. Switching embedding source or model creates
+a separate index without automatic migration.
 
 </template>
 </Figure>
@@ -112,7 +112,7 @@ The directory structure on disk is:
 
 For example: `vectors/openai/file_abc123/text-embedding-3-small/`.
 
-This means **switching embedding sources or models creates separate indexes** -- there is no
+Because the source and model are part of the directory path, **switching embedding sources or models creates separate indexes** with no
 automatic migration between providers.
 
 ### 2.2 Operations
@@ -396,13 +396,13 @@ Each attachment is a `FileAttachment` object (`chats.js`, lines 62-68):
 
 The Data Bank manager UI (`attachments/manager.html`) supports adding files through:
 
-1. **Direct file upload** -- drag & drop or file picker
-2. **Fandom wiki scraping** -- scrape all articles from a Fandom wiki (e.g. `harrypotter.fandom.com`)
+1. **Direct file upload**: drag & drop or file picker
+2. **Fandom wiki scraping**: scrape all articles from a Fandom wiki (e.g. `harrypotter.fandom.com`)
    with optional regex filtering, output as single file or per-article files
-3. **MediaWiki scraping** -- scrape articles from any MediaWiki instance
-4. **Web scraping** -- scrape arbitrary web URLs (one per line)
-5. **YouTube transcripts** -- download video transcripts by URL or video ID, with optional language code
-6. **Notepad** -- manual text entry
+3. **MediaWiki scraping**: scrape articles from any MediaWiki instance
+4. **Web scraping**: scrape arbitrary web URLs (one per line)
+5. **YouTube transcripts**: download video transcripts by URL or video ID, with optional language code
+6. **Notepad**: manual text entry
 
 Files are uploaded to the server via `uploadFileAttachmentToServer()`, stored in the user's `files/`
 directory, and referenced by URL in the settings metadata.
@@ -442,7 +442,7 @@ The vectors extension adds search-specific commands:
 ### 6.1 How It Works
 
 When "Enabled for chat messages" is checked, the extension vectorizes chat messages and uses
-them for "memory recall" -- retrieving semantically relevant past messages that may have
+them for "memory recall": retrieving semantically relevant past messages that may have
 scrolled out of the context window.
 
 ### 6.2 Message Vectorization: `synchronizeChat()`
@@ -614,7 +614,7 @@ The vectors extension uses two separate injection tags:
 ### 8.3 Chat Memory Injection
 
 - **Default template**: `"Past events:\n{{text}}"`
-- **Default position**: `IN_PROMPT` (0) -- after the main prompt / story string
+- **Default position**: `IN_PROMPT` (0), after the main prompt / story string
 - **Default depth**: 2
 - **Configurable positions**: Before Main Prompt, After Main Prompt, or In-chat @ specific depth
 
@@ -785,7 +785,7 @@ All endpoints accept the embedding `source` and source-specific settings in the 
    Existing indexes from the old provider are orphaned.
 4. **Sequential multi-query**: Multiple collections are queried one-at-a-time in a loop, not in
    parallel (`multiQueryCollection` iterates `collectionIds` with `for...of`).
-5. **Client-driven pipeline**: The chunking, query construction, and prompt injection logic all live
-   in the browser extension JavaScript, making it difficult to reuse from server-side integrations.
+5. **Client-driven pipeline**: The chunking, query construction, and prompt injection logic are all
+   implemented in the browser extension JavaScript, making them hard to reuse from server-side integrations.
 6. **No relevance feedback or adaptive retrieval**: The pipeline uses fixed top-K and threshold
    without any mechanism for query expansion or retrieval quality monitoring.

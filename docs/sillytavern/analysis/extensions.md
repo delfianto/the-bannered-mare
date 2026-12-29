@@ -48,9 +48,9 @@ SillyTavern has two fundamentally different extension systems that serve differe
 </svg>
 <template #caption>
 
-**Different layers, different rules.** Server plugins add Express routes and run in Node, but are
-off unless explicitly enabled. Frontend extensions run in the browser, hook into UI, prompt
-assembly, and the event bus, and are the primary — always-on — extension path.
+Server plugins run in Node to add Express routes and are disabled unless explicitly enabled.
+Frontend extensions run in the browser, hook into the UI, prompt assembly, and the event bus,
+and are enabled by default as the primary extension path.
 
 </template>
 </Figure>
@@ -64,7 +64,7 @@ assembly, and the event bus, and are the primary — always-on — extension pat
 | **Loading** | At server startup | At page load, after settings are loaded |
 | **Scope** | Express router, server-side processing | UI rendering, prompt manipulation, chat events |
 | **Config toggle** | `enableServerPlugins` in config.yaml | `extension_settings.disabledExtensions` array |
-| **Distribution** | Git repos cloned into `./plugins/` | Built-in (ships with ST) or git repos into `third-party/` |
+| **Distribution** | Git repos cloned into `./plugins/` | Built-in (bundled with ST) or git repos into `third-party/` |
 
 The server plugin system is opt-in and security-gated. Frontend extensions are the primary mechanism and are always active unless individually disabled.
 
@@ -85,13 +85,13 @@ const cleanupPlugins = await loadPlugins(app, pluginsDirectory);
 
 The `loadPlugins` function follows this sequence:
 
-1. **Gate check** -- `enableServerPlugins` must be `true` in config.yaml (default: `false`)
-2. **Auto-update** -- All git-based plugin directories are pulled from remote (if `enableServerPluginsAutoUpdate` is `true`, default)
-3. **Iterate `./plugins/`** -- For each entry:
+1. **Gate check**: `enableServerPlugins` must be `true` in config.yaml (default: `false`)
+2. **Auto-update**: All git-based plugin directories are pulled from remote (if `enableServerPluginsAutoUpdate` is `true`, default)
+3. **Iterate `./plugins/`**: For each entry:
    - If it is a **directory**: check for `package.json` (npm package), then fall back to `index.js`/`index.cjs`/`index.mjs`
    - If it is a **file**: load directly if `.js`, `.cjs`, or `.mjs`
-4. **Dynamic import** -- The file is imported via `import()` using a file URL
-5. **Plugin initialization** -- `initPlugin()` validates and registers the plugin
+4. **Dynamic import**: The file is imported via `import()` using a file URL
+5. **Plugin initialization**: `initPlugin()` validates and registers the plugin
 
 ### 2.2 Plugin Module Contract
 
@@ -106,7 +106,7 @@ const init = plugin.init || plugin.default?.init;
 // init(router: express.Router) => Promise<void>
 ```
 
-Plugin ID validation is strict -- only lowercase alphanumeric, hyphens, and underscores:
+Plugin IDs may only contain lowercase letters, digits, hyphens, and underscores:
 
 ```js
 // plugin-loader.js:167-169
@@ -184,7 +184,7 @@ Extensions are discovered via `GET /api/extensions/discover` (`src/endpoints/ext
 
 | Type | Location | Priority |
 |---|---|---|
-| `system` | `public/scripts/extensions/` (excluding `third-party/`) | Built-in, ships with ST |
+| `system` | `public/scripts/extensions/` (excluding `third-party/`) | Built-in, bundled with ST |
 | `local` | `{user_data}/extensions/` | Per-user third-party installs |
 | `global` | `public/scripts/extensions/third-party/` | Shared across all users (admin only) |
 
@@ -226,10 +226,10 @@ The activation flow in `activateExtensions()` (line 512-609):
 
 1. Extensions are sorted by `loading_order` (ascending), then alphabetically by `display_name`
 2. For each extension, the loader checks:
-   - **Client version** -- `minimum_client_version` must be satisfied
-   - **Extras modules** -- All items in `requires[]` must be connected
-   - **Extension dependencies** -- All items in `dependencies[]` must exist and be enabled
-   - **Disabled state** -- Not in `extension_settings.disabledExtensions`
+   - **Client version**: `minimum_client_version` must be satisfied
+   - **Extras modules**: All items in `requires[]` must be connected
+   - **Extension dependencies**: All items in `dependencies[]` must exist and be enabled
+   - **Disabled state**: Not in `extension_settings.disabledExtensions`
 3. If all checks pass:
    - Load i18n locale data (`addExtensionLocale`)
    - Load JS as an ES module (`addExtensionScript`)
@@ -309,7 +309,7 @@ Two built-in extensions use this:
 
 ### 3.6 APIs Available to Extensions
 
-Extensions receive a rich context object via `getContext()` (defined in `public/scripts/st-context.js`). Key APIs include:
+Extensions receive a context object via `getContext()` (defined in `public/scripts/st-context.js`). Key APIs include:
 
 | Category | APIs |
 |---|---|
@@ -329,14 +329,14 @@ Extensions receive a rich context object via `getContext()` (defined in `public/
 | **i18n** | `t`, `translate`, `getCurrentLocale`, `addLocaleData` |
 
 Extensions also have access to:
-- `renderExtensionTemplateAsync(extensionName, templateId)` -- Renders HTML templates from the extension's own directory
-- `writeExtensionField(characterId, key, value)` -- Writes to a character's `data.extensions` object
-- `extension_settings` -- Direct access to the per-extension settings namespace
+- `renderExtensionTemplateAsync(extensionName, templateId)`: Renders HTML templates from the extension's own directory
+- `writeExtensionField(characterId, key, value)`: Writes to a character's `data.extensions` object
+- `extension_settings`: Direct access to the per-extension settings namespace
 
 
 ## 4. Built-in Extensions Catalog
 
-SillyTavern v1.17.0 ships with **14 built-in extensions**, all of type `system`. They live in `public/scripts/extensions/`:
+SillyTavern v1.17.0 includes **14 built-in extensions**, all of type `system`, located in `public/scripts/extensions/`:
 
 | Extension | Display Name | Loading Order | Files | Key Features |
 |---|---|---|---|---|
@@ -478,8 +478,8 @@ Extensions can write to character data via `writeExtensionField()` (extensions.j
 
 The regex system is split into two layers:
 
-- **`engine.js`** -- Pure logic: regex compilation, caching, script execution, script type management
-- **`index.js`** -- UI, slash commands, import/export, preset management
+- **`engine.js`**: Pure logic: regex compilation, caching, script execution, script type management
+- **`index.js`**: UI, slash commands, import/export, preset management
 
 ### 6.2 Script Types (Priority Order)
 
@@ -502,7 +502,7 @@ export function getRegexScripts(options) {
 }
 ```
 
-**Scoped scripts** (character-level) require explicit permission via `extension_settings.character_allowed_regex` -- the user must approve per-character regex scripts as a security measure. Similarly, **preset scripts** require per-preset approval.
+**Scoped scripts** (character-level) require explicit permission via `extension_settings.character_allowed_regex`: the user must approve per-character regex scripts as a security measure. Similarly, **preset scripts** require per-preset approval.
 
 ### 6.3 Regex Placement Targets
 
@@ -566,7 +566,7 @@ getRegexedString(rawString, placement, params)
 
 `runRegexScript()` handles the actual replacement (engine.js:391-448):
 
-1. **Macro substitution in find pattern** -- Based on `substituteRegex` mode (NONE, RAW, ESCAPED)
+1. **Macro substitution in find pattern**: Based on `substituteRegex` mode (NONE, RAW, ESCAPED)
 2. **Compile regex** via `RegexProvider.instance.get()`
 3. **Run `String.replace()`** with a custom replacer function:
    - Supports `{{match}}` as alias for `$0`
@@ -578,14 +578,14 @@ getRegexedString(rawString, placement, params)
 
 Each regex script contains:
 
-- `scriptName`, `findRegex`, `replaceString` -- Core find/replace
-- `trimStrings[]` -- Strings to strip from captured groups
-- `placement[]` -- Which targets to apply to
-- `disabled` -- Toggle state
-- `markdownOnly` / `promptOnly` -- Context-specific execution
-- `runOnEdit` -- Whether to run when messages are edited
-- `minDepth` / `maxDepth` -- Chat depth range filter
-- `substituteRegex` -- Macro substitution mode (NONE=0, RAW=1, ESCAPED=2)
+- `scriptName`, `findRegex`, `replaceString`: Core find/replace
+- `trimStrings[]`: Strings to strip from captured groups
+- `placement[]`: Which targets to apply to
+- `disabled`: Toggle state
+- `markdownOnly` / `promptOnly`: Context-specific execution
+- `runOnEdit`: Whether to run when messages are edited
+- `minDepth` / `maxDepth`: Chat depth range filter
+- `substituteRegex`: Macro substitution mode (NONE=0, RAW=1, ESCAPED=2)
 
 ### 6.7 Regex Presets
 
@@ -637,8 +637,8 @@ const prompt_builders = {
 
 Summarization is triggered by chat events and gated by multiple conditions (`getSummaryPromptForNow()`, line 565-626):
 
-1. **Interval check**: `promptInterval` -- number of messages since last summary (configurable, 0-250)
-2. **Word count check**: `promptForceWords` -- total words since last summary exceeds threshold
+1. **Interval check**: `promptInterval`, the number of messages since the last summary (configurable, 0-250)
+2. **Word count check**: `promptForceWords`, which triggers when total words since the last summary exceed the threshold
 3. **Frozen check**: `memoryFrozen` flag prevents any summarization
 4. **Streaming check**: Skips if streaming is in progress
 5. **Concurrency guard**: `inApiCall` flag prevents parallel summarization
@@ -753,7 +753,7 @@ for (const event of [event_types.MESSAGE_DELETED, event_types.MESSAGE_UPDATED, e
 }
 ```
 
-The `makeLast` call ensures the memory extension processes `CHARACTER_MESSAGE_RENDERED` after all other handlers -- important so the message is fully rendered before summarization considers it.
+The `makeLast` call ensures the memory extension processes `CHARACTER_MESSAGE_RENDERED` after all other handlers, so the message is fully rendered before summarization considers it.
 
 
 ## 8. Deep Dive: Connection Manager
@@ -791,7 +791,7 @@ A connection profile captures the complete API configuration state:
 
 The connection manager operates in two modes with different command sets:
 
-**Chat Completion (CC) mode** -- 12 commands:
+**Chat Completion (CC) mode** (12 commands):
 ```js
 const CC_COMMANDS = [
     'api', 'preset', 'api', 'api-url', 'model', 'proxy',
@@ -800,7 +800,7 @@ const CC_COMMANDS = [
 ];
 ```
 
-**Text Completion (TC) mode** -- 12 commands:
+**Text Completion (TC) mode** (12 commands):
 ```js
 const TC_COMMANDS = [
     'api', 'preset', 'api-url', 'model', 'sysprompt', 'sysprompt-state',
@@ -810,7 +810,7 @@ const TC_COMMANDS = [
 ];
 ```
 
-Note: CC mode intentionally calls `api` twice -- once before preset, once after -- because the preset selection can override the API setting.
+Note: CC mode intentionally calls `api` twice (once before preset and once after) because the preset selection can override the API setting.
 
 ### 8.3 Profile Application via Slash Commands
 
@@ -975,7 +975,7 @@ SillyTavern uses a custom `EventEmitter` with 100+ named event types. Extensions
 export const eventSource = new EventEmitter([event_types.APP_READY, event_types.APP_INITIALIZED]);
 ```
 
-The two events passed to the constructor are "sticky" events -- late subscribers still receive them.
+The two events passed to the constructor are "sticky" events, meaning late subscribers still receive them.
 
 ### 10.2 Complete Event Catalog
 
@@ -1086,12 +1086,12 @@ eventSource.on(event_types.CHAT_CHANGED, (...args) =>
 
 Third-party extensions are installed via two methods:
 
-1. **UI dialog** -- `openThirdPartyExtensionMenu()` prompts for a Git URL, with options for:
+1. **UI dialog**: `openThirdPartyExtensionMenu()` prompts for a Git URL, with options for:
    - Install just for the current user (local)
    - Install for all users (global, admin only)
    - Optional branch/tag specification
 
-2. **Programmatic** -- `installExtension(url, global, branch)` can be called directly
+2. **Programmatic**: `installExtension(url, global, branch)` can be called directly
 
 ### 11.2 Extension Classification
 
@@ -1103,16 +1103,16 @@ const isExternal = name.startsWith('third-party');
 ```
 
 The UI displays different icons per type:
-- `fa-cog` -- System (built-in)
-- `fa-user` -- Local (per-user)
-- `fa-server` -- Global (shared)
+- `fa-cog`: System (built-in)
+- `fa-user`: Local (per-user)
+- `fa-server`: Global (shared)
 
 ### 11.3 Update Checking
 
 ST checks for updates in two ways:
 
-1. **Daily notification** -- If `notifyUpdates` is enabled, checks once per day (tracked via `extension_update_nag` in localStorage)
-2. **Manual check** -- In the extensions panel, with concurrency-limited version checks (max 5 parallel)
+1. **Daily notification**: If `notifyUpdates` is enabled, checks once per day (tracked via `extension_update_nag` in localStorage)
+2. **Manual check**: In the extensions panel, with concurrency-limited version checks (max 5 parallel)
 
 ```js
 // extensions.js:1556-1577

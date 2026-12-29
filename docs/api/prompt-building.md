@@ -4,16 +4,15 @@ title: Prompt Building
 
 # Prompt Building
 
-These resources decide *how* a prompt is assembled and *how* the model samples. A
-**template** lays out the prompt's structure; **fragments** are reusable blocks attached to
-templates; a **preset** is a named set of sampling parameters; and a **profile** is a
-loadout that bundles a template, preset, persona, a model, and an optional cheaper **task
-model** (for auxiliary calls) into one selectable unit. How
-these feed the actual prompt is covered in
-[Prompt System](/architecture/backend/prompt-system); the relationships are in
-[the data model](/architecture/backend/data-model#prompt-building).
+These resources control how a prompt is built and which sampling settings are used. A
+**template** defines the prompt layout. **Fragments** are reusable text blocks attached to
+templates. A **preset** is a named set of sampling parameters. A **profile** groups a
+template, preset, persona, model, and optional cheaper **task model** (for auxiliary calls)
+into a single selectable loadout. See [Prompt System](/architecture/backend/prompt-system)
+for how these affect the final prompt and
+[the data model](/architecture/backend/data-model#prompt-building) for their relationships.
 
-All four collections use a trailing slash (`/api/profiles/`, `/api/presets/`, …) and
+All four collections use a trailing slash (`/api/profiles/`, `/api/presets/`, and so on) and
 offset pagination.
 
 ## Profiles
@@ -27,32 +26,32 @@ offset pagination.
 | `DELETE` | `/api/profiles/{id}` | Delete a profile. |
 | `POST` | `/api/profiles/{id}/default` | Mark this profile the default. |
 
-A profile is a **bundle of references** — a prompt template, a preset, a persona, a model,
-and an optional task model — each nullable. `ProfileResponse`:
+A profile groups optional references to a prompt template, preset, persona, model, and task
+model. Every reference can be `null`. `ProfileResponse`:
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | string | 12-char nanoid. |
 | `name` | string | **Required.** Unique. |
-| `description` | string \| null | Its purpose. |
+| `description` | string \| null | Optional description. |
 | `is_default` | boolean | Default loadout for new chats. |
-| `prompt_template_id`, `preset_id`, `persona_id`, `model_id` | string \| null | The bundled references (all nullable). |
-| `task_model_id` | string \| null | Cheaper model for auxiliary calls (titles, suggestions). Null ⇒ *use the chat model*. |
-| `source` | string | `manual`, `sillytavern`, … — where it came from. |
+| `prompt_template_id`, `preset_id`, `persona_id`, `model_id` | string \| null | Referenced IDs (all nullable). |
+| `task_model_id` | string \| null | Cheaper model for auxiliary calls (titles, suggestions). If `null`, the chat model is used. |
+| `source` | string | Origin of the profile, such as `manual` or `sillytavern`. |
 | `source_filename` | string \| null | Original filename if imported. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
-::: tip Task model — saving tokens on paid APIs
-Titles and reply suggestions don't need your big roleplay model. Set `task_model_id` to a
-smaller or free model and those auxiliary calls route there instead; leave it null and they
-fall back to the chat's main model. `PUT /api/profiles/{id}` follows partial-update
-semantics — send `task_model_id: null` to *clear* it, or omit the key to leave it unchanged.
+::: tip Task model: saving tokens on paid APIs
+Titles and reply suggestions usually do not need your primary roleplay model. Set
+`task_model_id` to a smaller or free model to route those auxiliary calls there. If it is
+`null`, they fall back to the chat's main model. `PUT /api/profiles/{id}` uses partial
+updates: send `task_model_id: null` to clear it, or omit the field to leave it unchanged.
 :::
 
-Applying a profile to a chat is a [Conversations](/api/conversations#applying-a-profile)
-endpoint (`POST /api/chats/{id}/profile`) — it *copies* the profile's values onto the chat,
-so profiles can be freely edited or deleted afterward. `POST …/default` moves the default
-flag so exactly one profile holds it.
+Applying a profile to a chat uses the [Conversations](/api/conversations#applying-a-profile)
+endpoint (`POST /api/chats/{id}/profile`). It copies the profile's values onto the chat, so
+you can edit or delete the profile later without affecting existing chats. `POST …/default`
+moves the default flag so only one profile is marked default.
 
 ```bash
 curl -X POST http://localhost:8000/api/profiles/ \
@@ -73,10 +72,10 @@ curl -X POST http://localhost:8000/api/profiles/ \
 | `DELETE` | `/api/presets/{id}` | Delete a preset. |
 | `POST` | `/api/presets/{id}/default` | Mark this preset the default. |
 
-A preset is just a named `parameters` object. `PresetResponse`: `id`, `name`,
-`description`, `parameters` (the sampling overrides — temperature, top_p, penalties, …),
-`is_default`, and timestamps. Create with `PresetCreate` (`name` required); `PresetUpdate`
-edits any field; `POST …/default` sets the default.
+A preset is a named `parameters` object. `PresetResponse` includes `id`, `name`,
+`description`, `parameters` (sampling overrides such as `temperature`, `top_p`, and
+penalties), `is_default`, and timestamps. Create presets with `PresetCreate` (`name`
+required), update any field with `PresetUpdate`, and set the default with `POST …/default`.
 
 ```bash
 curl -X POST http://localhost:8000/api/presets/ \
@@ -86,11 +85,11 @@ curl -X POST http://localhost:8000/api/presets/ \
 
 ### Importing a SillyTavern preset
 
-`POST /api/presets/import` takes a SillyTavern chat-completion preset as a `file`
-(`multipart/form-data`) and does more than its name suggests: it maps the preset's prompt
-structure to a **`PromptTemplate` + fragments** and, when sampler settings are present, a
-**`Preset`** too. It returns an `STImportResult` describing everything it created plus
-`warnings` for anything that didn't transfer cleanly:
+`POST /api/presets/import` accepts a SillyTavern chat-completion preset as a `file`
+(`multipart/form-data`). It converts the preset's prompt structure into a
+**`PromptTemplate` and fragments**, and creates a **`Preset`** if sampler settings are
+present. It returns an `STImportResult` listing the created records and any `warnings` for
+parts that could not be mapped directly:
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -98,7 +97,7 @@ structure to a **`PromptTemplate` + fragments** and, when sampler settings are p
 | `fragment_ids` | string[] | Fragments created from the preset's prompts. |
 | `preset_id`, `preset_name` | string \| null | The sampler preset, if any settings were present. |
 | `profile_id`, `profile_name` | string \| null | A profile bundling them, if created. |
-| `warnings` | string[] | Parts that didn't map cleanly. |
+| `warnings` | string[] | Parts that could not be mapped directly. |
 
 ```bash
 curl -X POST http://localhost:8000/api/presets/import -F "file=@my-st-preset.json"   # → 201 STImportResult
@@ -116,28 +115,28 @@ curl -X POST http://localhost:8000/api/presets/import -F "file=@my-st-preset.jso
 | `POST` | `/api/prompt-templates/{id}/preview` | Render the template with sample data. |
 | `POST` | `/api/prompt-templates/{id}/set-default` | Mark this template the default. |
 
-A template controls the **order and toggling** of prompt components plus the system-prompt
-text. `PromptTemplateResponse`:
+A template controls the order of prompt components, which ones are enabled, and the
+system-prompt text. `PromptTemplateResponse`:
 
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | string | 12-char nanoid. |
 | `name` | string | **Required.** Unique. |
-| `description` | string \| null | Its purpose. |
+| `description` | string \| null | Optional description. |
 | `is_default` | boolean | Applied to new chats when set. |
 | `system_template` | string | **Required.** Jinja2 template for the system prompt. |
 | `component_order` | string[] | Ordered component names (system prompt, world lore, character context, scenario, persona, examples, RAG context, chat history, post-history instructions). |
-| `components_enabled` | object | Map of component name → boolean. |
-| `max_history_tokens` | integer \| null | Cap on history tokens included. |
+| `components_enabled` | object | Map of component name to boolean. |
+| `max_history_tokens` | integer \| null | Maximum number of history tokens to include. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
 ### Previewing a template
 
-`POST …/preview` renders the template against **sample data** so you can see the output
-without a live chat. The `TemplatePreviewRequest` fields (`character_name`,
+`POST …/preview` renders the template with sample data so you can inspect the output without
+a real chat. All fields on `TemplatePreviewRequest` (`character_name`,
 `character_description`, `character_personality`, `character_scenario`, `persona_name`,
-`persona_description`) all have sensible defaults, so an empty body previews with
-placeholders. It returns `{ rendered, variables_used }`.
+`persona_description`) have defaults, so an empty body renders with placeholder values. The
+response contains `{ rendered, variables_used }`.
 
 ```bash
 curl -X POST http://localhost:8000/api/prompt-templates/tPl123456789/preview \
@@ -147,7 +146,7 @@ curl -X POST http://localhost:8000/api/prompt-templates/tPl123456789/preview \
 
 ### Attaching fragments
 
-Fragments are wired to a template through a nested join collection:
+Fragments are attached to a template through a nested join collection:
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -155,10 +154,11 @@ Fragments are wired to a template through a nested join collection:
 | `POST` | `/api/prompt-templates/{template_id}/fragments/` | Attach a fragment to the template. |
 | `DELETE` | `/api/prompt-templates/{template_id}/fragments/{fragment_id}` | Detach a fragment. |
 
-`GET` returns a paginated `{ items, meta }` envelope of `TemplateFragmentResponse` — the
-association row (`position`, `ordinal`) **with the full `fragment` embedded**. Attach with an `AttachFragmentRequest`:
-`fragment_id` (**required**), `position` (default `after_system` — one of `after_system`,
-`pre_history`, `post_history`, `at_depth`), and `ordinal` (default `0`).
+`GET` returns a paginated `{ items, meta }` envelope of `TemplateFragmentResponse` objects.
+Each item contains the link fields (`position`, `ordinal`) and the embedded `fragment`
+object. Attach a fragment with `AttachFragmentRequest`: `fragment_id` (**required**),
+`position` (default `after_system`; one of `after_system`, `pre_history`, `post_history`,
+`at_depth`), and `ordinal` (default `0`).
 
 ```bash
 curl -X POST http://localhost:8000/api/prompt-templates/tPl123456789/fragments/ \
@@ -182,17 +182,16 @@ A fragment is a reusable, typed block of prompt text. `FragmentResponse`:
 |-------|------|-------|
 | `id` | string | 12-char nanoid. |
 | `name` | string | **Required.** Unique. |
-| `description` | string \| null | Its purpose. |
+| `description` | string \| null | Optional description. |
 | `fragment_type` | string | `system`, `nsfw`, `jailbreak`, `instruction` (default), or `context`. |
 | `content` | string | **Required.** Jinja2 template text. |
 | `is_global` | boolean | Available to every template when `true`. |
-| `used_by` | object[] | `{ id, name }` summaries of templates currently referencing it. |
+| `used_by` | object[] | `{ id, name }` summaries of templates that currently reference the fragment. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
 Listing is offset-paginated and filterable by `fragment_type`, `is_global`, and
-`unused_only` (a boolean that surfaces fragments attached to no template — handy for
-cleanup). The `used_by` array is why: it lets the UI show, and safely prune, orphaned
-fragments.
+`unused_only` (a boolean returning only fragments not attached to any template). The
+`used_by` list lets the UI show which templates reference a fragment before deleting it.
 
 ```bash
 curl -X POST http://localhost:8000/api/prompt-fragments/ \

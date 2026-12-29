@@ -4,13 +4,13 @@ title: Knowledge & RAG
 
 # Knowledge & RAG
 
-The **data bank** is user-managed knowledge — notes, facts, background — that can be
-retrieved into a prompt by meaning rather than by keyword. Writing an entry indexes it into
-the vector store; **RAG search** queries that store. Retrieval draws on two sources: data
-bank entries and past chat messages, both embedded into the same
-[VectorChord](/architecture/backend/persistence) index. This is the semantic-search
-counterpart to the keyword-triggered [World & Lore](/api/world-and-lore); the
-retrieval design is discussed in the [RAG analysis](/sillytavern/analysis/rag).
+The **data bank** stores user-managed knowledge (notes, facts, and background) that can be
+retrieved into a prompt by semantic similarity rather than keyword matching. Saving an entry
+indexes it in the vector store, and **RAG search** queries that index. Retrieval searches
+both data-bank entries and past chat messages from the same
+[VectorChord](/architecture/backend/persistence) index. For keyword-triggered entries, see
+[World & Lore](/api/world-and-lore); for the retrieval design, see the
+[RAG analysis](/sillytavern/analysis/rag).
 
 ## Data bank
 
@@ -36,13 +36,13 @@ retrieval design is discussed in the [RAG analysis](/sillytavern/analysis/rag).
 | `chat_id` | string \| null | Set for `chat`-scoped entries. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
-`scope` decides what an entry hangs off: `global` entries are always in scope, while
-`character`- and `chat`-scoped entries carry the matching `*_id` and are owned by that
-record (deleting the character or chat deletes them). Listing is **paginated** (a
-`{ items, meta }` envelope) and filters on `scope`, `character_id`, and `chat_id`.
+`scope` controls what an entry is attached to. `global` entries are always in scope.
+`character` and `chat` entries require the matching `*_id` and are deleted when that
+character or chat is deleted. Listing is **paginated** (a `{ items, meta }` envelope) and
+supports filtering by `scope`, `character_id`, and `chat_id`.
 
-Creating or updating an entry (re)indexes it into the vector store when RAG is enabled;
-deleting one **purges its embeddings** so the index never points at gone content.
+When RAG is enabled, creating or updating an entry indexes (or re-indexes) it in the vector
+store. Deleting an entry also removes its embeddings so stale chunks are not returned.
 
 ```bash
 curl -X POST http://localhost:8000/api/data-bank/ \
@@ -64,21 +64,20 @@ curl -X POST http://localhost:8000/api/data-bank/ \
 | `POST` | `/api/rag/search` | Run a manual semantic search across embeddings. |
 | `GET` | `/api/rag/status` | Report RAG status and the active embedding provider. |
 
-`POST /api/rag/search` takes a `RAGSearchRequest` and returns a **bare array** of
-`RetrievedChunk` ranked by similarity. Only `query` is required; the rest scope and tune the
-search:
+`POST /api/rag/search` takes a `RAGSearchRequest` and returns a plain JSON array of
+`RetrievedChunk` objects ordered by similarity. Only `query` is required; the other fields
+scope and limit the search:
 
 | Field | Type | Default | Notes |
 |-------|------|---------|-------|
 | `query` | string | — | **Required.** The search text. |
 | `chat_id` | string \| null | — | Restrict to a chat's context. |
 | `character_id` | string \| null | — | Restrict to a character's context. |
-| `max_results` | integer | `5` | Cap on returned chunks. |
-| `threshold` | number | `0.3` | Minimum similarity score to include. |
+| `max_results` | integer | `5` | Maximum number of chunks returned. |
+| `threshold` | number | `0.3` | Minimum similarity score required. |
 
-Each `RetrievedChunk` carries the matched `content`, its `source_type` (`message` or
-`data_bank`) and `source_id`, the similarity `score`, and the `chunk_index` within the
-source.
+Each `RetrievedChunk` includes the matched `content`, `source_type` (`message` or
+`data_bank`), `source_id`, similarity `score`, and `chunk_index` within the source.
 
 ```bash
 curl -X POST http://localhost:8000/api/rag/search \
@@ -87,6 +86,6 @@ curl -X POST http://localhost:8000/api/rag/search \
 # → [ { "content": "Jarl Balgruuf…", "source_type": "data_bank", "source_id": "…", "score": 0.82, "chunk_index": 0 }, … ]
 ```
 
-`GET /api/rag/status` reports whether RAG is operational and which embedding provider and
-model are in use — handy for confirming the vector extension and embedding backend are
-wired up before relying on retrieval.
+`GET /api/rag/status` reports whether RAG is working and which embedding provider and model
+are configured. Use it to verify that the vector extension and embedding backend are ready
+before relying on retrieval.

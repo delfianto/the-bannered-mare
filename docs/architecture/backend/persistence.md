@@ -2,8 +2,8 @@
 
 The persistence layer manages relational storage, schema migrations, and entity lifecycles.
 It runs on **PostgreSQL** in production and **SQLite** in tests, built on **SQLAlchemy 2.0**
-and **Alembic**. This page walks the layer from the bottom up: the base model every table
-shares, why models live centrally, the mixed async/sync policy, the repository pattern, and
+and **Alembic**. This page covers the base model shared by every table, why models are
+defined in one central directory, the mixed async/sync policy, the repository pattern, and
 migrations.
 
 
@@ -39,7 +39,7 @@ class BaseModel(Base):
 ```
 
 ### Key Design Decisions
-- **12-Character Nanoids**: Instead of standard auto-incrementing integers or bulky UUIDs, The Bannered Mare uses 12-character Nanoids as primary keys. They are compact, URL-safe, and secure against enumeration attacks.
+- **12-Character Nanoids**: The Bannered Mare uses 12-character Nanoids as primary keys instead of auto-incrementing integers or UUIDs. They are short, URL-safe, and avoid exposing sequential row counts.
 - **Timezones**: All timestamps are stored with timezone support enabled (`DateTime(timezone=True)`) and default to timezone-aware UTC datetime objects.
 
 
@@ -58,12 +58,12 @@ To resolve this:
 The Bannered Mare implements a **mixed-mode** synchronization policy to balance simplicity and performance. Two full engines are configured side by side in [database.py](https://github.com/delfianto/the-bannered-mare/blob/main/backend/src/core/persistence/database.py): a synchronous engine (with `SessionLocal` / `get_db`) and an asynchronous engine (with `AsyncSessionLocal` / `get_async_db`).
 
 1. **Asynchronous (Async) Operations**:
-   - **Where**: The hot, concurrent, streaming-adjacent paths — chat messages, chat sessions, persisted audit logging, and RAG embeddings. These slices ship a `repository_async.py` (`AsyncMessageRepository`, `AsyncChatRepository`, `AsyncEmbeddingRepository`, and the audit writer's `AuditRepository`).
-   - **Implementation**: Uses `asyncpg` with async SQLAlchemy sessions, executing via `await session.execute(select(...))` and similar constructs.
+   - **Where**: concurrent, streaming-adjacent paths: chat messages, chat sessions, audit logging, and RAG embeddings. These slices include a `repository_async.py` (`AsyncMessageRepository`, `AsyncChatRepository`, `AsyncEmbeddingRepository`, and the audit writer's `AuditRepository`).
+   - **Implementation**: uses `asyncpg` with async SQLAlchemy sessions, executing via `await session.execute(select(...))` and similar constructs.
 
 2. **Synchronous (Sync) Operations**:
-   - **Where**: Everything else — character configuration, personas, providers, models, presets, prompt templates and fragments, lore, profiles, and so on.
-   - **Implementation**: Uses the `psycopg2` blocking driver inside a synchronous SQLAlchemy session to avoid async overhead and keep the code simple.
+   - **Where**: all other slices, including character configuration, personas, providers, models, presets, prompt templates and fragments, lore, and profiles.
+   - **Implementation**: uses the `psycopg2` blocking driver inside a synchronous SQLAlchemy session to avoid async overhead and keep the code simple.
 
 Note that `chat_message`, `chat_session`, and `rag` keep **both** a sync `repository.py` and an async `repository_async.py`, using whichever fits the call site.
 
@@ -73,7 +73,7 @@ Note that `chat_message`, `chat_session`, and `rag` keep **both** a sync `reposi
 Each domain features a dedicated repository extending the generic `BaseRepository[T]` (for synchronous operations) or `AsyncBaseRepository[T]` (for the async paths). Both are parameterized on the ORM model type.
 
 ### Base Repository CRUD
-The base classes handle common CRUD and query logic — `find_by_id`, `find_all`, `find_paginated`, `find_paginated_with_count`, `create`, `update`, `delete`, `count`, and `exists` — plus a small dynamic `_apply_filters` helper (operators like `__eq`, `__in`, `__ilike`). Writes use `flush()` rather than `commit()` so the **service layer** controls transaction boundaries; the repository also exposes `commit()`, `rollback()`, and `refresh()` for the service to call.
+The base classes implement common CRUD and query methods (`find_by_id`, `find_all`, `find_paginated`, `find_paginated_with_count`, `create`, `update`, `delete`, `count`, and `exists`), plus a `_apply_filters` helper for operators such as `__eq`, `__in`, and `__ilike`. Writes call `flush()` instead of `commit()` so the **service layer** controls transaction boundaries. The repository also exposes `commit()`, `rollback()`, and `refresh()` for services to call.
 
 ### Example Custom Repository
 ```python
@@ -96,7 +96,7 @@ Database schema alterations are strictly managed through Alembic.
   ```bash
   alembic revision --autogenerate -m "add_provider_last_synced_at"
   ```
-- **Applying Migrations**: Applied via the command line (not at application startup — the
+- **Applying Migrations**: Applied from the command line, not at application startup (the
   lifespan handler only seeds default data):
   ```bash
   alembic upgrade head

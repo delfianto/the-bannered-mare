@@ -14,24 +14,24 @@ top.
 When you sync or add a model, The Bannered Mare resolves its context window, max output tokens,
 vision support, reasoning controls, and supported parameters in order:
 
-1. **Contract archetype** — 11 stable wire-contract profiles (for example Anthropic adaptive
+1. **Contract archetype**: 11 stable wire-contract profiles (for example Anthropic adaptive
    thinking, OpenAI reasoning, Gemini budget vs level thinking, open-weight reasoning, local chat,
    or generic OpenAI-compatible chat).
-2. **`models.dev` catalog** *(optional, TTL-cached locally)* — fills in missing metadata like
+2. **`models.dev` catalog** *(optional, TTL-cached locally)*: fills in missing metadata like
    context window, output cap, vision, tools, and reasoning when the provider's own API omits it.
-3. **Live provider API** — provider-supplied metadata (such as OpenRouter's live context length
+3. **Live provider API**: provider-supplied metadata (such as OpenRouter's live context length
    and `supported_parameters`) takes priority.
-4. **Your overrides** — any custom tweaks you save on a model are preserved across future live
+4. **Your overrides**: any custom tweaks you save on a model are preserved across future live
    syncs.
 
 If a model disappears from an upstream provider during a live sync, its route is marked
-**Unavailable upstream** instead of being deleted — so your existing chats keep opening cleanly,
-and if the model comes back later it restores automatically.
+**Unavailable upstream** instead of being deleted. Existing chats keep opening, and if the model
+comes back later it restores automatically.
 
 ## Built-in providers
 
 On first boot, the backend creates these provider entries automatically. **API keys are never
-stored in the database** — the backend reads them from environment variables in `.env`:
+stored in the database.** The backend reads them from environment variables in `.env`:
 
 | Provider | Type | API Key Env Var | Default Base URL |
 |----------|------|-----------------|------------------|
@@ -56,7 +56,7 @@ OPENROUTER_API_KEY=sk-or-...
 GOOGLE_API_KEY=AIza...
 ```
 
-Only set the keys you actually use — unconfigured providers are harmlessly skipped.
+Only set the keys you actually use. Unconfigured providers are skipped.
 
 ::: tip OpenRouter privacy settings & free models
 If you use OpenRouter `:free` models and hit a `404` mentioning *"Free model training violation"*,
@@ -82,7 +82,7 @@ automatically using your chat ID (or a generated UUID when none is passed).
 
 ### One model, multiple routes
 
-Every saved model can carry multiple **routes** — for instance, the same DeepSeek model reachable
+Every saved model can carry multiple **routes** (for instance, the same DeepSeek model reachable
 via both OpenRouter (`deepseek/deepseek-v4-pro`) and OpenCode Go (`deepseek-v4-pro`). Switching
 the **Active route** on a model's edit page redirects every chat using that model to the new
 provider on its next message.

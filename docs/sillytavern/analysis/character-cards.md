@@ -4,8 +4,8 @@
 > Source: `/st/` (SillyTavern v1.17.0)
 
 
-A SillyTavern character card is really a PNG image with the character's JSON smuggled into a
-text chunk — so one file is both the avatar and the full character definition:
+A SillyTavern character card is a PNG image with the character's JSON stored inside a text
+chunk, so a single file holds both the avatar and the character definition:
 
 <Figure tag="Figure 1" title="A card is a PNG carrying JSON" id="fig-card-anatomy">
 <svg viewBox="0 0 640 340" role="img" aria-label="Character card PNG anatomy and decode flow" style="font-family:var(--vp-font-family-base)">
@@ -44,10 +44,10 @@ text chunk — so one file is both the avatar and the full character definition:
 </svg>
 <template #caption>
 
-**Avatar and data in one file.** Character JSON is base64-encoded into a PNG `tEXt` chunk —
-`chara` for V2, `ccv3` for V3 — inserted before `IEND`. On import the chunk is extracted,
-decoded, parsed, and run through `TavernCardValidator`, which checks the `spec`/`spec_version`
-envelope and required fields per version.
+Character JSON is base64-encoded into a PNG `tEXt` chunk (`chara` for V2, `ccv3` for V3)
+inserted before `IEND`. On import, the chunk is extracted, decoded, parsed, and passed to
+`TavernCardValidator`, which checks the `spec`/`spec_version` envelope and the required fields
+for each version.
 
 </template>
 </Figure>
@@ -69,7 +69,7 @@ The original TavernAI format. A flat JSON object with six required string fields
 | `first_mes`   | string | Yes      |
 | `mes_example` | string | Yes      |
 
-Validation is a simple presence check -- every field must exist on the object via `Object.hasOwn`. No type checking is performed.
+Validation only checks that each field exists on the object via `Object.hasOwn`, with no type checking.
 
 ```js
 // src/validator/TavernCardValidator.js:56
@@ -112,8 +112,8 @@ The dominant format in the ecosystem. Built as an envelope around V1 data with a
 | `extensions`                | object   | Yes      | Must be typeof object          |
 
 **Optional `character_book` validation** (if present):
-- `extensions` (object) -- required
-- `entries` (array) -- required
+- `extensions` (object): required
+- `entries` (array): required
 
 ```js
 // src/validator/TavernCardValidator.js:124-141
@@ -227,7 +227,7 @@ Key detail: ST **always writes V2 as the canonical format** in the `chara` chunk
 ### 2.3 Read Process
 
 1. Extract all tEXt chunks from the PNG
-2. Search for `ccv3` keyword (case-insensitive) -- **V3 takes precedence**
+2. Search for the `ccv3` keyword (case-insensitive). **V3 takes precedence.**
 3. If not found, fall back to `chara` keyword
 4. Decode from base64 to UTF-8 string
 5. If neither chunk exists, throw `Error('No PNG metadata.')`
@@ -289,13 +289,13 @@ router.post('/create', getFileNameValidationFunction('file_name'), async functio
 
 ### 3.2 Read
 
-**List All -- `POST /all`:**
+**List All (`POST /all`):**
 - Reads all `.png` files from `directories.characters`
 - Processes each file concurrently via `Promise.all`
 - For each file: reads PNG metadata, parses JSON, enriches with stats (chat size, dates, data size)
 - Supports **shallow mode** (controlled by `performance.lazyLoadCharacters` config) which returns only display-relevant fields
 
-**Get Single -- `POST /get`:**
+**Get Single (`POST /get`):**
 - Takes `avatar_url` in body (e.g., `MyCharacter.png`)
 - Returns full character data (never shallow)
 
@@ -443,7 +443,7 @@ Supported image extensions: `png, jpg, jpeg, webp, gif, apng, avif, bmp, jfif`
 BYAF (Backyard Archive Format) is a ZIP archive from Backyard AI.
 
 **Archive structure:**
-- `manifest.json` -- top-level manifest with `characters[]` and `scenarios[]` paths
+- `manifest.json`: top-level manifest with `characters[]` and `scenarios[]` paths
 - Character JSON files referenced from the manifest
 - Scenario JSON files with messages, first messages, formatting instructions
 - Image files for character icons and chat backgrounds
@@ -719,7 +719,7 @@ Each entry contains:
 
 ### 8.3 Entry Extension Fields
 
-The `extensions` object on each entry carries a rich set of ST-specific configuration:
+The `extensions` object on each entry stores ST-specific configuration fields:
 
 | Field                          | Type    | Default | Description                               |
 |--------------------------------|---------|---------|-------------------------------------------|
@@ -779,7 +779,7 @@ The conversion maps ST's internal World Info field names to the V2 character boo
 
 ### 9.1 Storage Model
 
-Characters are stored as **PNG files with embedded metadata**. The avatar IS the character file.
+Characters are stored as **PNG files with embedded metadata**, so the avatar file doubles as the character record.
 
 - **Location:** `{user_data}/characters/{name}.png`
 - **Standard dimensions:** 512 x 768 pixels (defined in `src/constants.js:356-357`)
@@ -855,9 +855,9 @@ const memoryCache = new MemoryLimitedMap(memoryCacheCapacity);
 `MemoryLimitedMap` (defined in `src/util.js:1113`) is a custom LRU-like Map:
 - **Capacity:** Configurable, default `100mb` (estimated ~3000 characters)
 - **Size estimation:** Each string character = 2 bytes (UTF-16)
-- **Eviction:** FIFO -- oldest entries are evicted first when capacity is exceeded
+- **Eviction:** FIFO (oldest entries are evicted first when capacity is exceeded)
 - **Disabled on Android:** `isAndroid` flag prevents memory caching on mobile
-- **Cache key:** `{filePath}-{mtimeMs}` -- invalidated when the file is modified
+- **Cache key:** `{filePath}-{mtimeMs}` (invalidated when the file is modified)
 
 ### 10.2 Disk Cache (Tier 2)
 
@@ -972,7 +972,7 @@ All file writes use `write-file-atomic` (via `writeFileAtomicSync`) to prevent c
 ### 12.1 Archive Structure
 
 CharX is a standard ZIP archive containing:
-- `card.json` -- Character card data (V2 or V3 spec)
+- `card.json`: Character card data (V2 or V3 spec)
 - Asset files referenced by `data.assets` URIs
 
 ### 12.2 Asset Model
@@ -989,9 +989,9 @@ Assets are declared in `card.data.assets` as an array of objects:
 ```
 
 **URI prefixes recognized:**
-- `embedded://` -- standard prefix
-- `embeded://` -- RisuAI compatibility (intentional misspelling)
-- `__asset:` -- alternative prefix
+- `embedded://`: standard prefix
+- `embeded://`: RisuAI compatibility (intentional misspelling)
+- `__asset:`: alternative prefix
 
 ### 12.3 Asset Type Classification
 

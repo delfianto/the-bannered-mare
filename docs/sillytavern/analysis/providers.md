@@ -10,17 +10,17 @@ common OpenAI-like shape before returning it.
 
 **Key architectural properties:**
 
-- No provider abstraction layer -- each provider is handled by either a dedicated
+- No provider abstraction layer: each provider is handled by either a dedicated
   handler function or an inline `if/else` branch inside a shared "OpenAI-compatible"
   code path.
 - Two completely separate backend subsystems: **Chat Completions** (structured
   message-based) and **Text Completions** (raw prompt string).
-- All auth, routing, prompt conversion, and response normalisation live in a single
+- Auth, routing, prompt conversion, and response normalisation are all in a single
   ~2 700-line file (`src/endpoints/backends/chat-completions.js`).
 
 
-SillyTavern routes every provider through one large backend file, branching on a source
-identifier rather than a per-provider abstraction layer:
+SillyTavern routes every provider through one backend file and branches on a source
+identifier instead of using a per-provider abstraction layer:
 
 <Figure tag="Figure 1" title="One file, branch per provider" id="fig-provider-routing">
 <svg viewBox="0 0 720 428" role="img" aria-label="SillyTavern provider routing architecture" style="font-family:var(--vp-font-family-base)">
@@ -30,7 +30,7 @@ identifier rather than a per-provider abstraction layer:
     </marker>
   </defs>
   <rect x="200" y="16" width="320" height="54" rx="10" fill="var(--tbm-dgm-frontend-soft)" stroke="var(--tbm-dgm-frontend)"/>
-  <text x="360" y="40" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Browser — unified payload</text>
+  <text x="360" y="40" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Browser: unified payload</text>
   <text x="360" y="58" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">chat_completion_source: "claude" | "openai" | …</text>
   <rect x="180" y="106" width="360" height="66" rx="10" fill="var(--tbm-dgm-danger-soft)" stroke="var(--tbm-dgm-danger)"/>
   <text x="360" y="132" text-anchor="middle" font-size="12.5" font-weight="800" fill="var(--tbm-dgm-ink)">chat-completions.js · ~2,700 lines</text>
@@ -58,10 +58,10 @@ identifier rather than a per-provider abstraction layer:
 </svg>
 <template #caption>
 
-**Branching, not abstraction.** A single ~2,700-line file dispatches on
-`chat_completion_source`: some providers get a dedicated `send*Request` handler, the rest share
-one OpenAI-compatible path. Contrast this with The Bannered Mare's uniform `ProviderAdapter`
-interface — see the [Comparison](/sillytavern/comparison/providers).
+A single ~2,700-line file dispatches on `chat_completion_source`: some providers use a dedicated
+`send*Request` handler and the rest share one OpenAI-compatible path. For contrast with
+The Bannered Mare's uniform `ProviderAdapter` interface, see the
+[Comparison](/sillytavern/comparison/providers).
 
 </template>
 </Figure>
@@ -128,9 +128,9 @@ backends accessed through a separate router.
 **Total: 15 text-generation providers.**
 
 Additionally, ST has dedicated endpoint files for:
-- **KoboldAI** (legacy API) -- `src/endpoints/backends/kobold.js`
-- **NovelAI** -- `src/endpoints/novelai.js`
-- **AI Horde** -- `src/endpoints/horde.js`
+- **KoboldAI** (legacy API): `src/endpoints/backends/kobold.js`
+- **NovelAI**: `src/endpoints/novelai.js`
+- **AI Horde**: `src/endpoints/horde.js`
 
 **Grand total: ~40+ distinct provider integrations across both subsystems.**
 
@@ -143,7 +143,7 @@ File: `src/endpoints/backends/chat-completions.js` (2 683 lines).
 
 The `POST /generate` endpoint uses a **two-tier dispatch**:
 
-**Tier 1 -- Switch statement (lines 2033-2046):**
+**Tier 1: Switch statement (lines 2033-2046):**
 
 Providers with custom request formats are dispatched to dedicated `async` handler
 functions:
@@ -167,15 +167,15 @@ switch (request.body.chat_completion_source) {
 
 12 providers route to dedicated functions.
 
-**Tier 2 -- If/else chain (lines 2054-2321):**
+**Tier 2: If/else chain (lines 2054-2321):**
 
-The remaining 11 providers fall through to a massive if/else chain that configures
+The remaining 11 providers fall through to a long if/else chain that configures
 `apiUrl`, `apiKey`, `headers`, and `bodyParams` variables, then merges them into a
 single OpenAI-compatible request body sent to `/chat/completions` (or `/completions`
 for text models).
 
 This two-tier pattern means there are effectively two provider archetypes:
-1. **Custom-format providers** (Claude, Gemini, Cohere, etc.) that need bespoke
+1. **Custom-format providers** (Claude, Gemini, Cohere, etc.) that need custom
    request bodies.
 2. **OpenAI-compatible providers** (OpenRouter, Groq, Perplexity, etc.) that share a
    common request builder with provider-specific parameter overrides.
@@ -200,7 +200,7 @@ Each dedicated handler follows the same structural pattern:
 
 File: `src/prompt-converters.js` (1 445 lines).
 
-SillyTavern's internal prompt format is **ChatML** -- an array of objects with
+SillyTavern's internal prompt format is **ChatML**, an array of objects with
 `{ role, content, name?, tool_calls?, tool_call_id? }`. Converters transform this into
 each provider's native format.
 
@@ -219,8 +219,8 @@ each provider's native format.
 
 ### 3.2 Post-Processing Types (PROMPT_PROCESSING_TYPE)
 
-Applied via `postProcessPrompt()` to handle providers that require strict
-user/assistant alternation:
+Applied via `postProcessPrompt()` to handle providers that require alternating
+user/assistant messages:
 
 | Type          | Behaviour                                                        |
 |---------------|------------------------------------------------------------------|
@@ -239,15 +239,15 @@ via `custom_prompt_post_processing`.
 
 Several functions apply prompt caching annotations to messages:
 
-- `cachingAtDepthForClaude()` -- Adds `cache_control: { type: 'ephemeral', ttl }` to
+- `cachingAtDepthForClaude()`: Adds `cache_control: { type: 'ephemeral', ttl }` to
   Claude messages at a configurable depth from the end.
-- `cachingAtDepthForOpenRouterClaude()` -- Same logic, adapted for OpenRouter's
+- `cachingAtDepthForOpenRouterClaude()`: Same logic, adapted for OpenRouter's
   message format (handles string vs array content).
-- `cachingSystemPromptForOpenRouter()` -- Adds cache_control to the first system
+- `cachingSystemPromptForOpenRouter()`: Adds cache_control to the first system
   message.
-- `calculateClaudeBudgetTokens()` -- Maps reasoning effort levels to thinking budget
+- `calculateClaudeBudgetTokens()`: Maps reasoning effort levels to thinking budget
   tokens (numeric for traditional, string for adaptive on Opus 4.6+).
-- `calculateGoogleBudgetTokens()` -- Maps effort levels to Gemini thinking budgets,
+- `calculateGoogleBudgetTokens()`: Maps effort levels to Gemini thinking budgets,
   with distinct functions for Flash, Flash Lite, Pro, Gemini 3 Flash, and Gemini 3 Pro.
 
 
@@ -320,11 +320,11 @@ File: `src/endpoints/google.js:41-82`.
 
 Vertex AI supports three authentication modes:
 
-1. **Express** -- Simple API key (`api_key_vertexai`), passed as query parameter.
-2. **Full** -- Service account JSON stored as a secret; ST generates a JWT
+1. **Express**: Simple API key (`api_key_vertexai`), passed as query parameter.
+2. **Full**: Service account JSON stored as a secret; ST generates a JWT
    (`generateJWTToken()`), exchanges it for an OAuth2 access token
    (`getAccessToken()`), then uses `Authorization: Bearer <token>`.
-3. **Proxy** -- Uses `reverse_proxy` URL with `proxy_password` as Bearer token.
+3. **Proxy**: Uses `reverse_proxy` URL with `proxy_password` as Bearer token.
 
 
 ## 5. Parameter Management
@@ -538,7 +538,7 @@ Vertex AI.
   `functionCallingConfig` (NONE/ANY/AUTO modes).
 - **Web search**: Adds `google_search: {}` tool (incompatible with function calling).
 - **Thought signatures**: Manages encrypted thought signatures for Gemini 3 models,
-  including `skip_thought_signature_validator` bypass magic.
+  including the `skip_thought_signature_validator` bypass string.
 - **Media resolution**: Gemini 3 supports `mediaResolution` config for inline data.
 - **Vertex AI URL construction**: Complex URL building with region-specific hostnames,
   project IDs, and both `streamGenerateContent` and `generateContent` endpoints.
@@ -573,7 +573,7 @@ Handler: `sendDeepSeekRequest()` (lines 1013-1116).
 
 - **Reasoner models**: Detects `-reasoner` suffix to add `reasoning_content` fields
   to tool calls via `addReasoningContentToToolCalls()`.
-- **Prompt processing**: Uses `SEMI_TOOLS` post-processing for strict alternation.
+- **Prompt processing**: Uses `SEMI_TOOLS` post-processing for alternating user/assistant turns.
 - **Empty required arrays**: Strips empty `required: []` from tool parameters
   (DeepSeek API rejects them).
 
@@ -581,7 +581,7 @@ Handler: `sendDeepSeekRequest()` (lines 1013-1116).
 
 Handler: `sendXaiRequest()` (lines 1123-1222).
 
-- **Reasoning effort**: Binary mapping -- `high` stays `high`, everything else maps
+- **Reasoning effort**: Binary mapping: `high` stays `high`, and everything else maps
   to `low`.
 - **JSON schema**: Full `json_schema` response format support.
 - **Multimodal detection**: Uses `/language-models` endpoint instead of `/models` for
@@ -591,12 +591,12 @@ Handler: `sendXaiRequest()` (lines 1123-1222).
 
 Handler: `sendAzureOpenAIRequest()` (lines 1547-1634).
 
-- **Parameter allowlist**: Uses `AZURE_OPENAI_KEYS` for strict parameter filtering.
-- **Auth header**: Uses `api-key` header (not `Authorization: Bearer`).
+- **Parameter allowlist**: Uses `AZURE_OPENAI_KEYS` to filter request parameters.
+- **Auth header**: Uses `api-key` header instead of `Authorization: Bearer`.
 - **URL construction**: `{base_url}/openai/deployments/{deployment}/chat/completions?api-version={version}`.
 - **Reasoning effort**: Applies `OPENAI_REASONING_EFFORT_MODELS` check and
   `OPENAI_REASONING_EFFORT_MAP` translation.
-- **Status check**: Performs a two-step probe -- GET `/models` for basic connectivity,
+- **Status check**: Performs a two-step probe: GET `/models` for basic connectivity,
   then POST a minimal chat completion to detect the underlying model ID.
 
 ### 8.7 Moonshot
@@ -633,7 +633,7 @@ Handled in the shared OAI-compat path (lines 2257-2272).
 
 - **Random seed**: Generates a random seed if none provided
   (`Math.floor(Math.random() * 99999999)`).
-- **Model listing**: Unique API that returns a flat array (not `{ data: [] }`),
+- **Model listing**: Returns a flat array instead of `{ data: [] }`,
   requiring rewrapping.
 
 ### 8.11 Custom Provider
@@ -700,11 +700,11 @@ via `parseOllamaStream()`.
 
 ### 9.5 Additional Sub-Routers
 
-- `/ollama/download` -- Pull/download Ollama models.
-- `/ollama/caption-image` -- Image captioning via Ollama.
-- `/llamacpp/props` -- Query llama.cpp server properties.
-- `/llamacpp/slots` -- Manage KV cache slots (info/save/restore/erase).
-- `/tabby/download` -- Download models via TabbyAPI (requires admin permission).
+- `/ollama/download`: Pull/download Ollama models.
+- `/ollama/caption-image`: Image captioning via Ollama.
+- `/llamacpp/props`: Query llama.cpp server properties.
+- `/llamacpp/slots`: Manage KV cache slots (info/save/restore/erase).
+- `/tabby/download`: Download models via TabbyAPI (requires admin permission).
 
 ### 9.6 KoboldAI Legacy Backend
 

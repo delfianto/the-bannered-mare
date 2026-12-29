@@ -9,8 +9,8 @@ keyword scanning against the chat history, then inserted into specific positions
 the LLM prompt. The entire activation engine runs client-side in the browser; the server
 is a thin JSON file store.
 
-At a high level, every entry runs the same gauntlet each generation — bypassed only by
-`constant` entries, which are always on:
+On each generation, every entry passes through the same sequence of checks. Only `constant`
+entries skip scanning and stay active unconditionally:
 
 <Figure tag="Figure 1" title="The lorebook activation gauntlet" id="fig-lore-activation">
 <svg viewBox="0 0 840 300" role="img" aria-label="World Info entry activation flow" style="font-family:var(--vp-font-family-base)">
@@ -46,14 +46,14 @@ At a high level, every entry runs the same gauntlet each generation — bypassed
   <path d="M95 110 L95 40 L510 40 L510 108" stroke="var(--tbm-dgm-accent)" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#tbm-ah)"/>
   <text x="300" y="32" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-accent)">constant = true → bypass scan, always on</text>
   <path d="M250 190 C 250 250, 340 250, 340 192" stroke="var(--tbm-dgm-arrow)" stroke-width="1.4" stroke-dasharray="5 4" fill="none" marker-end="url(#tbm-ah)"/>
-  <text x="295" y="268" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-faint)">recursive scan — activated content can trigger more entries</text>
+  <text x="295" y="268" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-faint)">recursive scan: activated content can trigger more entries</text>
 </svg>
 <template #caption>
 
-**Match, prioritize, place.** Keyed entries must survive keyword matching, secondary AND/NOT
-logic, and a probability roll; survivors are sorted by `order` and trimmed to the WI token
-budget, then injected at one of eight positions. `constant` entries skip the scan entirely, and
-activated content can recursively trigger further entries.
+Keyed entries go through keyword matching, secondary AND/NOT logic, and a probability roll.
+Matched entries are sorted by `order`, trimmed to the WI token budget, and injected at one of
+eight positions. `constant` entries skip scanning, and activated content can trigger further
+entries recursively.
 
 </template>
 </Figure>
@@ -72,7 +72,7 @@ entry carries 35+ fields, organized here by function.
 | `keysecondary` | `string[]` | `[]` | Secondary keywords (Optional Filter). Used with `selectiveLogic` to apply AND/NOT conditions after a primary match. |
 | `selective` | `boolean` | `true` | Enables secondary keyword evaluation. All entries are selective by default in current versions. |
 | `selectiveLogic` | `enum(0-3)` | `0` (AND_ANY) | Logic for combining secondary keys. See Section 2 for details. |
-| `constant` | `boolean` | `false` | Always-on entry -- bypasses all keyword scanning. Activated unconditionally every generation. |
+| `constant` | `boolean` | `false` | Always-on entry: bypasses all keyword scanning. Activated unconditionally every generation. |
 | `vectorized` | `boolean` | `false` | Entry activated via vector/embedding similarity search (handled by the `vectors` extension, not the core engine). |
 | `probability` | `number` | `100` | Percentage chance (0-100) of activation after keyword match. Rolled per generation. |
 | `useProbability` | `boolean` | `true` | Whether to apply the probability roll at all. |
@@ -113,8 +113,8 @@ entry carries 35+ fields, organized here by function.
 
 | Field | Type | Default | Purpose |
 |---|---|---|---|
-| `excludeRecursion` | `boolean` | `false` | "Non-recursable" -- this entry cannot be activated by recursive scanning (i.e., by content from other activated entries). |
-| `preventRecursion` | `boolean` | `false` | "Prevent further recursion" -- this entry's content is not added to the recursion buffer, so it cannot trigger other entries. |
+| `excludeRecursion` | `boolean` | `false` | "Non-recursable": this entry cannot be activated by recursive scanning (i.e., by content from other activated entries). |
+| `preventRecursion` | `boolean` | `false` | "Prevent further recursion": this entry's content is not added to the recursion buffer, so it cannot trigger other entries. |
 | `delayUntilRecursion` | `number` | `0` | Entry only activates during recursion passes. Supports tiered levels: entries with `delayUntilRecursion=1` activate on the first recursion delay tier, `=2` on the second, etc. |
 
 ### 1.7 Group / Mutual Exclusion Fields
@@ -122,7 +122,7 @@ entry carries 35+ fields, organized here by function.
 | Field | Type | Default | Purpose |
 |---|---|---|---|
 | `group` | `string` | `''` | Inclusion group label. Supports multiple comma-separated groups. Only one entry per group is activated per generation. |
-| `groupOverride` | `boolean` | `false` | "Prioritize" -- if true, this entry wins the group selection unconditionally (highest `order` among prioritized entries wins). |
+| `groupOverride` | `boolean` | `false` | "Prioritize": if true, this entry wins the group selection unconditionally (highest `order` among prioritized entries wins). |
 | `groupWeight` | `number` | `100` | Relative weight for weighted random selection within the group. Higher = more likely to win. |
 | `useGroupScoring` | `boolean?` | `null` | Per-entry override for group scoring (key match count comparison). `null` = use global setting. |
 
@@ -262,10 +262,10 @@ Implemented in `WorldInfoBuffer.matchKeys()` at line 337:
 ### 2.4 Decorators
 
 Parsed from content prefix lines at `parseDecorators()` (line 4522):
-- `@@activate` -- forces the entry to activate unconditionally (like `constant`, but
+- `@@activate`: forces the entry to activate unconditionally (like `constant`, but
   defined in content).
-- `@@dont_activate` -- suppresses the entry unconditionally.
-- `@@@decorator` -- escaped decorator (the leading `@` is stripped, treated as content).
+- `@@dont_activate`: suppresses the entry unconditionally.
+- `@@@decorator`: escaped decorator (the leading `@` is stripped, treated as content).
 
 
 ## 3. Scan Buffer Construction
@@ -388,8 +388,8 @@ if (!entry.ignoreBudget && (textToScanTokens + (await getTokenCountAsync(newCont
 - Once budget overflows, all subsequent non-`ignoreBudget` entries are skipped.
 - `ignoreBudget` entries bypass the budget check entirely and are always included (assuming
   they pass all other checks).
-- Budget overflow does NOT terminate the scan loop -- it only prevents new entries from
-  being added. This allows `ignoreBudget` entries later in the sort order to still activate.
+- Budget overflow does not terminate the scan loop. It only skips subsequent
+  non-`ignoreBudget` entries, so `ignoreBudget` entries later in the sort order can still activate.
 
 ### 5.3 Overflow Alert
 
@@ -445,7 +445,7 @@ This enables controlled multi-phase activation.
 ### 6.4 Infinite Loop Prevention
 
 1. **`world_info_max_recursion_steps`**: Hard cap on loop iterations (line 4638). When
-   set, min activations is disabled (mutually exclusive -- line 6106-6109).
+   set, min activations is disabled (mutually exclusive, lines 6106-6109).
 2. **Budget overflow**: Once the token budget is exhausted, no new entries can activate
    (except `ignoreBudget`), which naturally terminates recursion.
 3. **No new entries**: If a pass produces zero new entries, the loop drops to
@@ -460,7 +460,7 @@ When `world_info_min_activations > 0` and fewer entries have activated than the 
   depth.
 - This continues until the minimum is met, the depth ceiling
   (`world_info_min_activations_depth_max`) is reached, or the chat length is exceeded.
-- Crucially, the recursion buffer is NOT included in `MIN_ACTIVATIONS` scans (line 323),
+- The recursion buffer is excluded from `MIN_ACTIVATIONS` scans (line 323),
   preventing activated entry content from influencing deeper scans.
 
 
@@ -540,7 +540,7 @@ order:
 ### 8.3 Delay
 
 - An entry with `delay=N` cannot activate until `chat.length >= N` (line 6672-676).
-- Unlike sticky/cooldown, delay is not stored in chat metadata -- it is computed purely
+- Unlike sticky/cooldown, delay is not stored in chat metadata. It is computed
   from the entry's field and the current chat length.
 - Delay-suppressed entries are skipped during scanning (line 4719).
 
@@ -617,7 +617,7 @@ ignoreBudget: entry.extensions?.ignore_budget ?? false,
 
 ### 9.3 Export
 
-Export is straightforward -- the raw JSON data object is serialized and downloaded:
+Export serializes the raw JSON data object and downloads it:
 
 ```javascript
 // line 2542-2544
@@ -739,7 +739,7 @@ The WI engine emits events at key points:
 | `WORLDINFO_UPDATED` | After saving a lorebook (line 4062) | `name, data` |
 | `WORLDINFO_SETTINGS_UPDATED` | After any setting change | (none) |
 
-The `WORLDINFO_SCAN_DONE` event is particularly powerful -- listeners can modify the
+Listeners on `WORLDINFO_SCAN_DONE` can modify the
 scan state, budget, and delay levels mid-scan, enabling extension-driven behavior.
 
 

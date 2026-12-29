@@ -7,7 +7,7 @@
 
 ## 1. What's actually in the `preset/` drop
 
-The folder is a grab-bag of **three unrelated SillyTavern artifact types** — only one is a "preset". Detecting the type by shape is the first job of any importer.
+The folder contains **three unrelated SillyTavern artifact types**, only one of which is a preset. An importer must detect the type by shape first.
 
 | Type | Detect by | Example files | Covered here |
 |---|---|---|---|
@@ -15,13 +15,13 @@ The folder is a grab-bag of **three unrelated SillyTavern artifact types** — o
 | **Regex script** | has `findRegex` + `replaceString` + `placement` | `tavo1_*`, `GFX from Context*` | §6 (brief) |
 | **Character Card V2/V3** | has `spec` + `spec_version` + `data` | `The Necro Princesses and the Berserk` | see `CHARACTER_CARD.md` |
 
-Empirically every Freaky Frankenstein file in the drop is a **prompts-only** Chat Completion preset: exactly 11 top-level keys, no sampler fields. ST presets *can* also carry samplers (temperature, top_p, max_tokens, `chat_completion_source`, …); these creators stripped them so users keep their own sampling. An importer must treat the sampler block as **optional**.
+Every Freaky Frankenstein file in the drop is a **prompts-only** Chat Completion preset: 11 top-level keys, with no sampler fields. ST presets *can* also carry samplers (temperature, top_p, max_tokens, `chat_completion_source`, …); these creators stripped them so users keep their own sampling. An importer must treat the sampler block as **optional**.
 
 
 ## 2. Chat Completion preset structure
 
-The two arrays are the heart of a preset: a library of prompt definitions, and a per-character
-order that references them by identifier and toggles each on or off:
+A preset is built around two arrays: a library of prompt definitions, and a per-character
+order that references them by identifier and turns each one on or off:
 
 <Figure tag="Figure 1" title="prompts[] library + prompt_order[]" id="fig-preset-structure">
 <svg viewBox="0 0 760 330" role="img" aria-label="Preset prompts library and prompt order" style="font-family:var(--vp-font-family-base)">
@@ -67,10 +67,10 @@ order that references them by identifier and toggles each on or off:
 </svg>
 <template #caption>
 
-**A library plus an order.** `prompts[]` holds every definition — markers, built-in system
-prompts, and the creator's custom fragments — while `prompt_order[]` lists identifiers with the
-authoritative enabled flag. Assembly walks the order, keeps the enabled entries, and fills
-markers with live content.
+`prompts[]` holds every definition (markers, built-in system prompts, and the creator's custom
+fragments), while `prompt_order[]` lists identifiers along with the enabled flag that takes
+precedence. Assembly walks the order, keeps the enabled entries, and fills markers with live
+content.
 
 </template>
 </Figure>
@@ -83,7 +83,7 @@ The 9 string fields are "utility prompts" / format templates; the two arrays are
 |---|---|---|
 | `prompts` | array | Library of prompt fragments (definitions). See §2.2. |
 | `prompt_order` | array | Per-character ordering + enabled flags. See §2.3. |
-| `main_prompt`/`nsfw_prompt`/`jailbreak_prompt` | *(legacy, absent here)* | Old flat fields — migrated into `prompts[]`, see §4. |
+| `main_prompt`/`nsfw_prompt`/`jailbreak_prompt` | *(legacy, absent here)* | Old flat fields, migrated into `prompts[]` (see §4). |
 | `scenario_format` | str | Template for the `{{scenario}}` macro, e.g. `"{{scenario}}"`. |
 | `personality_format` | str | Template for `{{personality}}`, e.g. `"{{personality}}"`. |
 | `wi_format` | str | World-info wrapper, e.g. `"{0}"`. |
@@ -104,22 +104,22 @@ Each entry is a prompt *definition*. Maps to the `Prompt` class at `st/public/sc
 |---|---|---|
 | `identifier` | str | Stable key. Either a UUID (custom prompts) or a well-known name (`main`, `nsfw`, `jailbreak`, `enhanceDefinitions`, or a **marker** like `chatHistory`). Referenced by `prompt_order`. |
 | `name` | str | Display label (creators use emoji, e.g. `"👀3rd person POV🦅"`). |
-| `role` | str | `system` \| `user` \| `assistant` — the message role emitted. |
+| `role` | str | `system` \| `user` \| `assistant`: the message role emitted. |
 | `content` | str | The actual prompt text. **Absent on markers.** |
 | `system_prompt` | bool | `true` = a built-in/managed prompt (`main`/`nsfw`/`jailbreak`/`enhanceDefinitions` and all markers); `false` = a user-authored custom prompt. |
 | `marker` | bool | `true` = a **positional placeholder** with no `content`; ST substitutes live content at assembly (see §5). |
 | `injection_position` | int | `0` = RELATIVE (sits where `prompt_order` puts it); `1` = ABSOLUTE (injected into chat history at `injection_depth`). Enum at `PromptManager.js:37`. |
 | `injection_depth` | int | Depth from the latest message when `injection_position == 1`. |
 | `forbid_overrides` | bool | If `true`, a character's prompt-override can't replace this prompt. |
-| `enabled` | bool | Whether the definition is active *(note: the per-position toggle in `prompt_order` is the authoritative one — see §2.3)*. |
+| `enabled` | bool | Whether the definition is active *(the per-position toggle in `prompt_order` takes precedence; see §2.3)*. |
 
-**Three categories of prompt** (all live in the same array, distinguished by the two booleans):
+**Three categories of prompt** (all stored in the same array and distinguished by the two booleans):
 
-1. **Markers** (`marker:true`, no content) — placeholders for dynamic content. The standard set: `worldInfoBefore`, `worldInfoAfter`, `charDescription`, `charPersonality`, `scenario`, `personaDescription`, `dialogueExamples`, `chatHistory`.
-2. **Built-in system prompts** (`system_prompt:true, marker:false`) — `main`, `nsfw`, `jailbreak`, `enhanceDefinitions`. Defaults injected at `openai.js:681`.
-3. **Custom prompts** (`system_prompt:false, marker:false`) — the creator's own fragments (CoT blocks, anti-slop rules, POV toggles, etc.), keyed by UUID.
+1. **Markers** (`marker:true`, no content): placeholders for dynamic content. The standard set: `worldInfoBefore`, `worldInfoAfter`, `charDescription`, `charPersonality`, `scenario`, `personaDescription`, `dialogueExamples`, `chatHistory`.
+2. **Built-in system prompts** (`system_prompt:true, marker:false`): `main`, `nsfw`, `jailbreak`, `enhanceDefinitions`. Defaults injected at `openai.js:681`.
+3. **Custom prompts** (`system_prompt:false, marker:false`): the creator's own fragments (CoT blocks, anti-slop rules, POV toggles, etc.), keyed by UUID.
 
-> Example — `Freaky Frankenstein 4 MAX+ Updated.json`: 48 prompts in the library, a mix of all three categories; emoji names; many disabled by default (creator ships toggles the user turns on).
+> Example (`Freaky Frankenstein 4 MAX+ Updated.json`): 48 prompts in the library mixing all three categories, with emoji names and many entries disabled by default as user-selectable toggles.
 
 ### 2.3 `prompt_order[]` — ordering & activation
 
@@ -138,7 +138,7 @@ Each entry is a prompt *definition*. Maps to the `Prompt` class at `st/public/sc
 ```
 
 - `order` is the **assembly sequence**: ST walks it top-to-bottom, and for each `identifier` looks up the definition in `prompts[]`.
-- `enabled` here is the **authoritative on/off** for that position — this is what the creator's "toggles" actually flip.
+- `enabled` here **controls whether that position is included** and is what the creator's toggles flip.
 - `character_id` scopes the order. ST's chat-completion manager uses `promptOrder: { strategy: 'global', dummyId: 100001 }` (`openai.js:687`), so **`100001` is the global/default order** applied to every character. (Per-character overrides would appear as additional array entries keyed by real character ids.)
 - An identifier present in `prompts[]` but absent from `order` is simply not assembled.
 
@@ -196,12 +196,11 @@ Each entry is a prompt *definition*. Maps to the `Prompt` class at `st/public/sc
 </svg>
 <template #caption>
 
-**One import, four hops to a request.** An imported preset is validated and stored
-(`preset-manager.js`), merged into `oai_settings` (`loadOpenAISettings`), and handed to the
-`PromptManager`, which owns the `prompts[]` + `prompt_order` model. At send time,
-`preparePromptsForChatCompletion` walks the order: markers are swapped for live content
-(§5) and every other enabled entry is macro-substituted into a `{ role, content }` message —
-producing the final ordered `messages[]` array for the provider.
+An imported preset is validated and stored by `preset-manager.js`, merged into `oai_settings`
+by `loadOpenAISettings`, and passed to `PromptManager`, which holds the `prompts[]` and
+`prompt_order` model. At send time, `preparePromptsForChatCompletion` walks the order, replaces
+markers with live content (§5), and macro-substitutes every other enabled entry into a
+`{ role, content }` message to produce the ordered `messages[]` array sent to the provider.
 
 </template>
 </Figure>
@@ -217,10 +216,10 @@ Key references:
 Older presets had flat `main_prompt` / `nsfw_prompt` / `jailbreak_prompt` strings. ST migrated to the **modular `prompts[]` + `prompt_order`** model (`registerPromptManagerMigration`, `openai.js:45-75`, which copies those flat fields into `prompts[]` on load).
 
 The modular model exists because RP prompt engineering needs:
-- **Reorderable fragments** — the exact position of system text vs. world info vs. char description vs. chat history materially changes model behavior; `prompt_order` makes ordering first-class.
-- **Toggleable fragments** — creators ship many optional blocks (POV, tense, "Freaky vs Realism mode", anti-slop) disabled, and the user flips per-position `enabled`.
-- **Markers for dynamic content** — the preset can't contain the character/chat/world-info (those come from the session), so markers reserve the *slot* and ST fills it at assembly. This is the crux of the format.
-- **Depth injection** — `injection_position:1` + `injection_depth` lets a fragment be injected N messages deep into the chat (e.g. a "jailbreak at depth 4") rather than in the static preamble.
+- **Reorderable fragments**: the position of system text relative to world info, character description, and chat history changes model behavior, so `prompt_order` stores ordering explicitly.
+- **Toggleable fragments**: creators include optional blocks (POV, tense, "Freaky vs Realism mode", anti-slop) disabled by default so users can toggle `enabled` per position.
+- **Markers for dynamic content**: a preset cannot embed character, chat, or world-info data because those come from the active session, so markers reserve slots that ST fills during assembly.
+- **Depth injection**: `injection_position:1` and `injection_depth` insert a fragment N messages back into the chat history (for example, a jailbreak at depth 4) instead of placing it in the static preamble.
 
 
 ## 5. The marker set (what ST substitutes)
@@ -240,10 +239,10 @@ Markers have **no `content`**; their entry only carries `identifier`, `name`, `s
 
 ## 6. The other two artifact types (for the importer's type-detector)
 
-- **Regex scripts** (`tavo1_*`, `GFX from Context`): `{ id, scriptName, findRegex, replaceString, placement[], disabled, markdownOnly, promptOnly, runOnEdit, substituteRegex, trimStrings[], minDepth, maxDepth }`. ST's *Regex extension* runs find/replace over messages at configured `placement`s (user input / AI output / prompt). **Not a preset** — different subsystem; out of scope for the preset bridge.
+- **Regex scripts** (`tavo1_*`, `GFX from Context`): `{ id, scriptName, findRegex, replaceString, placement[], disabled, markdownOnly, promptOnly, runOnEdit, substituteRegex, trimStrings[], minDepth, maxDepth }`. ST's *Regex extension* runs find/replace over messages at configured `placement`s (user input / AI output / prompt). This belongs to the regex subsystem and is out of scope for the preset bridge.
 - **Character Card V2/V3** (`The Necro Princesses…`): `{ spec, spec_version, data }`. Covered by `CHARACTER_CARD.md`.
 
-A robust importer should sniff the shape and reject/redirect non-preset files rather than coercing them.
+An importer should inspect the JSON shape and reject or redirect non-preset files instead of coercing them.
 
 
 ## 7. Comparison with The Bannered Mare & bridge approach
@@ -252,16 +251,16 @@ The Bannered Mare splits what ST bundles into **one** preset across **two** conc
 
 | ST concept | The Bannered Mare equivalent | Gap |
 |---|---|---|
-| Sampler block (temperature, top_p, max_tokens, source…) | `Preset.parameters` (JSON) — `src/core/persistence/models/preset.py`; schema `src/preset/schemas.py` | Direct-ish: map ST sampler keys → `parameters`. Only present in *full* ST presets. |
-| `prompts[]` + `prompt_order` + format strings + markers | Prompt-assembly layer: `PromptTemplate` + `prompt_fragments` / `template_fragments` tables (Jinja2 prompt construction) | **Structural mismatch** — The Bannered Mare's `Preset` models *only samplers*; the ST prompt system maps to templates/fragments, not to `Preset`. |
+| Sampler block (temperature, top_p, max_tokens, source…) | `Preset.parameters` (JSON) in `src/core/persistence/models/preset.py`; schema in `src/preset/schemas.py` | Direct-ish: map ST sampler keys → `parameters`. Only present in *full* ST presets. |
+| `prompts[]` + `prompt_order` + format strings + markers | Prompt-assembly layer: `PromptTemplate` + `prompt_fragments` / `template_fragments` tables (Jinja2 prompt construction) | **Structural mismatch**: The Bannered Mare's `Preset` stores only samplers, whereas the ST prompt system maps to templates and fragments. |
 
 **Implication for the bridge:** a Freaky Frankenstein (prompts-only) preset has **no sampler data** and maps **entirely onto the prompt-template/fragment side**, not onto `Preset`. A faithful import needs to:
 
 1. **Type-sniff** the JSON (§1) and reject regex/card files.
 2. Translate each `prompts[]` entry → a prompt fragment (`identifier`, `role`, `content`, `injection_position`/`injection_depth`, `enabled`).
-3. Translate `prompt_order[100001].order` → the fragment ordering + enabled flags (the authoritative toggles).
-4. Map the **8 markers** to The Bannered Mare's own assembly slots (char description / persona / world-info / examples / chat history). This is the hard part — it requires The Bannered Mare's prompt builder to expose the same insertion points; markers without a target slot must be dropped or stubbed.
+3. Translate `prompt_order[100001].order` → the fragment ordering + enabled flags (the flags that take precedence).
+4. Map the **8 markers** to The Bannered Mare's own assembly slots (char description / persona / world-info / examples / chat history). This is the hardest step because The Bannered Mare's prompt builder must expose the same insertion points; any marker without a target slot must be dropped or stubbed.
 5. Carry the format strings (`scenario_format`, `wi_format`, nudges) into the corresponding template config.
 6. If a *full* preset, additionally map the sampler block → a `Preset.parameters` row (and reconcile `chat_completion_source` against the provider/model, which The Bannered Mare models separately).
 
-Recommended first milestone: a read-only **importer + validator** that parses a Chat Completion preset, classifies each prompt (marker / system / custom), resolves the `prompt_order`, and emits a normalized intermediate structure — *before* committing to the storage mapping. The marker→slot mapping (step 4) is the design decision that gates a truly faithful bridge.
+Recommended first milestone: build a read-only **importer + validator** that parses a Chat Completion preset, classifies each prompt (marker / system / custom), resolves `prompt_order`, and emits a normalized intermediate structure before deciding on the final storage mapping. The marker→slot mapping (step 4) determines how closely the bridge can match SillyTavern's behavior.

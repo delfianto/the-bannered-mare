@@ -4,66 +4,65 @@ title: API Reference
 
 # API Reference
 
-The backend exposes a single REST API — the same contract the frontend consumes and the
-one described by the repo-root [`openapi.json`](https://github.com/delfianto/the-bannered-mare/blob/main/openapi.json).
-This section documents **every endpoint**, grouped by the [domain](/architecture/backend/data-model)
-it belongs to. Read this overview first: it covers the conventions that hold across the
-whole API — base URL, the response envelope, pagination, filtering, and errors — so the
-per-domain pages can stay focused on what's specific to each.
+The backend exposes one REST API. The frontend uses this API, and the repo-root
+[`openapi.json`](https://github.com/delfianto/the-bannered-mare/blob/main/openapi.json)
+describes it. This section documents **every endpoint**, grouped by the
+[domain](/architecture/backend/data-model) it belongs to. This overview covers the shared
+conventions (base URL, response format, pagination, filtering, and errors). The per-domain
+pages only cover details specific to each area.
 
 ::: tip The spec is the source of truth
-This reference is written and curated for reading. For the exhaustive, always-current,
-machine-readable view, a running backend serves interactive **Swagger UI** at
+This reference is written for humans to read. For the complete, up-to-date, machine-readable
+schema, a running backend serves interactive **Swagger UI** at
 `http://localhost:8000/docs` and the raw spec at `http://localhost:8000/openapi.json`.
-Anything here and the spec disagree on, the spec wins.
+If this guide and the spec disagree, follow the spec.
 :::
 
 ## Base URL and structure
 
-There is no version prefix and no gateway — the service is addressed directly. In local
-development that is `http://localhost:8000`.
+Requests go directly to the backend with no version prefix or gateway. In local
+development, the base URL is `http://localhost:8000`.
 
 | Prefix | Holds |
 |--------|-------|
-| `/api/…` | Everything application-facing — characters, chats, providers, prompts, RAG, and so on. |
+| `/api/…` | Application endpoints: characters, chats, providers, prompts, RAG, and related resources. |
 | `/health` | Liveness/readiness probe. |
 | `/admin/…` | Read-only operational log queries. |
-| `/`, `/demo` | The API root banner and a minimal built-in HTML chat page for manual testing. |
+| `/`, `/demo` | The API root banner and a simple built-in HTML chat page for manual testing. |
 
 ## Authentication
 
-**There is none.** The Bannered Mare is designed to be **self-hosted and run locally**, so
-the API is unauthenticated and every endpoint is open to whoever can reach the port. The
-credentials that matter — your LLM provider API keys — never travel over this API and are
-never stored in the database; the backend reads them from server-side **environment
-variables** (see [LLM Providers](/providers/)). Do not expose this service directly to an
-untrusted network. If you need remote access, put it behind your own authenticating proxy
-or an SSH tunnel.
+There is no authentication. The Bannered Mare is meant to be **self-hosted and run locally**,
+so every endpoint is open to anyone who can reach the port. LLM provider API keys are read
+from server-side **environment variables** (see [LLM Providers](/providers/)); they are
+never sent through this API or stored in the database. Do not expose this service directly
+to an untrusted network. If you need remote access, put it behind an authenticating proxy or
+an SSH tunnel.
 
 ## Content types
 
-Requests and responses are **`application/json`** unless noted. Three kinds of endpoint
-differ:
+Requests and responses use **`application/json`** unless noted. Three types of endpoints
+use other formats:
 
 - **File uploads** use `multipart/form-data`: creating or updating a character or persona
   (the avatar is an uploaded file alongside the fields), and the character / preset
   **import** endpoints.
-- **Binary downloads** return the raw bytes: avatar images (`image/*`) and the character
-  PNG export.
-- **Streaming** responses use Server-Sent Events (`text/event-stream`) — only when sending
+- **Binary downloads** return raw bytes: avatar images (`image/*`) and the character PNG
+  export.
+- **Streaming** responses use Server-Sent Events (`text/event-stream`), only when sending
   a message with `?stream=true` (see [Streaming](#streaming-completions)).
 
 ## Identifiers and timestamps
 
-Every resource is keyed by a **12-character nanoid** string (e.g. `"V1StGXR8Z5jd"`) — not a
-sequential integer or a UUID. IDs are URL-safe and appear both in paths
-(`/api/characters/{character_id}`) and as `*_id` fields in bodies. All timestamps
-(`created_at`, `updated_at`, and friends) are **ISO 8601 in UTC**, e.g.
+Every resource uses a **12-character nanoid** string as its ID (for example,
+`"V1StGXR8Z5jd"`), rather than a sequential integer or UUID. IDs are URL-safe and appear
+both in paths (`/api/characters/{character_id}`) and as `*_id` fields in bodies. All
+timestamps (such as `created_at` and `updated_at`) are **ISO 8601 in UTC**, for example
 `"2026-07-07T14:32:10.512Z"`.
 
 ## The response envelope
 
-Single resources are returned bare — the object *is* the body:
+Single-resource endpoints return the object directly as the response body:
 
 ```json
 {
@@ -74,8 +73,8 @@ Single resources are returned bare — the object *is* the body:
 }
 ```
 
-**Paginated** list endpoints wrap their results in a consistent envelope — an `items`
-array plus a `meta` object — so a client can page without special-casing each resource:
+**Paginated** list endpoints wrap results in an object with an `items` array and a `meta`
+object, so clients can paginate the same way across endpoints:
 
 ```json
 {
@@ -84,26 +83,25 @@ array plus a `meta` object — so a client can page without special-casing each 
 }
 ```
 
-Not every list is paginated. Small, bounded collections (a message's alternatives, RAG
-search hits) return a **bare JSON array**. Each per-domain page states which style an
-endpoint uses.
+Small, bounded lists (such as a message's alternatives or RAG search hits) return a plain
+JSON array without pagination. Each domain page notes which format each endpoint returns.
 
 ## Pagination
 
-Two strategies share the one `meta` envelope; which fields are populated tells you which
-one an endpoint uses.
+Paginated endpoints use the same `meta` object for two pagination styles. The fields present
+in `meta` show which style is active.
 
-**Offset (page-based)** — the default for most catalog-style lists (characters, models,
-personas, presets, profiles, templates, fragments). Request a `page` (1-based) and a
-`limit`; the response's `meta` carries `total` and `page` so you can render numbered pages.
+**Offset (page-based):** the default for most catalog-style lists (characters, models,
+personas, presets, profiles, templates, fragments). Pass a `page` (1-based) and a `limit`.
+The `meta` object includes `total` and `page` so you can render numbered pages.
 
 ```bash
 curl "http://localhost:8000/api/characters?page=2&limit=10"
 ```
 
-**Cursor (infinite scroll)** — used where new rows arrive at the head and stable paging
-matters: **chats** and a chat's **messages**. Pass `limit` and, for the next page, the
-`cursor` from the previous `meta`; `has_more` tells you when to stop.
+**Cursor (infinite scroll):** used for **chats** and a chat's **messages**, where new rows
+appear at the top and stable paging matters. Pass `limit` and, for the next page, the
+`cursor` from the previous `meta`. Stop when `has_more` is `false`.
 
 ```bash
 # first page
@@ -121,7 +119,7 @@ The operator suffix maps to a SQL comparison:
 |--------|---------|---------|
 | *(none)* / `__eq` | equals | `?provider_id=V1StGXR8Z5jd` |
 | `__ilike` | case-insensitive substring | `?name__ilike=lydia` |
-| `__ge` / `__le` | ≥ / ≤ (great for dates) | `?created_at__ge=2026-01-01` |
+| `__ge` / `__le` | ≥ / ≤ (useful for dates) | `?created_at__ge=2026-01-01` |
 | `__in` | in a set | `?gender__in=female,non-binary` |
 
 The available filters differ per endpoint and are listed on each domain page.
@@ -134,21 +132,21 @@ The API uses standard HTTP semantics:
 |------|------|
 | `200 OK` | Successful read or update. |
 | `201 Created` | A resource was created (most `POST`s). |
-| `204 No Content` | A successful `DELETE` — empty body. |
-| `404 Not Found` | The addressed resource doesn't exist. |
-| `409 Conflict` | A uniqueness or state conflict — a duplicate name/slug, or a delete blocked by a dependent resource. |
+| `204 No Content` | A successful `DELETE`, with an empty body. |
+| `404 Not Found` | The requested resource does not exist. |
+| `409 Conflict` | A uniqueness or state conflict, such as a duplicate name/slug or a delete blocked by a dependent resource. |
 | `422 Unprocessable Entity` | Request validation failed (bad/missing fields, wrong types). |
 
 ## Errors
 
-A plain error carries a `detail` string:
+A plain error returns a `detail` string:
 
 ```json
 { "detail": "Character not found" }
 ```
 
-Validation errors (`422`) come from FastAPI/Pydantic and list exactly what failed, each
-with a `loc` path into the request, a human `msg`, and a machine `type`:
+Validation errors (`422`) come from FastAPI/Pydantic and list each failure with a `loc`
+path into the request, a readable `msg`, and a machine-readable `type`:
 
 ```json
 {
@@ -161,16 +159,15 @@ with a `loc` path into the request, a human `msg`, and a machine `type`:
 ## Streaming completions
 
 Sending a message is the one endpoint with two response modes. `POST
-/api/chats/{chat_id}/messages` returns a normal JSON `MessageResponse` by default; add
-**`?stream=true`** and it returns a Server-Sent Event stream instead, emitting typed events
-as the model generates so the UI can render tokens live. The frontend's parser for this
-stream is described in
-[Backend Connection](/architecture/frontend/backend-connection); the mechanics of the
-completion loop are in [LLM Integration](/architecture/backend/llm-integration).
+/api/chats/{chat_id}/messages` returns a normal JSON `MessageResponse` by default. Add
+**`?stream=true`** to receive a Server-Sent Event stream instead, with typed events emitted
+as the model generates tokens. See [Backend Connection](/architecture/frontend/backend-connection)
+for the frontend stream parser and [LLM Integration](/architecture/backend/llm-integration)
+for the backend completion loop.
 
 ## The domains
 
-The API's ~110 operations divide into seven areas, mirroring the
+The API has about 110 operations across seven domains, matching the
 [data model](/architecture/backend/data-model):
 
 | Domain | Covers |
@@ -181,4 +178,4 @@ The API's ~110 operations divide into seven areas, mirroring the
 | [Knowledge & RAG](/api/knowledge-and-rag) | The data bank and semantic search. |
 | [Providers & Models](/api/providers-and-models) | Provider connections, canonical models, routes, capability profiles, and live model discovery. |
 | [Prompt Building](/api/prompt-building) | Profiles (loadouts), presets, templates, and fragments. |
-| [System & Admin](/api/system) | Health, the operational log queries, and the built-ins. |
+| [System & Admin](/api/system) | Health, operational log queries, and built-in endpoints. |

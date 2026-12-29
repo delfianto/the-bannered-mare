@@ -4,11 +4,11 @@ title: Characters & Personas
 
 # Characters & Personas
 
-Two resources define *who* is in a scene: the **character** is the NPC the model roleplays,
-and the **persona** is the user's own role. Both carry an avatar (uploaded as a file, served
-back as an image), which is why their create/update endpoints use `multipart/form-data`
-rather than JSON. Characters additionally support **import/export** in the TavernCard V1/V2
-format used across the SillyTavern ecosystem. See the
+Two resources define who is in a scene: a **character** is the NPC the model roleplays, and
+a **persona** represents the user. Both include an avatar (uploaded as a file and returned
+as an image), so their create and update endpoints use `multipart/form-data` instead of JSON.
+Characters also support TavernCard V1/V2 **import and export**, the format used by
+SillyTavern and compatible tools. See the
 [data model](/architecture/backend/data-model#characters-personas) for how they relate to
 chats and lorebooks.
 
@@ -30,7 +30,7 @@ chats and lorebooks.
 
 ### The character resource
 
-`CharacterResponse` — the shape returned by get, list items, create, and update:
+`CharacterResponse` is returned by get, list (inside `items`), create, and update:
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -40,18 +40,18 @@ chats and lorebooks.
 | `personality` | string \| null | Traits and behavior. |
 | `first_message` | string \| null | Opening greeting for a new chat. |
 | `alternate_greetings` | string[] \| null | Additional opening messages. |
-| `example_dialogues` | string[] \| null | Example exchanges that steer the style. |
+| `example_dialogues` | string[] \| null | Example exchanges that guide the style. |
 | `scenario` | string \| null | The situational framing. |
-| `post_history_instructions` | string \| null | Instructions injected *after* chat history (jailbreak slot). |
+| `post_history_instructions` | string \| null | Instructions inserted *after* chat history (jailbreak slot). |
 | `system_prompt` | string \| null | Per-character system-prompt override (V2 spec). |
 | `tags` | string[] \| null | For categorizing and filtering. |
 | `gender` | enum \| null | `male` · `female` · `non-binary` · `others`. |
 | `custom_gender` | string \| null | Free text when `gender` is `others`. |
 | `species`, `age`, `creator` | string \| null | Card metadata. |
-| `creator_notes` | string \| null | Notes for humans — **never** sent to the LLM. |
+| `creator_notes` | string \| null | Notes for humans. Not sent to the LLM. |
 | `character_version` | string \| null | Version string from the card spec. |
 | `version` | integer | Internal card version (default `1`). |
-| `avatar`, `avatar_large`, `avatar_thumbnail` | string \| null | Server paths; fetch the images via the avatar endpoints. |
+| `avatar`, `avatar_large`, `avatar_thumbnail` | string \| null | Server paths; fetch the images through the avatar endpoints. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
 **Listing** is offset-paginated (`page`, `limit`) and filterable by `name__ilike`,
@@ -61,8 +61,8 @@ chats and lorebooks.
 curl "http://localhost:8000/api/characters?page=1&limit=10&name__ilike=lydia"
 ```
 
-**Creating** posts form fields (not JSON); the avatar is an uploaded file, and the list
-fields carry the card's string encodings. Only `name` is required:
+**Creating** uses form fields instead of JSON. The avatar is an uploaded file, and list
+fields use the card's string encoding. Only `name` is required:
 
 ```bash
 curl -X POST http://localhost:8000/api/characters \
@@ -76,12 +76,12 @@ curl -X POST http://localhost:8000/api/characters \
 
 ### Import & export
 
-`POST /api/characters/import` takes a single `file` (`multipart/form-data`) — either a
-TavernCard **PNG** (JSON embedded in a `tEXt` chunk) or a raw **JSON** card, V1 or V2 — and
-creates a character from it, returning the new `CharacterResponse`. The two export
-endpoints are the inverse: `/export/json` returns a TavernCard V2 JSON document, and
-`/export/png` returns the avatar PNG with that same JSON embedded, so a character round-trips
-through other TavernCard-compatible tools.
+`POST /api/characters/import` accepts a single `file` (`multipart/form-data`). It can be
+either a TavernCard **PNG** (JSON stored in a `tEXt` chunk) or a raw **JSON** card in V1 or
+V2 format. The endpoint creates a character from the file and returns the new
+`CharacterResponse`. The export endpoints do the reverse: `/export/json` returns a
+TavernCard V2 JSON document, and `/export/png` returns the avatar PNG with that same JSON
+embedded so the card can be imported into other TavernCard-compatible tools.
 
 ```bash
 curl -X POST http://localhost:8000/api/characters/import -F "file=@aela.png"    # → 201
@@ -110,15 +110,15 @@ curl -OJ "http://localhost:8000/api/characters/V1StGXR8Z5jd/export/png"         
 |-------|------|-------|
 | `id` | string | 12-char nanoid. |
 | `name` | string | **Required.** Unique. |
-| `description` | string \| null | The user's role/characteristics for RP context. |
+| `description` | string \| null | The user's role and background for RP context. |
 | `is_default` | boolean | Whether new chats adopt this persona automatically. |
-| `avatar`, `avatar_large`, `avatar_thumbnail` | string \| null | Server paths; fetch via the avatar endpoints. |
+| `avatar`, `avatar_large`, `avatar_thumbnail` | string \| null | Server paths; fetch through the avatar endpoints. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
 Listing is offset-paginated and filterable by `name__ilike` and `is_default`. Create and
-update are `multipart/form-data` (fields `name`, `description`, `is_default`, and an
-optional `avatar` file). Setting a default is a dedicated action so exactly one persona
-holds the flag:
+update use `multipart/form-data` with `name`, `description`, `is_default`, and an optional
+`avatar` file. Default selection has its own endpoint so only one persona is marked
+default at a time:
 
 ```bash
 curl -X POST http://localhost:8000/api/personas/ \
@@ -127,6 +127,6 @@ curl -X POST http://localhost:8000/api/personas/ \
 curl -X POST http://localhost:8000/api/personas/V1StGXR8Z5jd/set-default   # → PersonaResponse
 ```
 
-> **Trailing slash:** the persona collection is `/api/personas/` (with a trailing slash),
-> whereas characters use `/api/characters` (without). The frontend's generated client
-> handles this for you; hand-written callers should match the spec exactly.
+> **Trailing slash:** The persona collection is `/api/personas/` (with a trailing slash),
+> while characters use `/api/characters` (without). The frontend's generated client
+> handles this automatically. Manual callers should match the schema exactly.

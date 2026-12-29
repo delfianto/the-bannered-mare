@@ -104,7 +104,7 @@ The `CreateChatCompletionRequest` is composed from two schemas:
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `stream` | boolean \| null | `false` | Enable Server-Sent Events streaming. |
-| `stream_options` | object \| null | `null` | Only when `stream=true`. Properties: `include_usage` (boolean) — adds a final chunk with token usage stats. |
+| `stream_options` | object \| null | `null` | Only when `stream=true`. Properties: `include_usage` (boolean), which adds a final chunk with token usage stats. |
 
 #### Tool / Function Calling
 
@@ -193,7 +193,7 @@ Same as system but for o-series (o1, o3, o4-mini). These models don't accept `sy
 }
 ```
 
-For conversation history replay — includes the model's previous responses including any
+For conversation history replay. Includes the model's previous responses, including any
 tool calls it made.
 
 ### 4.5 Tool Message
@@ -414,7 +414,7 @@ Chunk 5: delta = {}, finish_reason = "tool_calls"
 | `function.name` | string | yes | Function name (a-z, A-Z, 0-9, underscores, dashes; max 64) |
 | `function.description` | string | no | Used by model to decide when to call |
 | `function.parameters` | JSON Schema object | no | Input parameters schema |
-| `function.strict` | boolean \| null | no | Default `false`. If `true`, model strictly follows schema (Structured Outputs). |
+| `function.strict` | boolean \| null | no | Default `false`. If `true`, the model enforces the schema (Structured Outputs). |
 
 ### 7.2 Tool Choice
 
@@ -439,7 +439,7 @@ Chunk 5: delta = {}, finish_reason = "tool_calls"
 ```
 
 Note: `arguments` is a **string** (JSON-encoded), not an object. The model may produce invalid
-JSON — callers must validate.
+JSON, so callers must validate it.
 
 ### 7.4 Relevance to The Bannered Mare
 
@@ -491,7 +491,7 @@ Forces valid JSON output. Requires "JSON" mentioned in system/user message.
 }
 ```
 
-**Structured Outputs** — model output guaranteed to match the provided JSON Schema.
+**Structured Outputs**: model output is guaranteed to match the provided JSON Schema.
 
 ### 8.4 Relevance to The Bannered Mare
 
@@ -574,15 +574,15 @@ overrides).
 
 ### 10.2 What It Gets Right
 
-1. **Bearer token auth** — correct (only sent when an API key is configured)
-2. **POST to /chat/completions** — correct for OpenAI-compatible APIs
-3. **SSE parsing** — handles `data: ` prefix and `[DONE]` signal
-4. **Parameter merging** — capability defaults + model overrides + preset overrides
-5. **Error mapping** — HTTP status → custom exception types (in the gateway)
-6. **Typed responses** — content, usage, finish_reason, and reasoning parsed into dataclasses
-7. **Parameter selection** — only keys in `_OPENAI_PARAMS` (incl. `max_completion_tokens`,
+1. **Bearer token auth**: sent only when an API key is configured
+2. **POST to /chat/completions**: matches OpenAI-compatible APIs
+3. **SSE parsing**: handles the `data: ` prefix and `[DONE]` signal
+4. **Parameter merging**: capability defaults, then model overrides, then preset overrides
+5. **Error mapping**: HTTP status mapped to custom exception types in the gateway
+6. **Typed responses**: content, usage, finish_reason, and reasoning parsed into dataclasses
+7. **Parameter selection**: only keys in `_OPENAI_PARAMS` (incl. `max_completion_tokens`,
    `reasoning_effort`, `stop`, `response_format`, `tools`, `stream_options`) are forwarded
-8. **Reasoning capture** — `reasoning_content` / `reasoning` fields surfaced on the response
+8. **Reasoning capture**: `reasoning_content` / `reasoning` fields surfaced on the response
 
 ### 10.3 What It Still Misses
 
@@ -618,33 +618,33 @@ current `OpenAIAdapter` / `ProviderGateway` implementation.
 
 | # | Gap | Severity | Status |
 |---|---|---|---|
-| 1 | Typed response objects | P0 | Done — `parse_response` returns `CompletionResponse` |
+| 1 | Typed response objects | P0 | Done: `parse_response` returns `CompletionResponse` |
 | 2 | Usage returned to caller | P0 | Done at the gateway (`CompletionResponse.usage`); downstream storage out of scope here |
-| 3 | `max_completion_tokens` support | P0 | Done — in `_OPENAI_PARAMS`, forwarded when present |
-| 4 | `developer` role support | P0 | Open — messages passed through as-is; no `system`→`developer` rewrite |
-| 5 | Endpoint varies by provider | P0 | Done — each adapter builds its own URL |
-| 6 | Abort/cancel mechanism | P1 | Open — stream runs to completion |
-| 7 | `n > 1` for swiping | P1 | Partial — `n` is forwarded; only the first choice is parsed |
-| 8 | `reasoning_effort` | P1 | Done — forwarded via `_OPENAI_PARAMS` |
-| 9 | `stop` sequences | P1 | Done — forwarded via `_OPENAI_PARAMS` |
-| 10 | `stream_options.include_usage` | P1 | Done — forwarded; usage parsed from the final chunk |
-| 11 | Single-use httpx client | P2 | Open — a new `AsyncClient` per call |
-| 12 | `response_format` passthrough | P2 | Done — forwarded via `_OPENAI_PARAMS` |
-| 13 | `logprobs` / `top_logprobs` | P2 | Done — forwarded via `_OPENAI_PARAMS` |
-| 14 | `logit_bias` | P2 | Done — forwarded via `_OPENAI_PARAMS` |
-| 15 | Multimodal messages | P2 | Open — not modeled as typed content parts |
-| 16 | Typed tool calling | P3 | Partial — `tools`/`tool_choice` forwarded; tool calls not parsed |
-| 17 | `seed` support | P3 | Done — forwarded via `_OPENAI_PARAMS` |
-| 18 | `service_tier` | P3 | Open — not in `_OPENAI_PARAMS` |
-| 19 | `web_search_options` | P3 | Open — not in `_OPENAI_PARAMS` |
+| 3 | `max_completion_tokens` support | P0 | Done: in `_OPENAI_PARAMS`, forwarded when present |
+| 4 | `developer` role support | P0 | Open: messages passed through as-is; no `system`→`developer` rewrite |
+| 5 | Endpoint varies by provider | P0 | Done: each adapter builds its own URL |
+| 6 | Abort/cancel mechanism | P1 | Open: stream runs to completion |
+| 7 | `n > 1` for swiping | P1 | Partial: `n` is forwarded; only the first choice is parsed |
+| 8 | `reasoning_effort` | P1 | Done: forwarded via `_OPENAI_PARAMS` |
+| 9 | `stop` sequences | P1 | Done: forwarded via `_OPENAI_PARAMS` |
+| 10 | `stream_options.include_usage` | P1 | Done: forwarded; usage parsed from the final chunk |
+| 11 | Single-use httpx client | P2 | Open: a new `AsyncClient` per call |
+| 12 | `response_format` passthrough | P2 | Done: forwarded via `_OPENAI_PARAMS` |
+| 13 | `logprobs` / `top_logprobs` | P2 | Done: forwarded via `_OPENAI_PARAMS` |
+| 14 | `logit_bias` | P2 | Done: forwarded via `_OPENAI_PARAMS` |
+| 15 | Multimodal messages | P2 | Open: not modeled as typed content parts |
+| 16 | Typed tool calling | P3 | Partial: `tools`/`tool_choice` forwarded; tool calls not parsed |
+| 17 | `seed` support | P3 | Done: forwarded via `_OPENAI_PARAMS` |
+| 18 | `service_tier` | P3 | Open: not in `_OPENAI_PARAMS` |
+| 19 | `web_search_options` | P3 | Open: not in `_OPENAI_PARAMS` |
 
 
 ## 12. Multi-Provider Architecture Design
 
 ### 12.1 The Problem It Solves
 
-The original design had ONE client that assumed ALL providers speak the OpenAI protocol. That was
-fundamentally broken — hence the adapter layer described below, which is now the shipped design:
+The original design used one client that assumed every provider uses the OpenAI protocol. That
+broke on non-OpenAI APIs, which led to the current adapter layer:
 
 | Provider | Endpoint | Message Format | Auth | Key Differences |
 |---|---|---|---|---|
@@ -656,7 +656,7 @@ fundamentally broken — hence the adapter layer described below, which is now t
 
 ### 12.2 Architecture: Strategy Pattern + Adapter Layer
 
-<Figure tag="Figure 1" title="Strategy pattern — one gateway, many adapters" id="fig-adapter-strategy">
+<Figure tag="Figure 1" title="Strategy pattern: one gateway, many adapters" id="fig-adapter-strategy">
 <svg viewBox="0 0 720 400" role="img" aria-label="Provider gateway routing to per-provider adapters" style="font-family:var(--vp-font-family-base)">
   <defs>
     <marker id="tbm-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -695,20 +695,20 @@ fundamentally broken — hence the adapter layer described below, which is now t
 </svg>
 <template #caption>
 
-**One provider-agnostic call, translated per provider.** `ChatMessageService` speaks only to
-the `ProviderGateway`; the gateway selects the adapter for the target model, and each adapter
-translates the shared request into its provider's native API. Adding a provider means adding an
-adapter — nothing above the gateway changes.
+**One provider-agnostic call, translated per provider.** `ChatMessageService` calls only
+`ProviderGateway`. The gateway picks the adapter for the target model, and each adapter converts
+the shared request into its provider's native API. Adding a provider only requires adding an
+adapter; code above the gateway does not change.
 
 </template>
 </Figure>
 
 ### 12.3 Key Abstractions
 
-The canonical types live in `src/provider/adapters/base.py`. There is **no `CompletionRequest`
-object** — the gateway passes an OpenAI-format `messages` list (list of `{role, content}` dicts)
-and a merged `parameters` dict directly into each adapter's `build_payload()`. Only the response
-and streaming shapes are typed:
+The canonical types are defined in `src/provider/adapters/base.py`. There is **no
+`CompletionRequest` object**. The gateway passes an OpenAI-format `messages` list (list of
+`{role, content}` dicts) and a merged `parameters` dict directly into each adapter's
+`build_payload()`. Only the response and streaming shapes are typed:
 
 ```python
 # ---- Shared types (provider-agnostic), src/provider/adapters/base.py ----
@@ -740,14 +740,14 @@ class StreamChunk:
 ```
 
 Message roles come from the persistence layer's `MessageRole` enum (`user`, `assistant`,
-`system` — no `developer` or `tool` role). `finish_reason` is a plain string that adapters
+`system`; there is no `developer` or `tool` role). `finish_reason` is a plain string that adapters
 normalize toward the OpenAI vocabulary (`stop`, `length`, `tool_calls`, `content_filter`). There
 are no `CompletionRequest`, `CompletionChunk`, `FinishReason`, or `ReasoningEffort` types, and
 tool-call / content-part types are not yet modeled.
 
 ### 12.4 The Adapter Interface
 
-Adapters are **stateless data transformers** — they do not make HTTP calls. The `ProviderGateway`
+Adapters are **stateless data transformers** and do not make HTTP calls. The `ProviderGateway`
 owns the `httpx` client, timeouts, and error handling, and calls these hooks:
 
 ```python
@@ -790,7 +790,7 @@ class ProviderAdapter(ABC):
         return 120.0
 ```
 
-The adapter registry lives in `src/provider/adapters/__init__.py`, and `get_adapter()` resolves a
+The adapter registry is in `src/provider/adapters/__init__.py`, and `get_adapter()` resolves a
 `ProviderType` to a concrete adapter class (falling back to `OpenAIAdapter`):
 
 ```python
@@ -855,14 +855,14 @@ src/provider/
   model_cache.py         ← ModelListCache (TTL cache of discovered models)
 ```
 
-There is no separate `types.py` (canonical types live in `base.py`) and no `openrouter.py` —
+There is no separate `types.py` (canonical types are in `base.py`) and no `openrouter.py` because
 OpenRouter reuses `OpenAIAdapter`. The old `client.py` has been removed.
 
 ### 13.2 OpenAIAdapter Implementation
 
-The shipped `OpenAIAdapter` is a stateless transformer. `build_payload()` forwards only the keys
-it recognizes (the `_OPENAI_PARAMS` allowlist), and it does **not** rename `max_tokens` — the
-allowlist carries both `max_tokens` and `max_completion_tokens` as-is:
+`OpenAIAdapter` is a stateless transformer. `build_payload()` forwards only the keys in the
+`_OPENAI_PARAMS` allowlist. It does **not** rename `max_tokens`; the allowlist keeps both
+`max_tokens` and `max_completion_tokens` as-is:
 
 ```python
 _OPENAI_PARAMS = {
@@ -946,8 +946,8 @@ The `OpenAIAdapter` can be reused (or minimally subclassed) for:
 | **Custom** | Yes | User-provided `base_url` |
 
 Providers that need entirely separate adapters:
-- **Anthropic** — different payload, auth, and response format
-- **Google Gemini** — completely different API structure
+- **Anthropic**: different payload, auth, and response format
+- **Google Gemini**: different API structure
 
 
 ## 14. Shared Abstractions (Provider-Agnostic)
@@ -1081,7 +1081,7 @@ class ToolCallChunk:
 ```
 1. src/provider/adapters/base.py
    - ProviderAdapter ABC + CompletionResponse, StreamChunk, TokenUsage
-   - (no separate types.py; no CompletionRequest — messages+parameters are passed directly)
+   - (no separate types.py; no CompletionRequest: messages+parameters are passed directly)
 
 2. src/provider/adapters/openai.py
    - OpenAIAdapter: headers, URL, payload (via _OPENAI_PARAMS), response + stream parsing
@@ -1096,9 +1096,9 @@ class ToolCallChunk:
    - OllamaAdapter and LMStudioAdapter subclass OpenAIAdapter (local-server URL/auth/timeout)
 
 5. Non-OpenAI providers
-   - src/provider/adapters/anthropic.py — AnthropicAdapter (system top-level, x-api-key +
+   - src/provider/adapters/anthropic.py: AnthropicAdapter (system top-level, x-api-key +
      anthropic-version, prompt caching, thinking, distinct response parsing)
-   - src/provider/adapters/gemini.py — GeminiAdapter (contents/parts, key as query param,
+   - src/provider/adapters/gemini.py: GeminiAdapter (contents/parts, key as query param,
      generationConfig, safetySettings, ?alt=sse streaming)
 
 6. Model discovery

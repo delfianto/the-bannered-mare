@@ -3,7 +3,7 @@ layout: home
 hero:
   name: The Bannered Mare
   text: Self-Hosted AI Roleplay
-  tagline: Bring your own API keys or local models — rich characters, lorebooks, semantic memory, and streaming tales. Deploy with Docker or run standalone.
+  tagline: Bring your own API keys or local models for characters, lorebooks, semantic memory, and streaming roleplay. Deploy with Docker or run standalone.
   actions:
     - theme: brand
       text: Deploy with Docker

@@ -3,8 +3,8 @@
 This page assumes the [Character Cards Analysis](/sillytavern/analysis/character-cards) for how
 SillyTavern works internally, and focuses on where The Bannered Mare diverges and why.
 
-Both read the same card ecosystem, but differ on how many specs they cover and how strictly they
-validate:
+Both tools read the same card ecosystem, but they cover different spec versions and validate
+them differently:
 
 <Figure tag="Figure 1" title="Strict 3-spec validation vs permissive 2-spec parsing" id="fig-cmp-cards">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern vs The Bannered Mare character cards" style="font-family:var(--vp-font-family-base)">
@@ -15,23 +15,23 @@ validate:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Specs — V1 · V2 · V3</text>
-    <text x="40" y="122">Validation — strict (presence + type checks)</text>
-    <text x="40" y="154">Order — try V1 → V2 → V3, first match wins</text>
-    <text x="40" y="186">Storage — PNG tEXt chunk (chara / ccv3)</text>
+    <text x="40" y="90">Specs: V1 · V2 · V3</text>
+    <text x="40" y="122">Validation: strict (presence + type checks)</text>
+    <text x="40" y="154">Order: try V1 → V2 → V3, first match wins</text>
+    <text x="40" y="186">Storage: PNG tEXt chunk (chara / ccv3)</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Broader specs, reports errors</text>
-    <text x="408" y="90">Specs — V1 · V2 (+ Pygmalion field names)</text>
-    <text x="408" y="122">Validation — permissive (.get with defaults)</text>
-    <text x="408" y="154">Detection — V2-first, else fall back to V1</text>
-    <text x="408" y="186">Storage — DB model + local asset files</text>
+    <text x="408" y="90">Specs: V1 · V2 (+ Pygmalion field names)</text>
+    <text x="408" y="122">Validation: permissive (.get with defaults)</text>
+    <text x="408" y="154">Detection: V2-first, else fall back to V1</text>
+    <text x="408" y="186">Storage: DB model + local asset files</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Fewer specs, lenient import</text>
   </g>
 </svg>
 <template #caption>
 
-**Strict-and-broad vs lenient-and-focused.** SillyTavern validates V1/V2/V3 with type checks and
-error reporting; The Bannered Mare parses V1/V2 permissively (filling missing fields with
-defaults) and also accepts legacy Pygmalion field names.
+SillyTavern validates V1, V2, and V3 cards with type checks and error reporting. The Bannered
+Mare parses V1 and V2 permissively, fills missing fields with defaults, and accepts legacy
+Pygmalion field names.
 
 </template>
 </Figure>
@@ -59,7 +59,7 @@ Detection is V2-first: if `spec` and `data` exist, or if `data` is a dict, parse
 | BYAF support | Yes (Backyard AI) | No |
 | YAML import | Yes | No |
 
-The Bannered Mare's parser is deliberately lenient -- it accepts partial cards without error. ST's validator rejects cards missing required fields but still has fallback paths (V1 -> V2 -> V3 cascade).
+The Bannered Mare's parser accepts partial cards without raising an error. ST's validator rejects cards that are missing required fields, though it falls back through a V1 -> V2 -> V3 cascade.
 
 
 ## 2. Storage Model
@@ -115,7 +115,7 @@ SillyTavern imports six formats (PNG, JSON, YAML, CharX, BYAF, with JSON auto-de
 
 JSON detection: if `spec`+`data` present, parse as V2; if `data` is a dict, parse as V2; otherwise V1 (including Pygmalion field aliases).
 
-Export formats (2): PNG (V2 JSON in tEXt chunk), JSON (V2 format, 2-space indent). No field stripping on export -- all persisted fields are included.
+Export formats (2): PNG (V2 JSON in tEXt chunk) and JSON (V2 format, 2-space indent). Export does not strip fields, so all persisted fields are included.
 
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|-------------|-----------------|
@@ -259,7 +259,7 @@ For SillyTavern the avatar *is* the character file: changing it rewrites the PNG
 
 ## 7. Character Book / Lorebook Integration
 
-In SillyTavern the `character_book` is an optional embedded field on `data` (V2 spec) — 8 spec fields plus 25+ ST extension fields per entry — linked to external World Info files and round-tripped with the card ([Analysis §8 ›](/sillytavern/analysis/character-cards#_8-character-book-embedded-lorebook)).
+In SillyTavern, `character_book` is an optional embedded field on `data` in the V2 spec. Each entry holds 8 spec fields plus more than 25 ST extension fields, and the book links to external World Info files and round-trips with the card ([Analysis §8 ›](/sillytavern/analysis/character-cards#_8-character-book-embedded-lorebook)).
 
 **The Bannered Mare** makes lorebooks a separate database entity with a foreign key relationship to characters.
 
@@ -300,7 +300,7 @@ lore_entries table:
 | Match targets | 6 configurable targets (persona, character desc, personality, etc.) | Not implemented |
 | Regex matching | Via ST extensions | `use_regex` column on `lore_entries` |
 
-The Bannered Mare's lorebook schema covers the core activation model (keys, secondary keys, position, depth, priority) but omits ST's advanced features (probability, stickiness, cooldown, group scoring, multi-target matching). Character book data now round-trips through import/export -- an embedded `character_book` is expanded into `Lorebook`/`LoreEntry` rows on import and re-embedded on export -- though only the core V2 fields survive the round trip; ST's advanced extension fields are dropped.
+The Bannered Mare's lorebook schema covers the core activation model (keys, secondary keys, position, depth, priority) but omits ST's advanced features (probability, stickiness, cooldown, group scoring, multi-target matching). Character book data now round-trips through import and export: an embedded `character_book` is expanded into `Lorebook`/`LoreEntry` rows on import and re-embedded on export. Only the core V2 fields are kept; ST's advanced extension fields are dropped.
 
 
 ## 8. Caching
@@ -323,7 +323,7 @@ SillyTavern runs a two-tier cache (memory `MemoryLimitedMap` + `node-persist` di
 | Thumbnail caching | On-demand generation + cache | Pre-generated on upload |
 | Scalability bottleneck | File I/O + PNG parsing | Standard DB query performance |
 
-ST needs caching because reading character data requires PNG binary parsing on every access. The Bannered Mare's relational storage eliminates this need -- indexed SQL queries serve the same purpose without an application cache layer. If The Bannered Mare's character count grows large, standard database optimization (indexes, connection pooling) applies rather than custom caching.
+ST needs caching because reading character data requires parsing PNG binary data on every access. The Bannered Mare stores characters in a relational database, so indexed SQL queries handle reads without an application cache layer. If character counts grow large, standard database tuning (indexes and connection pooling) applies instead of custom caching.
 
 
 ## 9. API Design

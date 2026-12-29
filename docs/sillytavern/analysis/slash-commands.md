@@ -1,9 +1,9 @@
 # SillyTavern v1.17.0 — Slash Command System Analysis
 
-SillyTavern ships a full-fledged scripting language called **STscript** built on top of its slash command infrastructure. What began as simple `/command arg` shortcuts has evolved into a Turing-complete system with closures, lexical scoping, piped execution, flow control, a debugger, and syntax highlighting. This analysis covers the architecture end-to-end.
+SillyTavern includes a scripting language called **STscript**, built on top of its slash command system. It supports closures, lexical scoping, piped execution, flow control, a debugger, and syntax highlighting.
 
-Every script travels the same path — from source text, through a recursive-descent parser, into
-a tree of closures that the execution engine runs left to right:
+Scripts pass through a recursive-descent parser into a tree of closures, which the execution
+engine runs from left to right:
 
 <Figure tag="Figure 1" title="How STscript runs" id="fig-stscript-pipeline">
 <svg viewBox="0 0 900 190" role="img" aria-label="STscript parse and execution pipeline" style="font-family:var(--vp-font-family-base)">
@@ -43,9 +43,9 @@ a tree of closures that the execution engine runs left to right:
 </svg>
 <template #caption>
 
-**A real language, not string macros.** The hand-written recursive-descent parser turns source
-into an AST of `SlashCommandClosure`s holding `SlashCommandExecutor` nodes; the engine then
-executes them with lexical scoping and pipes. `286` commands are registered across `33` files.
+The hand-written recursive-descent parser converts source text into an AST of
+`SlashCommandClosure` objects containing `SlashCommandExecutor` nodes. The execution engine runs
+them with lexical scoping and pipes. `286` commands are registered across `33` files.
 
 </template>
 </Figure>
@@ -94,7 +94,7 @@ Two registration paths exist:
 | `SlashCommandParser.addCommandObject(cmd)` | SlashCommandParser.js:65 | Primary API. Validates reserved prefixes. |
 | `SlashCommandParser.addCommand(name, cb, aliases, help)` | SlashCommandParser.js:53 | **Deprecated** legacy wrapper. |
 
-The `addCommandObject` method (line 65-73) enforces reserved name prefixes -- commands cannot start with `/`, `#`, `:`, `parser-flag`, or `breakpoint`. It calls `addCommandObjectUnsafe` which:
+The `addCommandObject` method (line 65-73) enforces reserved name prefixes: commands cannot start with `/`, `#`, `:`, `parser-flag`, or `breakpoint`. It calls `addCommandObjectUnsafe` which:
 
 1. Warns on duplicate registrations (line 79-81).
 2. **Auto-detects origin** by inspecting the call stack for `/scripts/extensions/` or `/scripts/extensions/third-party/` paths (line 83-93).
@@ -128,7 +128,7 @@ Across the entire codebase, `SlashCommandParser.addCommandObject()` is called **
 | `stable-diffusion/index.js` | 4 |
 | Other files (1-3 each) | 20 |
 
-After accounting for aliases and the parser's own internal commands (`/`, `#`, `breakpoint`, `break`, `parser-flag`), the system ships with approximately **200+ unique command names**.
+After accounting for aliases and the parser's own internal commands (`/`, `#`, `breakpoint`, `break`, `parser-flag`), there are roughly **200+ unique command names**.
 
 
 ## 2. Argument System
@@ -158,12 +158,12 @@ export const ARGUMENT_TYPE = {
 - **`SlashCommandArgument`** (unnamed) is positional. Collected as remaining text after named args.
 
 Both support:
-- `enumList` -- fixed set of valid values (drives autocomplete)
-- `enumProvider` -- dynamic function `(executor, scope) => SlashCommandEnumValue[]`
-- `forceEnum` -- restrict input to enum values
-- `acceptsMultiple` -- collect into arrays
-- `defaultValue` -- fallback when not provided
-- `isRequired` -- validation flag
+- `enumList`: fixed set of valid values (drives autocomplete)
+- `enumProvider`: dynamic function `(executor, scope) => SlashCommandEnumValue[]`
+- `forceEnum`: restrict input to enum values
+- `acceptsMultiple`: collect into arrays
+- `defaultValue`: fallback when not provided
+- `isRequired`: validation flag
 
 ### 2.3 Argument Syntax in Commands
 
@@ -176,7 +176,7 @@ Named arguments are parsed first (anything matching `/^\w+=/`), then the remaini
 
 ## 3. Parser Architecture
 
-The parser lives in `public/scripts/slash-commands/SlashCommandParser.js` (~1,200 lines). It is a **hand-written recursive descent parser** that produces an AST of `SlashCommandClosure` objects containing `SlashCommandExecutor` nodes.
+The parser is in `public/scripts/slash-commands/SlashCommandParser.js` (~1,200 lines). It is a **hand-written recursive descent parser** that produces an AST of `SlashCommandClosure` objects containing `SlashCommandExecutor` nodes.
 
 ### 3.1 Parsing Entry Point
 
@@ -198,9 +198,9 @@ parse(text, verifyCommandNames = true, flags = null, abortController = null, deb
 
 The parser operates character-by-character using `this.index`, `this.char`, `this.ahead`, and `this.behind`. Key methods:
 
-- `take(n)` -- consume n characters, advance index
-- `discardWhitespace()` -- skip whitespace
-- `testSymbol(seq, offset)` -- lookahead test with escape handling
+- `take(n)`: consume n characters, advance index
+- `discardWhitespace()`: skip whitespace
+- `testSymbol(seq, offset)`: lookahead test with escape handling
 
 ### 3.3 What Gets Parsed
 
@@ -233,15 +233,15 @@ if (this.testSymbol('|')) {
 }
 ```
 
-- Single `|` -- normal pipe, the next command receives the previous result.
-- Double `||` -- **pipe break**, the next command does NOT receive the pipe value.
+- Single `|`: normal pipe, the next command receives the previous result.
+- Double `||`: **pipe break**, the next command does NOT receive the pipe value.
 
 ### 3.5 Escape Handling
 
 Two modes exist, controlled by `PARSER_FLAG.STRICT_ESCAPING`:
 
 - **Loose mode** (default): single backslash escapes the next character.
-- **Strict mode**: proper backslash counting -- `\\|` produces a literal `\` then pipes, `\|` produces a literal `|`.
+- **Strict mode**: counts backslashes properly, so `\\|` produces a literal `\` then pipes, and `\|` produces a literal `|`.
 
 ### 3.6 Parser Flags
 
@@ -305,9 +305,9 @@ async execute() {
 
 Each command in the pipeline goes through three generator yields in `executeStep()` (line 380-458):
 
-1. **Before arguments resolved** -- yields the executor for debugger inspection.
-2. **After arguments resolved** -- named/unnamed args are substituted and macro-expanded; yields again for debugger.
-3. **After execution** -- the command's callback runs; result goes into `this.scope.pipe`.
+1. **Before arguments resolved**: yields the executor for debugger inspection.
+2. **After arguments resolved**: named/unnamed args are substituted and macro-expanded; yields again for debugger.
+3. **After execution**: the command's callback runs; result goes into `this.scope.pipe`.
 
 The core execution line is:
 
@@ -344,13 +344,13 @@ Before each argument is passed to a command callback, the closure performs macro
 1. **Legacy regex engine** (default): Iteratively matches `{{pipe}}`, `{{var::name}}`, and custom scope macros against the text.
 2. **Experimental macro engine**: Uses the centralized `substituteParams()` with dynamic macro handlers (line 58-147). Enabled via `power_user.experimental_macro_engine`.
 
-Both engines handle closure-valued macros -- if a macro resolves to a `SlashCommandClosure`, the result becomes a list of string/closure parts.
+Both engines handle closure-valued macros: if a macro resolves to a `SlashCommandClosure`, the result becomes a list of string/closure parts.
 
 ### 4.6 Abort and Pause
 
 The `SlashCommandAbortController` (35 lines) provides:
-- `abort(reason, isQuiet)` -- stops execution, optionally silently.
-- `pause(reason)` / `continue(reason)` -- suspends/resumes execution.
+- `abort(reason, isQuiet)`: stops execution, optionally silently.
+- `pause(reason)` / `continue(reason)`: suspends/resumes execution.
 
 The closure checks `testAbortController()` and `testPaused()` between each command step.
 
@@ -479,8 +479,8 @@ The `else` is a named argument accepting a closure or subcommand. Both branches 
 
 ### 6.4 Break and Abort
 
-- `/break [value]` -- exits the current loop or closure executed via `/run` or `/:`. Optionally passes a value into the pipe.
-- `/abort [reason]` -- stops all script execution. Has `quiet` argument for silent abort.
+- `/break [value]`: exits the current loop or closure executed via `/run` or `/:`. Optionally passes a value into the pipe.
+- `/abort [reason]`: stops all script execution. Has `quiet` argument for silent abort.
 
 ### 6.5 Closures as First-Class Values
 
@@ -687,19 +687,19 @@ It uses the parser's `getNameAt()` method (SlashCommandParser.js:473-552) which:
 
 Defined in `SlashCommandAutoCompleteNameResult.js`. Extends `AutoCompleteNameResult` with:
 
-- `getSecondaryNameAt()` -- returns combined named + unnamed argument suggestions.
-- `getNamedArgumentAt()` -- suggests named arg names and values.
-- `getUnnamedArgumentAt()` -- suggests unnamed arg values.
+- `getSecondaryNameAt()`: returns combined named + unnamed argument suggestions.
+- `getNamedArgumentAt()`: suggests named arg names and values.
+- `getUnnamedArgumentAt()`: suggests unnamed arg values.
 
 ### 8.3 Specialized Auto-Complete Options
 
 Each argument type has its own autocomplete option class:
 
-- `SlashCommandCommandAutoCompleteOption` -- for command names.
-- `SlashCommandEnumAutoCompleteOption` -- for enum values.
-- `SlashCommandNamedArgumentAutoCompleteOption` -- for named arg keys.
-- `SlashCommandVariableAutoCompleteOption` -- for variable names in scope.
-- `SlashCommandQuickReplyAutoCompleteOption` -- for QR set.label names.
+- `SlashCommandCommandAutoCompleteOption`: for command names.
+- `SlashCommandEnumAutoCompleteOption`: for enum values.
+- `SlashCommandNamedArgumentAutoCompleteOption`: for named arg keys.
+- `SlashCommandVariableAutoCompleteOption`: for variable names in scope.
+- `SlashCommandQuickReplyAutoCompleteOption`: for QR set.label names.
 
 ### 8.4 Command Browser
 
@@ -713,13 +713,13 @@ The `SlashCommandBrowser` class (SlashCommandBrowser.js) provides a searchable U
 
 The `SlashCommandCommonEnumsProvider.js` exports a `commonEnumProviders` object with reusable dynamic enum generators:
 
-- `variables('local'|'global'|'scope'|'all')` -- all variable names
-- `characters()` -- all character names
-- `groups()` -- all group names
-- `messages()` -- chat message indices
-- `boolean('onOff'|'trueFalse')` -- boolean options
-- `numbersAndVariables` -- numbers plus variable names
-- `types` -- type conversion options
+- `variables('local'|'global'|'scope'|'all')`: all variable names
+- `characters()`: all character names
+- `groups()`: all group names
+- `messages()`: chat message indices
+- `boolean('onOff'|'trueFalse')`: boolean options
+- `numbersAndVariables`: numbers plus variable names
+- `types`: type conversion options
 
 
 ## 9. Quick Reply Integration
@@ -865,10 +865,10 @@ export class SlashCommandDebugController {
 ```
 
 Supported operations:
-- **Resume** (`resume()`) -- run until next breakpoint.
-- **Step** (`step()`) -- execute one command.
-- **Step Into** (`stepInto()`) -- enter a closure call.
-- **Step Out** (`stepOut()`) -- finish the current closure.
+- **Resume** (`resume()`): run until next breakpoint.
+- **Step** (`step()`): execute one command.
+- **Step Into** (`stepInto()`): enter a closure call.
+- **Step Out** (`stepOut()`): finish the current closure.
 
 Breakpoints are set with `/breakpoint` in the script text. The debugger integrates with the QR editor UI, showing the current execution position, resolved arguments, and pipe value.
 
@@ -877,7 +877,7 @@ Breakpoints are set with `/breakpoint` in the script text. The debugger integrat
 
 ### 12.1 Parser Errors
 
-`SlashCommandParserError` (SlashCommandParserError.js) provides rich context:
+`SlashCommandParserError` (SlashCommandParserError.js) includes source position details:
 - Line and column numbers calculated from the parse index.
 - A visual `hint` showing surrounding lines with a `^^^^^` pointer at the error position.
 
@@ -953,7 +953,7 @@ The `SlashCommandReturnHelper` (SlashCommandReturnHelper.js, 82 lines) standardi
 
 ## 14. Summary of Key Design Patterns
 
-1. **Static singleton registry**: All commands live in `SlashCommandParser.commands`, a single flat dictionary. No namespacing -- name conflicts are warned but not prevented.
+1. **Static singleton registry**: All commands are stored in `SlashCommandParser.commands`, a single flat dictionary without namespacing. Name conflicts log a warning instead of failing.
 
 2. **Recursive descent parser**: The hand-written parser avoids regex-based parsing fragility and supports nested closures, escape sequences, and parser flags.
 
@@ -963,6 +963,6 @@ The `SlashCommandReturnHelper` (SlashCommandReturnHelper.js, 82 lines) standardi
 
 5. **Pipe as implicit argument**: The Unix-like pipe model (`|`) means commands are composable by default. The `||` (pipe break) provides an escape hatch.
 
-6. **Auto-detection of extensions**: The stack trace introspection for source detection is clever but fragile -- it relies on file path conventions in the call stack.
+6. **Auto-detection of extensions**: Source detection inspects file path conventions in the call stack, which can break if file paths change.
 
-7. **Three variable scopes with different lifetimes**: Scope variables (runtime), local variables (chat-persistent), and global variables (settings-persistent) cover the full spectrum of storage needs.
+7. **Three variable scopes with different lifetimes**: Scope variables (runtime), local variables (chat-persistent), and global variables (settings-persistent) cover runtime, chat, and global storage needs.

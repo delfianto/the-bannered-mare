@@ -2,9 +2,9 @@
 
 > **Source:** Google AI for Developers API reference (`ai.google.dev/api`), REST API spec (v1beta)
 > **Endpoint:** `POST /v1beta/models/{model}:generateContent`
-> **Goal:** Define exactly how the Gemini API differs from OpenAI, and how the shipped
-> `GeminiAdapter` maps it onto the shared canonical types (`CompletionResponse`, `StreamChunk`,
-> `TokenUsage`) defined in [OPENAI.md](/providers/openai#12-multi-provider-architecture).
+> **Goal:** Document how the Gemini API differs from OpenAI and how `GeminiAdapter` maps it onto
+> the shared canonical types (`CompletionResponse`, `StreamChunk`, `TokenUsage`) defined in
+> [OPENAI.md](/providers/openai#12-multi-provider-architecture).
 
 
 ## Table of Contents
@@ -35,7 +35,7 @@
 | **Streaming endpoint** | Same endpoint with `stream: true` | `POST /v1beta/models/{model}:streamGenerateContent` |
 | **Auth** | `Authorization: Bearer <key>` | `?key=<API_KEY>` query parameter (or OAuth Bearer token) |
 | **Model location** | `model` field in request body | **URL path parameter** `{model}` |
-| **Message format** | `messages: [{role, content}]` | `contents: [{role, parts: [{text}]}]` — different name, different structure |
+| **Message format** | `messages: [{role, content}]` | `contents: [{role, parts: [{text}]}]` (different name and structure) |
 | **System prompt** | Message with `role: "system"` | `systemInstruction` top-level field (like Anthropic's `system`) |
 | **Response format** | `{choices: [{message: {content}}]}` | `{candidates: [{content: {parts: [{text}]}}]}` |
 | **Streaming format** | `data: {JSON}\n\n` lines + `[DONE]` | JSON array streamed as SSE `data:` lines (no `[DONE]` signal) |
@@ -77,9 +77,9 @@ and is typically used for Vertex AI, not the AI Studio API.
 | OAuth support | No | No | Yes (alternative) |
 | Key prefix | `sk-...` | `sk-ant-...` | `AIza...` |
 
-**Impact on The Bannered Mare:** The `GeminiAdapter.build_headers()` method produces minimal headers
-(just `Content-Type`). The API key is appended to the URL instead — which is why every adapter's
-`build_url(base_url, model, stream, api_key)` hook accepts the API key. Gemini uses it as a
+**Impact on The Bannered Mare:** `GeminiAdapter.build_headers()` returns only `Content-Type`. The
+API key is appended to the URL instead, which is why every adapter's
+`build_url(base_url, model, stream, api_key)` hook accepts the API key. Gemini passes it as a
 `?key=` query param; the OAuth Bearer alternative is not implemented.
 
 
@@ -144,13 +144,13 @@ generation parameters inside a `generationConfig` object:
 
 | OpenAI Parameter | Gemini Equivalent | Notes |
 |---|---|---|
-| `model` (in body) | URL path `{model}` | Fundamentally different location |
+| `model` (in body) | URL path `{model}` | Different location |
 | `messages` | `contents` | Different name and structure |
 | `max_completion_tokens` | `generationConfig.maxOutputTokens` | Different name, nested in config |
 | `max_tokens` (deprecated) | `generationConfig.maxOutputTokens` | Different name |
 | `n` | `generationConfig.candidateCount` | Different name, nested |
 | `stop` | `generationConfig.stopSequences` | Different name, nested |
-| `stream` (in body) | Separate endpoint | Not a body parameter — use different URL |
+| `stream` (in body) | Separate endpoint | Not a body parameter; use a different URL |
 | `logit_bias` | **None** | Not supported |
 | `reasoning_effort` | `generationConfig.thinkingConfig` | Different mechanism (Gemini 2.5+) |
 | `response_format` | `responseMimeType` + `responseSchema` | Split into two fields |
@@ -204,7 +204,7 @@ generation parameters inside a `generationConfig` object:
 | Aspect | Anthropic `system` | Gemini `systemInstruction` |
 |---|---|---|
 | Type | `string \| TextBlockParam[]` | `Content` object (same shape as a message) |
-| Structure | String or array of `{type, text}` blocks | `{parts: [{text: "..."}]}` — uses the parts format |
+| Structure | String or array of `{type, text}` blocks | `{parts: [{text: "..."}]}` (uses the parts format) |
 | Role field | Not applicable | No `role` field needed (implied) |
 | Cache control | Supports `cache_control` on blocks | Uses `cachedContent` reference instead |
 
@@ -218,7 +218,7 @@ generation parameters inside a `generationConfig` object:
 
 ### Impact on GeminiAdapter
 
-The shipped `build_payload()`:
+The current `build_payload()`:
 1. Scans the incoming `messages` list for `system`-role messages (there is no `developer` role)
 2. Joins their content into a `systemInstruction` Content object (`{parts: [{text}]}`)
 3. Maps the remaining messages to Gemini's `contents` format (`assistant`→`model`, `parts` array)
@@ -270,9 +270,9 @@ No `system`, `developer`, `tool`, or `function` roles in the `contents` array.
 |---|---|---|---|
 | Array name | `messages` | `messages` | `contents` |
 | Assistant role | `assistant` | `assistant` | `model` |
-| String shorthand | `content: "text"` | `content: "text"` | **Not supported** — always use `parts` array |
-| Multipart content | `content: [{type, ...}]` | `content: [{type, ...}]` | `parts: [{text}, {inlineData}]` — different keys |
-| Part type indicator | `type` field | `type` field | **Key name** (text, inlineData, fileData) — no `type` field |
+| String shorthand | `content: "text"` | `content: "text"` | **Not supported** (always use `parts` array) |
+| Multipart content | `content: [{type, ...}]` | `content: [{type, ...}]` | `parts: [{text}, {inlineData}]` (different keys) |
+| Part type indicator | `type` field | `type` field | **Key name** (text, inlineData, fileData); no `type` field |
 | Image format | `{type: "image_url", image_url: {url}}` | `{type: "image", source: {type, data}}` | `{inlineData: {mimeType, data}}` |
 | Image URL | `image_url.url` | `source.url` | `fileData.fileUri` (must use File API for URLs) |
 | Tool results | Separate `role: "tool"` message | `tool_result` block in `user` message | `functionResponse` part in `user` message |
@@ -372,13 +372,13 @@ No `system`, `developer`, `tool`, or `function` roles in the `contents` array.
 |---|---|---|---|
 | `STOP` | `stop` | `STOP` | Natural stop or stop sequence hit |
 | `MAX_TOKENS` | `length` | `LENGTH` | Hit `maxOutputTokens` limit |
-| `SAFETY` | `content_filter` | `CONTENT_FILTER` | **Unique mapping** — blocked by safety settings |
+| `SAFETY` | `content_filter` | `CONTENT_FILTER` | Blocked by safety settings |
 | `RECITATION` | (no equivalent) | `CONTENT_FILTER` | Blocked due to recitation/copyright |
 | `LANGUAGE` | (no equivalent) | `STOP` | Unsupported language |
 | `OTHER` | (no equivalent) | `STOP` | Unspecified reason |
 | `BLOCKLIST` | (no equivalent) | `CONTENT_FILTER` | Blocked by terminology blocklist |
-| `PROHIBITED_CONTENT` | (no equivalent) | `CONTENT_FILTER` | Blocked — CSAM or similar |
-| `SPII` | (no equivalent) | `CONTENT_FILTER` | Blocked — sensitive PII |
+| `PROHIBITED_CONTENT` | (no equivalent) | `CONTENT_FILTER` | Blocked: CSAM or similar |
+| `SPII` | (no equivalent) | `CONTENT_FILTER` | Blocked: sensitive PII |
 | `MALFORMED_FUNCTION_CALL` | (no equivalent) | `ERROR` | Model produced invalid function call |
 | (no equivalent) | `tool_calls` | `TOOL_CALLS` | Gemini uses `STOP` even when returning function calls |
 
@@ -445,15 +445,15 @@ data: {"candidates":[{"content":{"parts":[{"text":" can I help?"}],"role":"model
 |---|---|---|---|
 | **Activation** | `stream: true` in body | `stream: true` in body | Different endpoint URL |
 | **Format** | `data: {json}` lines | Named events (`event:` + `data:`) | `data: {json}` lines (with `alt=sse`) |
-| **End signal** | `data: [DONE]` | `event: message_stop` | **No explicit end signal** — stream simply ends |
+| **End signal** | `data: [DONE]` | `event: message_stop` | **No explicit end signal** (stream closes) |
 | **Delta structure** | `choices[0].delta.content` | `content_block_delta.delta.text` | `candidates[0].content.parts[0].text` |
 | **Usage in stream** | Final chunk (with `stream_options`) | `message_start` + `message_delta` | **Every chunk** can contain `usageMetadata` |
 | **Response ID** | Every chunk has `id` | `message_start` has `id` | **No response ID** in stream |
 
 ### 7.4 Stream Chunk Structure
 
-Each SSE `data:` line contains a full `GenerateContentResponse` object — the same schema
-as the non-streaming response, but with partial content:
+Each SSE `data:` line contains a full `GenerateContentResponse` object, matching the
+non-streaming response schema with partial content:
 
 ```json
 {
@@ -479,8 +479,8 @@ The `usageMetadata` may appear on intermediate chunks with running totals.
 
 ### 7.5 Parsing Algorithm for GeminiAdapter
 
-> The sketch below shows the SSE handling conceptually. In the shipped code the adapter is
-> stateless: it exposes `parse_stream_line(line) -> StreamChunk | None` (see §13.2) and the
+> The sketch below illustrates the SSE handling conceptually. In the actual code, the adapter is
+> stateless: it exposes `parse_stream_line(line) -> StreamChunk | None` (see §13.2) and
 > `ProviderGateway` owns the loop. There is no adapter-owned `complete_stream` and no
 > `CompletionChunk` type; `thought`-flagged parts are surfaced as `StreamChunk.reasoning`.
 
@@ -675,7 +675,7 @@ DEFAULT_RP_SAFETY_SETTINGS = [
 
 | Difference | OpenAI | Anthropic | Gemini |
 |---|---|---|---|
-| Wrapper | `{type: "function", function: {...}}` | Flat `{name, input_schema}` | `{functionDeclarations: [...]}` — array inside `tools[]` |
+| Wrapper | `{type: "function", function: {...}}` | Flat `{name, input_schema}` | `{functionDeclarations: [...]}` (array inside `tools[]`) |
 | Schema field | `parameters` | `input_schema` | `parameters` (same name as OpenAI) |
 | Nesting | One tool per object | One tool per object | **Multiple declarations per tool object** |
 | Strict mode | `function.strict` | `strict` | Not supported |
@@ -728,9 +728,9 @@ DEFAULT_RP_SAFETY_SETTINGS = [
 
 | Difference | OpenAI | Anthropic | Gemini |
 |---|---|---|---|
-| Location | `message.tool_calls[]` | `content[]` block | `content.parts[]` — inside parts |
+| Location | `message.tool_calls[]` | `content[]` block | `content.parts[]` (inside parts) |
 | Arguments | `arguments` (JSON **string**) | `input` (parsed object) | `args` (parsed **object**) |
-| ID | `call_abc123` | `toolu_abc123` | **No ID** — identified by function name |
+| ID | `call_abc123` | `toolu_abc123` | **No ID** (identified by function name) |
 | Name field | `function.name` | `name` | `functionCall.name` |
 
 ### 9.4 Tool Result
@@ -890,7 +890,7 @@ POST /v1beta/models/{model}:countTokens?key={API_KEY}
 | **Usage field** | `usage` | `usageMetadata` | Different path |
 | **Usage names** | `prompt_tokens`, `completion_tokens` | `promptTokenCount`, `candidatesTokenCount` | Rename |
 | **Streaming activation** | `stream: true` in body | **Separate endpoint URL** | Use different URL |
-| **Stream end signal** | `data: [DONE]` | **None** — stream ends | Different detection |
+| **Stream end signal** | `data: [DONE]` | **None** (stream closes) | Different detection |
 | **Stream chunk shape** | `delta.content` (string) | Full `candidates[0].content.parts` | Different extraction |
 | **Tool definition** | `{type: "function", function: {name, parameters}}` | `{functionDeclarations: [{name, parameters}]}` | Restructure |
 | **Tool choice** | `tool_choice` (string/object) | `toolConfig.functionCallingConfig.mode` | Restructure + rename |
@@ -914,10 +914,10 @@ src/provider/adapters/gemini.py
 
 ### 13.2 Core Implementation
 
-The shipped `GeminiAdapter` is stateless. A single `build_url()` handles both streaming and
-non-streaming (choosing `streamGenerateContent` + `?alt=sse` when `stream` is true), and the API
-key is always a `?key=` query param — there is no OAuth Bearer path. Sampling params map into
-`generationConfig` via `_GENERATION_CONFIG_MAP`; Gemini 2.5+ "thinking" parts are detected in the
+`GeminiAdapter` is stateless. A single `build_url()` handles both streaming and non-streaming
+(choosing `streamGenerateContent` + `?alt=sse` when `stream` is true), and the API key is always
+passed as a `?key=` query param; there is no OAuth Bearer path. Sampling params map into
+`generationConfig` via `_GENERATION_CONFIG_MAP`. Gemini 2.5+ "thinking" parts are detected in the
 response (parts flagged `thought: true`), not requested via a `reasoning_effort` budget.
 
 ```python
@@ -1016,12 +1016,12 @@ Not implemented: tool/function-calling (`functionDeclarations`, `toolConfig`,
 ## 14. Mapping: Shared Types to Gemini API
 
 ::: info Some rows describe unbuilt features
-The shipped adapter maps `temperature`, `top_p`→topP, `top_k`→topK,
+The current adapter maps `temperature`, `top_p`→topP, `top_k`→topK,
 `max_output_tokens`/`max_tokens`→maxOutputTokens, `stop_sequences`→stopSequences,
 `frequency_penalty`/`presence_penalty`, and `seed` into `generationConfig`, plus `safety_settings`.
 Rows for tools, `responseSchema`/JSON mode, logprobs, `candidateCount`, cached content, and
 `reasoning_effort`→thinking are **not implemented**. There is no `CompletionRequest`/`CompletionChunk`
-object — requests are a `messages` list + `parameters` dict, and streaming yields `StreamChunk`.
+object: requests are a `messages` list + `parameters` dict, and streaming yields `StreamChunk`.
 :::
 
 ### 14.1 CompletionRequest to Gemini Payload
@@ -1041,7 +1041,7 @@ object — requests are a `messages` list + `parameters` dict, and streaming yie
 | `frequency_penalty` | `generationConfig.frequencyPenalty` | Nest + camelCase |
 | `presence_penalty` | `generationConfig.presencePenalty` | Nest + camelCase |
 | `seed` | `generationConfig.seed` | Nest |
-| `stream` | Separate URL (`:streamGenerateContent`) | Not a body field — change endpoint |
+| `stream` | Separate URL (`:streamGenerateContent`) | Not a body field; change endpoint |
 | `reasoning_effort` | `generationConfig.thinkingConfig` | Map to thinking budget |
 | `response_format` | `generationConfig.responseMimeType` + `responseSchema` | Split into two config fields |
 | `logprobs` | `generationConfig.responseLogprobs` | Rename + nest |
@@ -1077,7 +1077,7 @@ object — requests are a `messages` list + `parameters` dict, and streaming yie
 | `candidates[0].content.parts[].functionCall` | `tool_call_chunks[].arguments_delta` | Serialize `args`, generate IDs |
 | `candidates[0].finishReason` | `finish_reason` | Map values (only on final chunk) |
 | `usageMetadata` (on final chunk) | `usage` | Rename fields, only emit on finish |
-| *(stream end)* | *(iteration end)* | No explicit signal — stream closes |
+| *(stream end)* | *(iteration end)* | No explicit signal (stream closes) |
 
 
 ## 15. Implementation Status

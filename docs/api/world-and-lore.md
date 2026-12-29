@@ -4,13 +4,13 @@ title: World & Lore
 
 # World & Lore
 
-A **lorebook** is a collection of world knowledge; a **lore entry** is one fact in it,
-gated by keywords so it's injected into the prompt only when relevant. A lorebook is either
-attached to a character or marked global (applies to every chat). Entries are nested under
-their lorebook — there is no top-level entries collection. The activation model
-(keyword scanning, insertion position, budgets) mirrors SillyTavern's; see the
-[World & Lore analysis](/sillytavern/analysis/world-lore) for the design background and
-[the data model](/architecture/backend/data-model#world-lore) for the relationships.
+A **lorebook** is a collection of world knowledge. A **lore entry** is a single fact inside
+it, triggered by keywords so it is only added to the prompt when relevant. A lorebook
+belongs to a character or is marked global (so it applies to every chat). Entries are
+nested under their lorebook; there is no top-level entries collection. Activation rules
+(keyword scanning, insertion positions, and token budgets) follow SillyTavern's design. See
+the [World & Lore analysis](/sillytavern/analysis/world-lore) for background and
+[the data model](/architecture/backend/data-model#world-lore) for relationships.
 
 ## Endpoints
 
@@ -28,8 +28,8 @@ their lorebook — there is no top-level entries collection. The activation mode
 ## Lorebooks
 
 `GET /api/lorebooks` returns a **paginated** `{ items, meta }` envelope of `LorebookResponse`
-and accepts two filters: `character_id` and `is_global`. The list view omits entries; fetch a
-single lorebook to get them.
+objects. It accepts two filters: `character_id` and `is_global`. List responses omit
+entries; fetch a single lorebook to include them.
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -40,9 +40,9 @@ single lorebook to get them.
 | `character_id` | string \| null | Owning character; `null` for a global book. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
-`GET /api/lorebooks/{id}` returns `LorebookDetailResponse` — the same fields plus an
-`entries` array. Create with `LorebookCreate` (`name` required; optional `description`,
-`is_global`, `character_id`); update metadata with `LorebookUpdate`.
+`GET /api/lorebooks/{id}` returns `LorebookDetailResponse`, which adds an `entries` array to
+the same fields. Create a lorebook with `LorebookCreate` (`name` required; `description`,
+`is_global`, and `character_id` optional) and update metadata with `LorebookUpdate`.
 
 ```bash
 curl -X POST http://localhost:8000/api/lorebooks \
@@ -54,13 +54,13 @@ curl "http://localhost:8000/api/lorebooks/aB3dEf6hIjK0"                 # → Lo
 
 ## Lore entries
 
-An entry is created and edited under its lorebook. Beyond `name` and `content`, its fields
-control **when** it activates and **where** it lands in the prompt.
+Entries are created and edited under their parent lorebook. Besides `name` and `content`,
+their fields control when an entry activates and where it is inserted in the prompt.
 
 | Field | Type | Default | Controls |
 |-------|------|---------|----------|
-| `content` | string | — | **Required.** The text injected into the prompt. |
-| `keys` | string[] | `[]` | Primary trigger keywords — a match arms the entry. |
+| `content` | string | — | **Required.** Text inserted into the prompt. |
+| `keys` | string[] | `[]` | Primary trigger keywords. A match activates the entry. |
 | `secondary_keys` | string[] | `[]` | Secondary keywords, combined per `secondary_logic`. |
 | `secondary_logic` | enum | `and_any` | `and_any` · `and_all` · `not_any` · `not_all`. |
 | `constant` | boolean | `false` | Always active, ignoring keywords. |
@@ -74,8 +74,8 @@ control **when** it activates and **where** it lands in the prompt.
 | `ignore_budget` | boolean | `false` | Exempt from the lore token budget. |
 | `order` | integer | `0` | Tie-break ordering within a position. |
 
-`LoreEntryResponse` returns all of the above plus `id`, `lorebook_id`, `created_at`, and
-`updated_at`. `LoreEntryUpdate` makes every field optional for partial edits.
+`LoreEntryResponse` includes all of the fields above plus `id`, `lorebook_id`, `created_at`,
+and `updated_at`. `LoreEntryUpdate` makes every field optional for partial updates.
 
 ```bash
 curl -X POST http://localhost:8000/api/lorebooks/aB3dEf6hIjK0/entries \

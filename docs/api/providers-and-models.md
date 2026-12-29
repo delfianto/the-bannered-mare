@@ -4,24 +4,24 @@ title: Providers & Models
 
 # Providers & Models
 
-This domain is the model infrastructure: a **provider** is a connection to an LLM API, a
-**model** (`ModelRegistry`) is a canonical saved model configuration, and a **route**
-(`ModelRoute`) binds that model to a provider-specific identifier. Model capabilities
-(context window, max output, vision, reasoning mode, supported parameters) are resolved
-automatically from 11 built-in **wire-contract archetypes**, optional TTL-cached `models.dev`
-enrichment, live provider metadata (for example OpenRouter's `supported_parameters`), and
-per-model user overrides under `capabilities["overrides"]`.
+This area manages model configuration and connections. A **provider** is a connection to an
+LLM API. A **model** (`ModelRegistry`) is a saved canonical model configuration. A **route**
+(`ModelRoute`) links that model to a provider-specific identifier. Model capabilities
+(context window, max output, vision, reasoning mode, and supported parameters) are resolved
+from 11 built-in **wire-contract archetypes**, optional TTL-cached `models.dev` enrichment,
+live provider metadata (such as OpenRouter's `supported_parameters`), and per-model overrides
+stored under `capabilities["overrides"]`.
 
-For how these are wired into the completion loop, see
-[LLM Integration](/architecture/backend/llm-integration) and the per-provider notes under
-[LLM Providers](/providers/); for the relationships, see
+For how these connect to the completion loop, see
+[LLM Integration](/architecture/backend/llm-integration) and the per-provider guides under
+[LLM Providers](/providers/). For database relationships, see
 [the data model](/architecture/backend/data-model#providers-models).
 
 ::: tip Two senses of "model"
-A **`Model`** is a row in the database — a saved configuration you can chat with. A
-**`DiscoveredModel`** is something the backend *found* by querying a provider's live
-API; it isn't persisted until you call **persist**. The provider `…/models/*` endpoints
-deal in discovered models; the `/api/models` endpoints deal in saved ones.
+A **`Model`** is a database row representing a saved configuration you can use in chats. A
+**`DiscoveredModel`** is returned by querying a provider's live API and is only saved when
+you call **persist**. The provider `…/models/*` endpoints work with discovered models;
+`/api/models` works with saved models.
 :::
 
 ## Providers
@@ -36,7 +36,7 @@ deal in discovered models; the `/api/models` endpoints deal in saved ones.
 | `GET` | `/api/providers/{id}/models/available` | List models detected on a provider (cache-aware). |
 | `POST` | `/api/providers/{id}/models/sync` | Force a live refresh, bypassing the cache (reconciles `upstream_available` on routes without deleting them). |
 | `GET` | `/api/providers/{id}/models/search` | Search the live model list by name. |
-| `PUT` | `/api/providers/{id}/models/filter` | Set the curated allow-list of models. |
+| `PUT` | `/api/providers/{id}/models/filter` | Set the allow-list of models. |
 | `POST` | `/api/providers/{id}/models/load` | Load a model into memory (local). |
 | `POST` | `/api/providers/{id}/models/unload` | Unload a model from memory (local). |
 | `POST` | `/api/providers/{id}/models/persist` | Save a discovered model (and its live capability metadata) as a `Model`. |
@@ -53,22 +53,22 @@ deal in discovered models; the `/api/models` endpoints deal in saved ones.
 | `provider_type` | enum | `openai` · `anthropic` · `google` · `openrouter` · `xai` · `ollama` · `lmstudio` · `opencode` · `opencode_go` · `custom`. |
 | `base_url` | string \| null | Override endpoint; falls back to the type's default when null. |
 | `enabled` | boolean | Whether it's usable. |
-| `allowed_models` | string[] | Curated allow-list; empty means show all discovered models. |
+| `allowed_models` | string[] | Allow-list of model identifiers. When empty, all discovered models are shown. |
 | `api_key_configured` | boolean | Whether the expected API key is present **in the environment**. |
 | `env_var_name` | string \| null | Which env var the key is read from. |
 | `last_synced_at` | string \| null | When the model list was last refreshed. |
 | `identifier_style` | string | Short label for this provider's model-identifier scheme (e.g. `vendor/model`). |
-| `identifier_hint` | string | Human-friendly explanation of the identifier scheme, with an example. |
+| `identifier_hint` | string | Explanation of the identifier scheme, with an example. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
-The list is **paginated** — a `{ items, meta }` envelope. API keys are **never** sent to or
-stored by this API — a provider only records *which environment variable* holds its key,
-and `api_key_configured` reports whether that variable is set on the server.
+The list is **paginated** with a `{ items, meta }` envelope. API keys are never sent to or
+stored by this API. Each provider only stores the name of the environment variable holding
+its key, and `api_key_configured` indicates whether that variable is set on the server.
 
 Register a provider with `ProviderCreate` (`name` and `provider_type` required; `base_url`
-optional for known types; `api_key_env_var` only for `custom`). `ProviderUpdate` edits
-`name`, `base_url`, `api_key_env_var`, and `enabled`; `PATCH …/flags` (`{ "enabled": false }`)
-is a lightweight enable/disable toggle.
+optional for built-in types; `api_key_env_var` only for `custom`). `ProviderUpdate` edits
+`name`, `base_url`, `api_key_env_var`, and `enabled`. `PATCH …/flags` (`{ "enabled": false }`)
+toggles only `enabled`.
 
 ```bash
 curl -X POST http://localhost:8000/api/providers \
@@ -79,21 +79,22 @@ curl -X POST http://localhost:8000/api/providers \
 
 ### Managing discovered models
 
-- **`GET …/models/available`** → `AvailableModelsResponse` — `{ provider_id, models[],
-  last_synced_at, from_cache }`. Each `DiscoveredModel` carries `identifier`, `display_name`,
+- **`GET …/models/available`** returns `AvailableModelsResponse` (`{ provider_id, models[],
+  last_synced_at, from_cache }`). Each `DiscoveredModel` has `identifier`, `display_name`,
   `state`, and optional `size_bytes`, `quantization`, `max_context_length`, `max_output_tokens`,
   `supported_parameters`, `supports_vision`, `supports_reasoning`, `supports_tools`, and
   `metadata_source`.
-- **`POST …/models/sync`** → forces a live refresh, updates `last_synced_at`, enriches missing
+- **`POST …/models/sync`** forces a live refresh, updates `last_synced_at`, fills in missing
   fields from `models.dev` (when enabled), and marks vanished routes `upstream_available: false`
   (restoring them to `true` if they reappear later).
-- **`GET …/models/search?q=`** → substring matches against the live list, ignoring the allow-list.
-- **`PUT …/models/filter`** with `{ "allowed_models": ["llama3.1:8b", …] }` sets the curated
-  allow-list (empty shows all).
-- **`POST …/models/load`** / **`…/models/unload`** with `{ "model_identifier": "…" }` load or
-  unload weights on local backends.
-- **`POST …/models/persist`** with `{ "model_identifier": "…" }` creates/updates a saved `Model`
-  and merges live capability metadata without overwriting `capabilities["overrides"]`.
+- **`GET …/models/search?q=`** matches substrings against the live list and ignores the
+  allow-list.
+- **`PUT …/models/filter`** with `{ "allowed_models": ["llama3.1:8b", …] }` sets the
+  allow-list (an empty list shows all models).
+- **`POST …/models/load`** and **`…/models/unload`** with `{ "model_identifier": "…" }` load
+  or unload weights on local backends.
+- **`POST …/models/persist`** with `{ "model_identifier": "…" }` creates or updates a saved
+  `Model` and merges live capability metadata without overwriting `capabilities["overrides"]`.
 - **`DELETE …/models?model_identifier=…`** removes a model from a local provider.
 
 ```bash
@@ -104,9 +105,9 @@ curl -X POST http://localhost:8000/api/providers/V1StGXR8Z5jd/models/persist \
 
 ## Models
 
-A **model** (`ModelRegistry`) is a provider-independent identity carrying N provider **routes**
-and one active route. Chats and profiles bind to the registry, so flipping the active route
-redirects every chat using it.
+A **model** (`ModelRegistry`) is a provider-independent record with one or more provider
+**routes** and a single active route. Chats and profiles reference the registry entry, so
+changing the active route updates every chat using that model.
 
 | Method | Path | Purpose |
 |--------|------|---------|
@@ -131,16 +132,16 @@ redirects every chat using it.
 |-------|------|-------|
 | `id` | string | 12-char nanoid. |
 | `slug` | string | Provider-independent identity (e.g. `deepseek-v4-pro`); unique. |
-| `display_name` | string | Friendly display name. |
+| `display_name` | string | Display name. |
 | `original_identifier` | string | Native/canonical identifier as the originating lab names it. |
 | `template_id` | string \| null | Default prompt template. |
 | `parameters` | object | Per-model sampling/generation overrides. |
-| `capabilities` | object | Stored live/`models.dev`/migrated metadata plus user overrides under `overrides`. |
+| `capabilities` | object | Stored metadata (live, `models.dev`, or migrated) plus user overrides under `overrides`. |
 | `resolved_capabilities` | `CapabilityProfileResponse` | Effective merged profile (`archetype`, `name`, `vendor`, `reasoning_mode`, `context_window`, `max_output_tokens`, `unsupported_parameters`, `supports_vision`, `supports_function_calling`, `supports_prompt_caching`, `metadata_source`, `parameters`). |
-| `enabled` | boolean | Available for use. |
+| `enabled` | boolean | Whether the model can be used. |
 | `active_route_id` | string \| null | The route the model currently resolves to. |
 | `routes` | `ModelRouteResponse[]` | `{ id, model_registry_id, provider_id, model_identifier, enabled, upstream_available, created_at, updated_at }`. |
-| `provider_enabled` | boolean | *(derived)* Active route exists, is enabled and `upstream_available`, and its provider is enabled. |
+| `provider_enabled` | boolean | *(derived)* True when an active route exists, is enabled and `upstream_available`, and its provider is enabled. |
 | `created_at`, `updated_at` | string | ISO 8601 UTC. |
 
 Listing is offset-paginated (`page`, `limit`) and filterable by `name__ilike` (display name),

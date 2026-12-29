@@ -3,10 +3,10 @@
 How each system carries an SSE stream from the provider to the consumer (the browser
 frontend in SillyTavern, an API client in The Bannered Mare). This page assumes the
 [Streaming Analysis](/sillytavern/analysis/streaming) for how SillyTavern works internally,
-and focuses on where The Bannered Mare diverges and why.
+and covers where The Bannered Mare diverges and why.
 
-The split is where parsing happens — SillyTavern forwards raw bytes and parses in the browser;
-The Bannered Mare parses server-side into a typed event protocol:
+The main difference is where parsing happens: SillyTavern forwards raw bytes and parses in the
+browser, while The Bannered Mare parses server-side into a typed event protocol.
 
 <Figure tag="Figure 1" title="Byte proxy vs typed event pipeline" id="fig-cmp-streaming">
 <svg viewBox="0 0 760 262" role="img" aria-label="SillyTavern vs The Bannered Mare streaming" style="font-family:var(--vp-font-family-base)">
@@ -17,32 +17,32 @@ The Bannered Mare parses server-side into a typed event protocol:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Backend — transparent byte pipe, zero transform</text>
-    <text x="40" y="122">Parsing — in the frontend, per provider</text>
-    <text x="40" y="154">Output — raw provider SSE bytes</text>
-    <text x="40" y="186">Ollama — JSONL transcoded to SSE</text>
+    <text x="40" y="90">Backend: transparent byte pipe, zero transform</text>
+    <text x="40" y="122">Parsing: in the frontend, per provider</text>
+    <text x="40" y="154">Output: raw provider SSE bytes</text>
+    <text x="40" y="186">Ollama: JSONL transcoded to SSE</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Trivial backend, heavy frontend parser</text>
-    <text x="408" y="90">Backend — adapter.parse_stream_line → StreamChunk</text>
-    <text x="408" y="122">Parsing — server-side, normalized</text>
-    <text x="408" y="154">Output — typed StreamEvents (6 types)</text>
-    <text x="408" y="186">Ollama — same adapter path as the rest</text>
+    <text x="408" y="90">Backend: adapter.parse_stream_line → StreamChunk</text>
+    <text x="408" y="122">Parsing: server-side, normalized</text>
+    <text x="408" y="154">Output: typed StreamEvents (6 types)</text>
+    <text x="408" y="186">Ollama: same adapter path as the rest</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Uniform typed protocol to the client</text>
   </g>
 </svg>
 <template #caption>
 
-**Who parses the stream.** SillyTavern's backend is one pass-through function and the browser
-owns all provider parsing; The Bannered Mare parses each provider server-side into a fixed
-`StreamEvent` protocol (`start · text · reasoning · usage · done · error`).
+SillyTavern's backend passes raw bytes straight through and leaves provider parsing to the browser.
+The Bannered Mare parses each provider server-side into a fixed `StreamEvent` protocol
+(`start · text · reasoning · usage · done · error`).
 
 </template>
 </Figure>
 
 ## 1. Stream Proxy vs Typed Event Pipeline
 
-SillyTavern's backend is a transparent byte proxy — `forwardFetchResponse()` pipes raw
-provider bytes to the browser with zero transformation, so a complete multi-provider parser
-has to live in the frontend ([Analysis §1 ›](/sillytavern/analysis/streaming#_1-backend-stream-proxy)).
+SillyTavern's backend acts as a transparent byte proxy. `forwardFetchResponse()` pipes raw
+provider bytes to the browser unchanged, so the multi-provider parser sits in the frontend
+([Analysis §1 ›](/sillytavern/analysis/streaming#_1-backend-stream-proxy)).
 
 The Bannered Mare parses the stream **server-side** and emits a uniform typed event protocol.
 The pipeline has three layers:
@@ -68,8 +68,8 @@ Router serializes to SSE:  data: {"type":"text","content":"Hello"}\n\n
 
 Every provider adapter implements `parse_stream_line()`, returning a `StreamChunk` or `None`;
 the service layer maps chunks into a fixed six-event protocol. The API client receives a
-single, provider-agnostic format and never needs to know which provider is generating — the
-cost is that provider-specific parsing lives in the backend adapter layer.
+single, provider-agnostic format and does not need to know which provider is generating, at the
+cost of keeping provider-specific parsing in the backend adapter layer.
 
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|-------------|-----------------|
@@ -83,7 +83,7 @@ cost is that provider-specific parsing lives in the backend adapter layer.
 
 SillyTavern dispatches in the frontend: `parseStreamData()` is a cascading if/else that
 sniffs JSON structure across seven providers (with eight OpenAI-compatible sub-paths), and a
-second `getStreamingReply()` extracts by `chat_completion_source` enum — two partially
+second `getStreamingReply()` extracts by `chat_completion_source` enum, creating two partially
 overlapping code paths ([Analysis §4 ›](/sillytavern/analysis/streaming#_4-provider-specific-stream-parsing)).
 
 The Bannered Mare gives each provider its own adapter class implementing `parse_stream_line()`:
@@ -114,7 +114,7 @@ SillyTavern aborts signal-based at two levels: the frontend `StreamingProcessor`
 matching backend `controller.abort()` on the upstream fetch (KoboldCpp additionally needs an
 explicit `POST /api/extra/abort`) ([Analysis §2 ›](/sillytavern/analysis/streaming#_2-abort-mechanism)).
 
-The Bannered Mare has no `AbortController` equivalent — cancellation is **cooperative**. The
+The Bannered Mare has no `AbortController` equivalent; cancellation is **cooperative**. The
 router checks `request.is_disconnected()` between events:
 
 ```python
@@ -147,7 +147,7 @@ hidden-reasoning models (o1/o3), and stores reasoning signatures
 The Bannered Mare uses a two-level pipeline:
 
 1. **Adapter layer** (`parse_stream_line`): each adapter extracts reasoning into
-   `StreamChunk.reasoning` — `AnthropicAdapter` from `thinking_delta` blocks, `OpenAIAdapter`
+   `StreamChunk.reasoning`: `AnthropicAdapter` from `thinking_delta` blocks, `OpenAIAdapter`
    from `delta.reasoning_content` / `delta.reasoning`, `GeminiAdapter` from `thought: true`
    parts.
 2. **Service layer** (`_stream_completion`): accumulates reasoning and emits
@@ -156,8 +156,8 @@ The Bannered Mare uses a two-level pipeline:
    local models like DeepSeek R1, QwQ, Qwen3). The result is persisted to
    `Message.reasoning_content` alongside the cleaned content.
 
-The Bannered Mare deliberately skips SillyTavern's rendering-side reasoning features
-(duration tracking, hidden-model lists, signatures) — those belong to a client.
+The Bannered Mare skips SillyTavern's rendering-side reasoning features (duration tracking,
+hidden-model lists, and signatures), leaving those to clients.
 
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|-------------|-----------------|
@@ -172,8 +172,8 @@ The Bannered Mare deliberately skips SillyTavern's rendering-side reasoning feat
 ## 5. Token Usage from Streams
 
 SillyTavern does **not** read `usage` objects from the stream; it computes token counts on
-the client with a tokenizer after the stream completes, and derives TPS from wall-clock time —
-uniform across providers but approximate ([Analysis §7 ›](/sillytavern/analysis/streaming#_7-token-usage-from-streams)).
+the client with a tokenizer after the stream completes, and derives TPS from wall-clock time.
+That is uniform across providers, though approximate ([Analysis §7 ›](/sillytavern/analysis/streaming#_7-token-usage-from-streams)).
 
 The Bannered Mare prefers **provider-reported** usage, extracted per adapter:
 
@@ -205,13 +205,13 @@ The non-streaming path also logs token drift between estimated and actual counts
 
 ## 6. Smooth Streaming
 
-SillyTavern ships client-side smooth streaming: `SmoothEventSourceStream` splits each SSE
+SillyTavern includes client-side smooth streaming: `SmoothEventSourceStream` splits each SSE
 event into per-character events with punctuation-aware delays, and `stream_fade_in` uses
 `morphdom` + `Intl.Segmenter` for word-level opacity transitions
 ([Analysis §6 ›](/sillytavern/analysis/streaming#_6-smooth-streaming)).
 
-The Bannered Mare is a **headless API server**, so this is out of scope by design — it emits
-raw `StreamEvent` objects with no rendering-level transformation. The typed protocol
+Because The Bannered Mare is a **headless API server**, smooth streaming is out of scope. It
+emits unthrottled `StreamEvent` objects with no rendering-level transformation. The typed protocol
 (`text`, `reasoning`) gives a client the building blocks to implement smooth streaming
 itself, at its own discretion.
 
@@ -260,7 +260,7 @@ The client receives a structured event:
 The two architectures (contrasted in [Figure 1](#fig-cmp-streaming) above) optimize for
 different shapes. SillyTavern is a monolithic browser app: a thin relay backend and a
 frontend that owns all intelligence. The Bannered Mare is a decoupled API server: the backend
-owns provider abstraction, persistence, and error classification, exposing a clean contract to
+owns provider abstraction, persistence, and error classification, exposing a uniform contract to
 any client.
 
 | Dimension | SillyTavern | The Bannered Mare |

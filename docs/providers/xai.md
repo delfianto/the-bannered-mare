@@ -1,8 +1,8 @@
 # xAI Grok API
 
-> **Scope:** Complete xAI Chat Completions API specification for The Bannered Mare's
+> **Scope:** xAI Chat Completions API specification for The Bannered Mare's
 > multi-provider adapter architecture. Covers authentication, request/response schemas,
-> streaming, tool calling, reasoning models, and all current Grok model variants.
+> streaming, tool calling, reasoning models, and current Grok model variants.
 
 
 ## Table of Contents
@@ -25,7 +25,7 @@
 ## 1. API Overview
 
 xAI provides an **OpenAI-compatible** Chat Completions API. You can use the OpenAI SDK
-with a base URL override, meaning the bulk of the OpenAI adapter can be reused.
+with a base URL override, so most of the OpenAI adapter can be reused.
 
 ```python
 from openai import OpenAI
@@ -36,9 +36,9 @@ client = OpenAI(
 )
 ```
 
-xAI also offers a newer **Responses API** (`/v1/responses`) positioned as the primary
-interface going forward. However, Chat Completions remains fully supported and is the
-correct target for The Bannered Mare's adapter pattern.
+xAI also offers a newer **Responses API** (`/v1/responses`), which it recommends for new
+integrations. Chat Completions is still supported and matches The Bannered Mare's adapter
+pattern.
 
 
 ## 2. Authentication
@@ -49,7 +49,7 @@ correct target for The Bannered Mare's adapter pattern.
 | Key source | `https://console.x.ai/team/default/api-keys` |
 | Env var convention | `XAI_API_KEY` |
 
-Same Bearer token pattern as OpenAI — no special headers required.
+Uses the same Bearer token format as OpenAI, with no extra headers required.
 
 
 ## 3. Endpoints
@@ -81,7 +81,7 @@ Same Bearer token pattern as OpenAI — no special headers required.
 | `stream_options` | object | No | — | — | `{"include_usage": true}` for usage in final chunk |
 | `stop` | array | No | — | Max 4 | Stop sequences. **Incompatible with reasoning models** |
 | `max_completion_tokens` | integer | No | — | — | Output token limit (preferred) |
-| `max_tokens` | integer | No | — | — | **Deprecated** — use `max_completion_tokens` |
+| `max_tokens` | integer | No | — | — | **Deprecated:** use `max_completion_tokens` |
 | `presence_penalty` | number | No | — | -2.0–2.0 | **Incompatible with reasoning models** |
 | `frequency_penalty` | number | No | — | -2.0–2.0 | **Incompatible with reasoning models** |
 | `logit_bias` | object | No | null | -100–100 | Listed but **unsupported** |
@@ -98,9 +98,9 @@ Same Bearer token pattern as OpenAI — no special headers required.
 
 ### Parameters NOT Supported
 
-- `top_k` — Not available
-- `logit_bias` — Listed in schema but explicitly unsupported
-- `search_parameters` — **Retired** Jan 2026; replaced by server-side tools
+- `top_k`: not available
+- `logit_bias`: listed in schema, but unsupported
+- `search_parameters`: **retired** Jan 2026; replaced by server-side tools
 
 
 ## 5. Message Format
@@ -243,7 +243,7 @@ Max 128 tools per request.
 
 ### Server-Side Tools (xAI-Specific)
 
-Execute on xAI servers — no client-side implementation needed:
+These run on xAI servers and need no client-side implementation:
 
 ```json
 {
@@ -287,7 +287,7 @@ Server-side and client-side tools can be mixed in the same request.
 
 ### Reasoning vs Non-Reasoning Variants
 
-Grok 4 and later ship as paired variants:
+Grok 4 and later come in paired variants:
 
 | Variant | Reasoning | Penalties/Stop | Use Case |
 |---------|-----------|----------------|----------|
@@ -304,7 +304,7 @@ These parameters **error** when sent to reasoning variants:
 ### `reasoning_effort` Parameter
 
 - **Only supported on `grok-3-mini`**
-- Values: `"low"`, `"high"` (no `"medium"` — differs from OpenAI)
+- Values: `"low"`, `"high"` (no `"medium"`, unlike OpenAI)
 - Sending to grok-4 or grok-4.20 models causes an error
 
 ### Reasoning Content
@@ -324,8 +324,8 @@ These parameters **error** when sent to reasoning variants:
 | `grok-4.20-0309-non-reasoning` | 2,000,000 | — | $2.00 | $6.00 | $0.20 | functions, structured, vision |
 | `grok-4.20-multi-agent-0309` | 2,000,000 | — | $2.00 | $6.00 | $0.20 | functions, structured, reasoning, vision |
 
-**Key specs:** 2M context window. Cheapest per-token of the Grok 4 family. Supports vision.
-Multi-agent variant optimized for agentic workflows.
+**Notes:** 2M context window, lowest per-token pricing in the Grok 4 family, and vision support.
+The multi-agent variant targets agentic workflows.
 
 ### Grok 4.10 Fast Family (February 2026)
 
@@ -334,8 +334,8 @@ Multi-agent variant optimized for agentic workflows.
 | `grok-4-1-fast-reasoning` | 2,000,000 | 30,000 | $0.20 | $0.50 | $0.05 | functions, structured, reasoning, vision |
 | `grok-4-1-fast-non-reasoning` | 2,000,000 | 30,000 | $0.20 | $0.50 | $0.05 | functions, structured, vision |
 
-**Key specs:** 2M context, 30K max output. Ultra-cheap ($0.20/$0.50 per MTok). Best value
-for high-throughput RP. Supports vision.
+**Notes:** 2M context, 30K max output, $0.20/$0.50 per MTok, and vision support. Good option
+for high-throughput RP.
 
 ### Grok 4.0 Family (Original, July 2025)
 
@@ -399,7 +399,7 @@ Despite being OpenAI-compatible, these differences matter for a provider adapter
 | `deferred` parameter | N/A | xAI-specific async completion |
 | Server-side tools | N/A | `web_search`, `x_search`, `code_interpreter`, `collections_search` |
 | Penalties + reasoning | Compatible | **Error** when penalties/stop sent to reasoning models |
-| `max_tokens` | Supported | **Deprecated** — must use `max_completion_tokens` |
+| `max_tokens` | Supported | **Deprecated:** use `max_completion_tokens` |
 | Prompt caching | Explicit | **Implicit** (automatic, no special parameter) |
 
 ### Critical Adapter Implications
@@ -410,8 +410,8 @@ Despite being OpenAI-compatible, these differences matter for a provider adapter
    output. Default httpx timeout (60s) will fail. Use 3600s+.
 3. **Extra response fields:** Parse `reasoning_content`, `citations`, `reasoning_tokens`,
    and `cost_in_usd_ticks` into the canonical `CompletionResponse`.
-4. **Streaming tool calls:** Don't attempt to accumulate tool call arguments across
-   chunks — they arrive complete in a single delta.
+4. **Streaming tool calls:** Do not accumulate tool call arguments across
+   chunks; they arrive complete in a single delta.
 
 
 ## 12. Current The Bannered Mare Implementation
@@ -419,10 +419,10 @@ Despite being OpenAI-compatible, these differences matter for a provider adapter
 ### Fixture State
 
 **Model families** (`src/fixtures/families/xai.py`):
-- `xai/grok-4` — grok-4-0709 (256K context). Correct.
-- `xai/grok-4.1` — References `grok-4.1-2025-11-17`. **Stale** — should be Grok 4.10 Fast.
-- `xai/grok-4.1-fast` — References `grok-4.1-fast`. **Stale** — model IDs are now
-  `grok-4-1-fast-reasoning` / `grok-4-1-fast-non-reasoning`.
+- `xai/grok-4`: grok-4-0709 (256K context). Correct.
+- `xai/grok-4.1`: references `grok-4.1-2025-11-17`. **Stale** (should be Grok 4.10 Fast).
+- `xai/grok-4.1-fast`: references `grok-4.1-fast`. **Stale** (model IDs are now
+  `grok-4-1-fast-reasoning` / `grok-4-1-fast-non-reasoning`).
 
 **Missing families:**
 - No Grok 4.20 family at all (March 2026 release)
@@ -430,9 +430,9 @@ Despite being OpenAI-compatible, these differences matter for a provider adapter
 - Vision capability marked `False` on all families (should be `True` for 4.10+/4.20)
 
 **Model seeds** (`src/fixtures/models.py`):
-- `grok-4-0709` — Correct ID
-- `grok-4-fast-non-reasoning` — Correct ID
-- `grok-4-1-fast-non-reasoning` — Correct ID
+- `grok-4-0709`: correct ID
+- `grok-4-fast-non-reasoning`: correct ID
+- `grok-4-1-fast-non-reasoning`: correct ID
 
 **Missing models:**
 - No `grok-4.20-0309-non-reasoning` (best for RP: cheap, 2M context, no reasoning overhead)
@@ -441,8 +441,8 @@ Despite being OpenAI-compatible, these differences matter for a provider adapter
 
 ### Adapter
 
-xAI is served by the shared `OpenAIAdapter` — `ProviderType.XAI` maps to `OpenAIAdapter` in the
-adapter registry, so requests go through the OpenAI protocol, which works for xAI. However:
+xAI uses the shared `OpenAIAdapter`: `ProviderType.XAI` maps to `OpenAIAdapter` in the
+adapter registry, so requests go out using the OpenAI protocol. A few gaps remain:
 - No parameter filtering for reasoning model constraints (all `_OPENAI_PARAMS` are forwarded as-is)
 - No timeout override for reasoning models (`get_timeout` is a flat 120s)
 - `reasoning_content` is parsed into `CompletionResponse.reasoning`, but `citations` and
@@ -454,12 +454,12 @@ adapter registry, so requests go through the OpenAI protocol, which works for xA
 
 ### Reuse OpenAI Adapter
 
-xAI is OpenAI-compatible — no dedicated adapter class needed, and the code reflects this:
-`ProviderType.XAI` maps to `OpenAIAdapter`. The overrides below are **recommendations, not
-implemented** — there is no `filter_parameters` hook (`build_payload` forwards the
-`_OPENAI_PARAMS` allowlist), no per-model timeout, no `XAICompletionResponse` subclass, and no
-`max_tokens`→`max_completion_tokens` rewrite. If needed, they would require a dedicated xAI adapter
-or additions to the base `OpenAIAdapter`.
+Because xAI is OpenAI-compatible, `ProviderType.XAI` maps directly to `OpenAIAdapter` with no
+dedicated adapter class. The overrides below are proposed additions and are not implemented:
+there is no `filter_parameters` hook (`build_payload` forwards the `_OPENAI_PARAMS` allowlist),
+no per-model timeout, no `XAICompletionResponse` subclass, and no
+`max_tokens`→`max_completion_tokens` rewrite. Adding them would require either a dedicated xAI
+adapter or additions to the base `OpenAIAdapter`.
 
 ### 1. Parameter Filtering by Model Variant
 

@@ -1,9 +1,9 @@
 # Tool Calling / Function Calling — ST v1.17.0 vs The Bannered Mare
 
 This page assumes the [Tool Calling Analysis](/sillytavern/analysis/tool-calling) for how
-SillyTavern's tool system works internally, and focuses on where The Bannered Mare diverges
-and why. The short version: SillyTavern has a mature, full-featured tool calling pipeline;
-The Bannered Mare has partial parameter-level plumbing but no tool calling implementation.
+SillyTavern's tool system works internally, and covers where The Bannered Mare diverges
+and why. SillyTavern has a complete tool calling pipeline, while The Bannered Mare only has
+partial parameter-level plumbing and does not execute tool calls.
 
 
 ## 1. Capability Matrix
@@ -28,7 +28,7 @@ The Bannered Mare has partial parameter-level plumbing but no tool calling imple
 
 ## 2. What SillyTavern Has
 
-SillyTavern ships a complete tool calling pipeline spanning ~1,500 lines across frontend and
+SillyTavern implements a complete tool calling pipeline spanning ~1,500 lines across frontend and
 backend: a `ToolManager` registry with runtime register/unregister, per-provider request
 translation (OpenAI-format schemas rewritten for Anthropic, Gemini, Mistral, Cohere, DeepSeek,
 and 26 tool-capable providers), multi-format response parsing (4 streaming + 5 non-streaming
@@ -119,7 +119,7 @@ The 4 families flagged `False` are the local/open-weight lineups (Llama 3, Mistr
 |---|---|---|
 | `CompletionResponse` has no `tool_calls` field | Blocking | Dataclass only carries `content`, `finish_reason`, `usage`, `reasoning`, `raw` |
 | `StreamChunk` has no `tool_calls` field | Blocking | Only `content`, `reasoning`, `finish_reason`, `usage` |
-| No tool call parsing in any response parser | Blocking | OpenAI `choices[].message.tool_calls`, Anthropic `tool_use` blocks, Gemini `functionCall` parts -- all ignored |
+| No tool call parsing in any response parser | Blocking | OpenAI `choices[].message.tool_calls`, Anthropic `tool_use` blocks, Gemini `functionCall` parts are all ignored |
 | No streaming tool call delta assembly | Blocking | ST implements incremental assembly across 4 formats; The Bannered Mare has no equivalent |
 | `tool_use` finish reason mapped but unused | Informational | Anthropic adapter correctly maps it; nothing consumes it |
 
@@ -164,7 +164,7 @@ Despite the gaps, several The Bannered Mare design decisions reduce the effort r
 | UI feedback | Toast notifications, collapsible HTML | N/A (headless backend; frontend responsibility) |
 | Structured output via tools | Claude forced tool call fallback | Not needed (Anthropic SDK handles natively when needed) |
 
-The fundamental difference: SillyTavern's tool system is split across frontend (registration, invocation, UI) and backend (provider translation). The Bannered Mare, as a headless backend, would own the entire pipeline server-side -- registration, translation, invocation, and loop orchestration.
+The fundamental difference: SillyTavern's tool system is split across frontend (registration, invocation, UI) and backend (provider translation). The Bannered Mare, as a headless backend, would own the entire pipeline server-side: registration, translation, invocation, and loop orchestration.
 
 
 ## 7. Summary
@@ -177,16 +177,16 @@ The Bannered Mare has parameter-level plumbing (OpenAI adapter allowlists `tools
 ## Source References
 
 **SillyTavern v1.17.0:**
-- `public/scripts/tool-calling.js` -- ToolManager, registration, invocation, parsing (1,143 lines)
-- `public/script.js` -- Generation loop, recursive tool call cycle
-- `public/scripts/openai.js` -- Prompt builder, token budgeting, tool call message reconstruction
-- `src/endpoints/backends/chat-completions.js` -- Provider-specific tool payload translation
-- `src/prompt-converters.js` -- Message format conversion for tool roles
+- `public/scripts/tool-calling.js`: ToolManager, registration, invocation, parsing (1,143 lines)
+- `public/script.js`: Generation loop, recursive tool call cycle
+- `public/scripts/openai.js`: Prompt builder, token budgeting, tool call message reconstruction
+- `src/endpoints/backends/chat-completions.js`: Provider-specific tool payload translation
+- `src/prompt-converters.js`: Message format conversion for tool roles
 
 **The Bannered Mare:**
-- `src/provider/adapters/openai.py` -- `_OPENAI_PARAMS` allowlist (lines 14-34)
-- `src/provider/adapters/anthropic.py` -- `_STOP_REASON_MAP` with `tool_use` (line 13-18)
-- `src/provider/adapters/gemini.py` -- `_FINISH_REASON_MAP` with `MALFORMED_FUNCTION_CALL` (line 14-24)
-- `src/provider/adapters/base.py` -- `CompletionResponse` and `StreamChunk` dataclasses (lines 9-38)
-- `src/provider/gateway.py` -- `ProviderGateway` with `_get_effective_parameters` merge chain
-- `src/fixtures/families/*.py` -- `supports_function_calling` metadata flags
+- `src/provider/adapters/openai.py`: `_OPENAI_PARAMS` allowlist (lines 14-34)
+- `src/provider/adapters/anthropic.py`: `_STOP_REASON_MAP` with `tool_use` (line 13-18)
+- `src/provider/adapters/gemini.py`: `_FINISH_REASON_MAP` with `MALFORMED_FUNCTION_CALL` (line 14-24)
+- `src/provider/adapters/base.py`: `CompletionResponse` and `StreamChunk` dataclasses (lines 9-38)
+- `src/provider/gateway.py`: `ProviderGateway` with `_get_effective_parameters` merge chain
+- `src/fixtures/families/*.py`: `supports_function_calling` metadata flags

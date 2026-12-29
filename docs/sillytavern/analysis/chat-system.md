@@ -68,9 +68,9 @@ Every chat file follows this structure:
 </svg>
 <template #caption>
 
-**Append-only, line by line.** The first line is a header carrying `chat_metadata`; every line
-after it is one message object. Storing as JSONL means a new message is a single appended line,
-and the header is read without parsing the whole conversation.
+The first line is a header containing `chat_metadata`, and each following line is one message
+object. With JSONL, a new message can be appended as a single line and the header can be read
+without parsing the whole conversation.
 
 </template>
 </Figure>
@@ -99,7 +99,7 @@ interface ChatMetadata {
 }
 ```
 
-The `user_name` and `character_name` fields are historical artifacts -- they are always set to the string `'unused'` in current code (`public/script.js:7329-7333`).
+The `user_name` and `character_name` fields are historical artifacts and are always set to `'unused'` in current code (`public/script.js:7329-7333`).
 
 ### 1.3 Serialization and Deserialization
 
@@ -249,7 +249,7 @@ interface BaseMessageExtra {
 
 ### 3.2 Timestamps
 
-The `MessageTimestamp` type can be a string, number, or Date. In practice, `send_date` is stored as an ISO 8601 string or a formatted datetime string from `getMessageTimeStamp()`.
+The `MessageTimestamp` type can be a string, number, or Date. Usually `send_date` is stored as an ISO 8601 string or a formatted datetime string from `getMessageTimeStamp()`.
 
 
 ## 4. Message Swipes (Alternatives)
@@ -259,9 +259,9 @@ The swipe system allows storing multiple alternative responses for a single mess
 ### 4.1 Data Structure
 
 Each message can have:
-- `swipes: string[]` -- Array of alternative message texts.
-- `swipe_info: SwipeInfo[]` -- Parallel array of metadata for each swipe.
-- `swipe_id: number` -- Index of the currently active swipe.
+- `swipes: string[]`: Array of alternative message texts.
+- `swipe_info: SwipeInfo[]`: Parallel array of metadata for each swipe.
+- `swipe_id: number`: Index of the currently active swipe.
 
 ```ts
 // public/global.d.ts:83-88
@@ -414,7 +414,7 @@ async function messageEditMove(sourceId, targetId) {
 The `deleteMessage()` function (`public/script.js:1616`) supports two modes:
 
 1. **Delete entire message**: Removes the message from the `chat` array and DOM.
-2. **Delete single swipe**: If the message has multiple swipes and the user is on the last message, the user can choose to delete only the current swipe rather than the whole message.
+2. **Delete single swipe**: If the message has multiple swipes and the user is on the last message, the user can choose to delete only the current swipe instead of the whole message.
 
 
 ## 6. Regeneration
@@ -441,7 +441,7 @@ The `saveReply()` function (`public/script.js:6543`) handles the swipe type by u
 
 ### 6.2 Group Chat Regeneration
 
-Group regeneration (`public/scripts/group-chats.js:167-188`) works differently -- it deletes all messages from the last AI "batch" (identified by `gen_id`), then re-runs `generateGroupWrapper()`:
+Group regeneration (`public/scripts/group-chats.js:167-188`) works differently: it deletes all messages from the last AI "batch" (identified by `gen_id`), then re-runs `generateGroupWrapper()`:
 
 ```js
 async function regenerateGroup() {
@@ -505,7 +505,7 @@ export async function createBranch(mesId, { swipeId = null } = {}) {
 }
 ```
 
-Branches support an optional `swipeId` parameter, allowing the user to branch from a specific swipe alternative rather than the currently displayed one. The `getBranchChatSnapshot()` function (line 171) uses `syncSwipeToMes()` to prepare the target swipe before cloning the chat.
+Branches support an optional `swipeId` parameter, allowing the user to branch from a specific swipe alternative instead of the currently displayed one. The `getBranchChatSnapshot()` function (line 171) uses `syncSwipeToMes()` to prepare the target swipe before cloning the chat.
 
 ### 7.3 Storage
 
@@ -777,7 +777,7 @@ power_user.persona_descriptions[user_avatar].connections = [...connections, newC
 
 When a chat is opened (`loadPersonaForCurrentChat()`, line 1441):
 
-1. Check `chat_metadata.persona` (chat lock) -- highest priority.
+1. Check `chat_metadata.persona` (chat lock), which has the highest priority.
 2. Check character/group connections (`getConnectedPersonas()`).
 3. If multiple character connections exist and `persona_allow_multi_connections` is enabled, prompt the user to choose.
 4. Fall back to `power_user.default_persona`.
@@ -883,6 +883,6 @@ Attachments are stored at three scopes (`ATTACHMENT_SOURCE` in `public/scripts/c
 
 4. **Swipe-as-version-control**: The swipe system functions as a lightweight version control mechanism for individual messages, with full metadata snapshots per alternative.
 
-5. **Branching via file duplication**: Checkpoints and branches create new JSONL files containing a copy of the chat up to the branch point. There is no shared history -- each branch is fully self-contained.
+5. **Branching via file duplication**: Checkpoints and branches create new JSONL files containing a copy of the chat up to the branch point. There is no shared history; each branch is self-contained.
 
 6. **No server-side message logic**: The server is a thin file I/O layer. All message manipulation (ordering, swipe management, metadata enrichment) happens client-side in JavaScript.

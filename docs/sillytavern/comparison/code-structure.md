@@ -2,8 +2,8 @@
 
 A side-by-side engineering analysis of how each project organizes its codebase,
 manages module boundaries, and enforces structural discipline. This is a neutral
-comparison -- both approaches have legitimate trade-offs shaped by different
-constraints (community-driven JS monolith vs. greenfield Python backend). For SillyTavern's structure in depth, see the [Code Structure Analysis](/sillytavern/analysis/code-structure).
+comparison. Both approaches reflect different constraints (a community-driven JS
+monolith versus a greenfield Python backend). For SillyTavern's structure in depth, see the [Code Structure Analysis](/sillytavern/analysis/code-structure).
 
 
 ## 1. Codebase Scale
@@ -29,8 +29,8 @@ The Bannered Mare's `src/` is ~18,500 lines across ~205 files. The file count is
 much higher in The Bannered Mare despite having roughly half the code, reflecting
 its vertical-slice module structure (many small files vs. fewer large ones).
 
-The two codebases have fundamentally different shapes — a large full-stack monolith with a
-central god object versus a headless backend of small, uniform slices:
+The two codebases have very different layouts: a large full-stack monolith built
+around a central file versus a headless backend split into small, uniform packages:
 
 <Figure tag="Figure 1" title="Two shapes at a glance" id="fig-shape-compare">
 <svg viewBox="0 0 760 430" role="img" aria-label="SillyTavern versus The Bannered Mare architecture" style="font-family:var(--vp-font-family-base)">
@@ -42,12 +42,12 @@ central god object versus a headless backend of small, uniform slices:
   <text x="564" y="64" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-faint)">headless Python backend</text>
   <rect x="44" y="80" width="304" height="92" rx="10" fill="var(--tbm-dgm-danger-soft)" stroke="var(--tbm-dgm-danger)"/>
   <text x="196" y="103" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">jQuery SPA frontend</text>
-  <text x="196" y="123" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">script.js — 12,481-line god object</text>
+  <text x="196" y="123" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">script.js: 12,481-line god object</text>
   <text x="196" y="140" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">201 JS modules · index.html 8,176 lines</text>
   <text x="196" y="160" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">~141,000 LoC</text>
   <rect x="44" y="188" width="304" height="150" rx="10" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/>
   <text x="196" y="211" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">Express backend</text>
-  <text x="196" y="231" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">46 endpoint files — flat,</text>
+  <text x="196" y="231" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">46 endpoint files, flat,</text>
   <text x="196" y="247" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">one file per domain</text>
   <text x="196" y="271" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">src/ ~31,700 LoC</text>
   <text x="196" y="308" text-anchor="middle" font-size="11" font-weight="600" fill="var(--tbm-dgm-ink)">~185,000 LoC total</text>
@@ -58,7 +58,7 @@ central god object versus a headless backend of small, uniform slices:
   <text x="564" y="123" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">typed components · Pinia · DaisyUI</text>
   <text x="564" y="143" text-anchor="middle" font-size="10.5" fill="var(--tbm-dgm-ink-2)">separate repository</text>
   <rect x="412" y="188" width="304" height="150" rx="10" fill="var(--tbm-dgm-backend-soft)" stroke="var(--tbm-dgm-backend)"/>
-  <text x="564" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">FastAPI — modular monolith</text>
+  <text x="564" y="209" text-anchor="middle" font-size="12.5" font-weight="700" fill="var(--tbm-dgm-ink)">FastAPI: modular monolith</text>
   <g font-size="9.5" text-anchor="middle" fill="var(--tbm-dgm-ink)">
     <rect x="426" y="220" width="80" height="22" rx="6" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="466" y="235">character</text>
     <rect x="514" y="220" width="80" height="22" rx="6" fill="var(--tbm-dgm-surface)" stroke="var(--tbm-dgm-border-strong)"/><text x="554" y="235">chat</text>
@@ -74,10 +74,10 @@ central god object versus a headless backend of small, uniform slices:
 </svg>
 <template #caption>
 
-**Grown vs. designed.** SillyTavern is ~10× larger by line count — a single full-stack repo
-whose frontend centres on one 12,481-line file. The Bannered Mare is a headless backend of many
-small, identically-shaped slices, with a far higher test ratio and a fraction of the
-dependencies. Neither is "wrong": they answer different constraints.
+SillyTavern is ~10× larger by line count: a single full-stack repository whose frontend centers
+on one 12,481-line file. The Bannered Mare is a headless backend made up of many small, similarly
+shaped packages, with a higher test ratio and fewer dependencies. Each layout fits different
+constraints.
 
 </template>
 </Figure>
@@ -150,7 +150,7 @@ structure.
 | Aspect | SillyTavern | The Bannered Mare |
 |--------|------------|-----------------|
 | Pattern | One file per domain (`endpoints/characters.js`) | One package per domain (`character/`) |
-| Internal layers | None -- handler functions inline validation, logic, and I/O | 3 layers: `router.py` / `service.py` / `repository.py` |
+| Internal layers | None (handler functions inline validation, logic, and I/O) | 3 layers: `router.py` / `service.py` / `repository.py` |
 | Schema definitions | JSDoc typedefs scattered across files | Dedicated `schemas.py` per module (Pydantic) |
 | ORM models | N/A (filesystem storage) | `models.py` per module (re-exports from `core/persistence/models/`) |
 | Dependency wiring | Implicit via Express `req` object | Explicit `dependencies.py` with FastAPI `Depends` |
@@ -185,9 +185,9 @@ endpoints/characters.js  # 1,543 lines: routes, validation, file I/O, logic
 | Logging | Minimal (console + `accessLogWriter.js`) | Structured: structlog + PostgreSQL audit (420 lines) |
 | Base patterns | None (each endpoint is standalone) | `BaseRepository` (225 lines), `BaseModel` (47 lines) |
 
-ST's `util.js` is the universal dependency -- imported by nearly every file in
-the project. The Bannered Mare splits equivalent functionality into focused utility
-modules (`storage.py`, `template.py`, `tokenizer.py`, `validators.py`,
+ST's `util.js` is imported by nearly every file in the project. The Bannered
+Mare splits equivalent functionality into smaller utility modules
+(`storage.py`, `template.py`, `tokenizer.py`, `validators.py`,
 `reasoning.py`), each under 180 lines.
 
 
@@ -227,7 +227,7 @@ modules (`storage.py`, `template.py`, `tokenizer.py`, `validators.py`,
 
 The former largest persistence file (`core/persistence/models.py`, 788 lines) was
 split into 12 per-domain modules under `core/persistence/models/`. The Bannered Mare's
-largest file is now `chat_message/service.py` at 718 lines -- still smaller than
+largest file is now `chat_message/service.py` at 718 lines, which is still smaller than
 several of ST's large endpoint files. The trade-off is more files to navigate
 (~205 source files vs. ~80 in ST's backend).
 
@@ -242,10 +242,10 @@ Excluding `__init__.py` files:
 
 ### 5.1 Import Graph Shape
 
-The two import graphs have opposite shapes — a hub-and-spoke centered on `util.js`
-versus a strictly one-way layered DAG:
+The two import graphs have opposite shapes: a hub-and-spoke centered on `util.js`
+versus a one-way layered DAG:
 
-<Figure tag="Figure 2" title="Import graph shape — hub-and-spoke vs layered DAG" id="fig-import-graph">
+<Figure tag="Figure 2" title="Import graph shape: hub-and-spoke vs layered DAG" id="fig-import-graph">
 <svg viewBox="0 0 760 300" role="img" aria-label="SillyTavern hub-and-spoke versus The Bannered Mare layered DAG" style="font-family:var(--vp-font-family-base)">
   <defs>
     <marker id="ig-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="var(--tbm-dgm-arrow)"/></marker>
@@ -293,23 +293,22 @@ versus a strictly one-way layered DAG:
 </svg>
 <template #caption>
 
-**Opposite shapes.** SillyTavern's graph funnels into `util.js` (40+ exports, imported by
-nearly everything) — a hub whose churn ripples widely. The Bannered Mare's graph is a strict
-one-way DAG (`router → service → repository → core/persistence`, with `dependencies.py` and
-`schemas.py` off to the side); `basedpyright`'s `reportImportCycles` makes a back-edge a build
-error.
+SillyTavern's imports funnel into `util.js` (40+ exports, imported by nearly every module), so
+changes there affect most of the codebase. The Bannered Mare uses a one-way DAG
+(`router → service → repository → core/persistence`, with `dependencies.py` and `schemas.py`
+beside them). `basedpyright`'s `reportImportCycles` treats any cycle as a build error.
 
 </template>
 </Figure>
 
-**SillyTavern** — hub-and-spoke with a dominant center:
+**SillyTavern** (hub-and-spoke centered on `util.js`):
 - `util.js` exports 40+ symbols; it is the single most-imported module.
 - Endpoint files are largely independent of each other, with notable exceptions
   (e.g., `characters.js` imports from `worldinfo.js`, `thumbnails.js`, `chats.js`).
 - Frontend has bidirectional dependencies: `script.js` imports from `openai.js`
   and vice versa.
 
-**The Bannered Mare** — layered DAG with strict direction:
+**The Bannered Mare** (one-way layered DAG):
 
 - `basedpyright` is configured with `reportImportCycles = true`, making
   circular imports a build error.
@@ -324,9 +323,9 @@ error.
 |---------|------------|-----------------|
 | Circular imports | Present in frontend (`script.js` <-> `openai.js`, etc.) | Blocked by tooling (`reportImportCycles`) |
 | Cross-domain imports | Some (`characters.js` -> `worldinfo.js`) | None between domain modules |
-| Shared mutable state | Frontend: `let characters = []` exported from `script.js` | None -- state lives in the database |
+| Shared mutable state | Frontend: `let characters = []` exported from `script.js` | None (state is stored in the database) |
 | Event-based decoupling | `EventEmitter` with 103 event types (frontend) | Not used (direct service calls) |
-| God objects | `script.js` (12,481 lines, 217 exports) | None -- largest module export list is ~10 symbols |
+| God objects | `script.js` (12,481 lines, 217 exports) | None (largest module export list is ~10 symbols) |
 
 
 ## 6. Type System
@@ -338,7 +337,7 @@ error.
 | Type annotation style | JSDoc `@typedef`, `@param`, `@returns` | Native Python type hints + `Mapped[]` |
 | Strictness | `strictNullChecks`, `strictFunctionTypes` | `typeCheckingMode = "standard"`, import cycle detection |
 | Schema validation | Manual in route handlers | Pydantic V2 models with automatic validation |
-| Declaration files | 4 `.d.ts` files for global augmentation | N/A -- native types throughout |
+| Declaration files | 4 `.d.ts` files for global augmentation | N/A (native types throughout) |
 | Runtime type safety | None (JSDoc is erased) | Pydantic enforces types at API boundaries |
 
 SillyTavern's JSDoc approach provides editor tooling (autocomplete, hover info)
@@ -428,8 +427,8 @@ tests/
 | Tool config files | 5+ separate files | 1 file (`pyproject.toml` consolidates all tools) |
 | CI/runtime targets | Node >= 20, experimental Deno/Bun | Python >= 3.14, Uvicorn ASGI server |
 
-SillyTavern's config system is more sophisticated out of necessity -- it
-supports multi-user deployments with per-user config migration. The Bannered Mare's
+SillyTavern's config system is more complex because it supports multi-user
+deployments with per-user config migration. The Bannered Mare's
 Pydantic Settings approach is simpler but handles the single-user local
 deployment case cleanly, with nested config via `__` delimiter in env vars.
 
@@ -474,8 +473,8 @@ at the cost of more indirection.
 | Dimension | SillyTavern's approach | The Bannered Mare's approach |
 |-----------|----------------------|----------------------|
 | Organization | Flat, functional grouping | Deep, vertical slices |
-| File granularity | Fewer, larger files | Many small, focused files |
-| Layer separation | None (handlers do everything) | Strict 3-layer (router/service/repository) |
+| File granularity | Fewer, larger files | Many small, single-purpose files |
+| Layer separation | None (handlers do everything) | 3-layer (router/service/repository) |
 | State management | Global mutable exports + events | Database as source of truth |
 | Type safety | Opt-in JSDoc, no runtime checks | Mandatory static analysis + runtime Pydantic |
 | Testing surface | Hard to unit test (co-located I/O) | Designed for unit testing (injectable deps) |
@@ -484,12 +483,10 @@ at the cost of more indirection.
 | Refactoring risk | Changes can ripple through shared mutable state | Layered isolation limits blast radius |
 | Feature velocity | Fast to add (no ceremony) | Slower (must touch 5-7 files per feature) |
 
-Neither approach is universally superior. ST's flat structure enabled rapid
-feature accumulation by a distributed community of contributors who could work
-on isolated endpoint files. The Bannered Mare's layered structure enforces consistency
-and testability at the cost of more boilerplate per feature. The architectures
-reflect their contexts: a mature community project vs. a greenfield system
-designed with the benefit of hindsight.
+Each layout fits the context it was built for. ST's flat structure made it
+easy for distributed contributors to add features inside isolated endpoint
+files. The Bannered Mare's layered layout keeps modules consistent and easier
+to test, at the cost of more boilerplate per feature.
 
 ---
 

@@ -1,15 +1,14 @@
 # Mock Harness
 
-For offline work and fast frontend iteration, The Bannered Mare ships an integrated mock
-network harness built on **Mock Service Worker (MSW)**. Because it intercepts at the network
-layer, the rest of the app is completely unaware it's talking to fixtures rather than the real
-backend.
+For offline work and frontend development, The Bannered Mare includes a mock network harness
+built on **Mock Service Worker (MSW)**. Because interception happens at the network layer, the
+app uses the same HTTP code paths whether responses come from fixtures or the real backend.
 
 ## 1. How the Mock Harness Works
 
-Instead of mock data hardcoded inside components, MSW registers a **Service Worker** in the
-browser. When the app makes an API `fetch`, the Service Worker intercepts it, matches it to a
-handler, reads a fixture, and resolves the original network promise with a mock response:
+Rather than hardcoding mock data in components, MSW registers a **Service Worker** in the
+browser. When the app calls `fetch`, the Service Worker intercepts the request, matches a
+handler, reads a fixture, and resolves the promise with a mock response:
 
 <Figure tag="Figure 1" title="MSW intercepts at the network layer" id="fig-msw">
 <svg viewBox="0 0 720 290" role="img" aria-label="Mock Service Worker request interception" style="font-family:var(--vp-font-family-base)">
@@ -48,9 +47,8 @@ handler, reads a fixture, and resolves the original network promise with a mock 
 </svg>
 <template #caption>
 
-**The app never knows.** MSW resolves the very promise the app's `fetch` returned, so
-components run their normal HTTP code paths — headers, status codes, error handling — against
-fixtures that mirror the backend's seed data.
+MSW resolves the same promise returned by `fetch`, so components run their normal HTTP code
+paths (headers, status codes, error handling) against fixtures modeled on the backend's seed data.
 
 </template>
 </Figure>
@@ -71,23 +69,23 @@ VITE_USE_MOCKS=true VITE_DEBUG_REQUEST=true vp dev --host
 
 In
 [vite.config.ts](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/vite.config.ts),
-the config branches on the `VITE_USE_MOCKS` flag:
+the config checks `VITE_USE_MOCKS`:
 
-- **`false`** — proxies `/api` requests to the real FastAPI backend at `http://localhost:8000`.
-- **`true`** — disables the proxy target entirely, delegating all interception to MSW.
+- **`false`**: proxies `/api` requests to the real FastAPI backend at `http://localhost:8000`.
+- **`true`**: disables the proxy target so MSW handles interception.
 
 ## 3. Directory Layout
 
-Mock logic is encapsulated under
+Mock files are in
 [src/mocks/](https://github.com/delfianto/the-bannered-mare/blob/main/frontend/src/mocks/):
 
-- **`handlers.ts`** — implements ~90 endpoints mimicking backend behavior: CRUD, pagination,
-  filtering, and model load-state mutations.
-- **`data/`** — TypeScript modules with realistic sample data:
+- **`handlers.ts`**: implements ~90 endpoints mimicking backend behavior (CRUD, pagination,
+  filtering, and model load-state mutations).
+- **`data/`**: TypeScript modules containing sample data:
   - **Providers** (OpenAI, Anthropic, Google AI, OpenRouter, xAI, Ollama, LM Studio, OpenCode Zen, OpenCode Go)
   - **Models** with `resolved_capabilities` and `upstream_available` routes (no separate model-families fixture)
   - **20 characters** (with Unsplash avatar photos)
   - **20 chats** whose conversations are lazily loaded from YAML scenario scripts
   - **3 personas**, **3 presets**, **4 prompt templates**, **3 prompt fragments**, and **5 RAG data-bank entries**
-- **`data/scenarios/`** — **19** YAML scenario scripts describing multi-turn dialogues for
-  character cards; a lazy loader (`loader.ts`) resolves them into messages on demand.
+- **`data/scenarios/`**: **19** YAML scenario scripts with multi-turn dialogues for character
+  cards; `loader.ts` loads them into messages on demand.

@@ -2,9 +2,9 @@
 
 > **Source:** Anthropic API docs (platform.claude.com), OpenAPI spec, Python SDK API reference
 > **Endpoint:** `POST /v1/messages`
-> **Goal:** Define exactly how the Anthropic API differs from OpenAI, and how the shipped
-> `AnthropicAdapter` maps it onto the shared canonical types (`CompletionResponse`, `StreamChunk`,
-> `TokenUsage`) defined in [OPENAI.md](/providers/openai#12-multi-provider-architecture).
+> **Goal:** Document how the Anthropic API differs from OpenAI and how `AnthropicAdapter` maps it
+> onto the shared canonical types (`CompletionResponse`, `StreamChunk`, `TokenUsage`) defined in
+> [OPENAI.md](/providers/openai#12-multi-provider-architecture).
 
 
 ## Table of Contents
@@ -36,11 +36,11 @@
 | **Version header** | None | `anthropic-version: 2023-06-01` (required) |
 | **Beta header** | None | `anthropic-beta: <feature>` (optional) |
 | **Message format** | `messages: [{role, content}]` | `messages: [{role, content}]` + `system` as **separate top-level field** |
-| **Response format** | `{choices: [{message: {content}}]}` | `{content: [{type, text}]}` — content blocks, not choices |
+| **Response format** | `{choices: [{message: {content}}]}` | `{content: [{type, text}]}` (content blocks, not choices) |
 | **Streaming format** | `data: {JSON}\n\n` lines | Named SSE events with typed event/data pairs |
 
-**The Anthropic API is NOT OpenAI-compatible.** Every layer (auth, request shape, response shape,
-streaming protocol) differs. A unified "OpenAI-compatible" client will not work.
+**The Anthropic API is not OpenAI-compatible.** Authentication, request shape, response shape, and
+streaming format all differ, so an OpenAI-compatible client will not work.
 
 
 ## 2. Authentication
@@ -57,7 +57,7 @@ anthropic-version: 2023-06-01
 
 | Header | Required | Description |
 |---|---|---|
-| `x-api-key` | **Yes** | API key. NOT Bearer token — raw key value. |
+| `x-api-key` | **Yes** | API key. Raw key value, not a Bearer token. |
 | `anthropic-version` | **Yes** | API version string. Must be `2023-06-01`. |
 | `anthropic-beta` | No | Comma-separated beta feature flags (e.g., `prompt-caching-2024-07-31`). |
 | `Content-Type` | Yes | `application/json` |
@@ -218,11 +218,11 @@ Or with cache control:
 
 ### Impact on AnthropicAdapter
 
-The shipped `build_payload()`:
+The current `build_payload()`:
 1. Scans the incoming `messages` list for `system`-role messages (there is no `developer` role)
 2. Joins their content and places it in the `system` top-level field (with an ephemeral cache block)
 3. Passes the remaining `user`/`assistant` messages through as `{role, content}`
-4. Does not itself enforce `user`/`assistant` alternation — it relies on the caller's ordering
+4. Does not enforce `user`/`assistant` alternation itself; it relies on the caller's ordering
 
 
 ## 5. Message Format & Content Blocks
@@ -443,8 +443,8 @@ message_stop                           ← stream complete
 
 ### 7.5 Parsing Algorithm for AnthropicAdapter
 
-> The sketch below shows the event handling conceptually. In the shipped code the adapter is
-> stateless: it exposes `parse_stream_line(line) -> StreamChunk | None` (see §13.2) and the
+> The sketch below illustrates the event handling conceptually. In the actual code, the adapter is
+> stateless: it exposes `parse_stream_line(line) -> StreamChunk | None` (see §13.2) and
 > `ProviderGateway` owns the SSE loop. There is no adapter-owned `complete_stream`, no
 > `CompletionChunk`/`ToolCallChunk` type, and tool-call streaming is not handled.
 
@@ -540,7 +540,7 @@ Anthropic-exclusive feature. Allows Claude to "think" before responding.
 | `adaptive` | Anthropic chooses whether to think. |
 
 Additional options:
-- `display`: `"summarized"` (default) or `"omitted"` — controls whether thinking text is returned.
+- `display`: `"summarized"` (default) or `"omitted"`, controlling whether thinking text is returned.
 - `budget_tokens`: Must be >= 1024 and < `max_tokens`.
 
 ### 8.2 Response with Thinking
@@ -871,11 +871,11 @@ src/provider/adapters/anthropic.py
 
 ### 13.2 Core Implementation
 
-The shipped `AnthropicAdapter` is stateless (the `ProviderGateway` owns the HTTP call) and works
-from the shared hook signatures. It always attaches an ephemeral `cache_control` block to the
-system prompt and sends the prompt-caching beta header. `thinking` is passed through only when the
-caller supplies a `{"type": "enabled", ...}` config in `parameters` — it is not derived from a
-`reasoning_effort` value.
+`AnthropicAdapter` is stateless (`ProviderGateway` owns the HTTP call) and implements the shared
+hook signatures. It always attaches an ephemeral `cache_control` block to the system prompt and
+sends the prompt-caching beta header. `thinking` is passed through only when the caller supplies a
+`{"type": "enabled", ...}` config in `parameters`; it is not derived from a `reasoning_effort`
+value.
 
 ```python
 _STOP_REASON_MAP = {
@@ -959,18 +959,18 @@ class AnthropicAdapter(ProviderAdapter):
 ```
 
 Not implemented: tool-call and image content-block formatting, a `reasoning_effort`→thinking
-budget mapping, `output_config`/response-format, and metadata — Anthropic-only params such as
-`frequency_penalty`/`n`/`seed` are simply never forwarded.
+budget mapping, `output_config`/response-format, and metadata. Unsupported params such as
+`frequency_penalty`, `n`, and `seed` are not forwarded.
 
 
 ## 14. Mapping: Shared Types to Anthropic API
 
 ::: info Some rows describe unbuilt features
-The shipped adapter forwards `messages`, `model`, `temperature` (clamped), `top_p`, `top_k`,
+The current adapter forwards `messages`, `model`, `temperature` (clamped), `top_p`, `top_k`,
 `stop_sequences`, and a pre-built `thinking` config, plus the always-on system-prompt cache. Rows
 below for `reasoning_effort`→thinking, tools/tool_choice, response_format, and metadata describe a
 design that is **not implemented**. Also note there is no `CompletionRequest`/`CompletionChunk`
-object — requests are a `messages` list + `parameters` dict, and streaming yields `StreamChunk`.
+object: requests are a `messages` list + `parameters` dict, and streaming yields `StreamChunk`.
 :::
 
 ### 14.1 CompletionRequest → Anthropic Payload

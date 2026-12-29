@@ -1,7 +1,7 @@
 # World Lore System Comparison: SillyTavern v1.17.0 vs The Bannered Mare
 
 This page assumes the [World / Lore Analysis](/sillytavern/analysis/world-lore) for how
-SillyTavern works internally, and focuses on where The Bannered Mare diverges and why.
+SillyTavern works internally, and covers where The Bannered Mare diverges and why.
 
 The Bannered Mare keeps the core activation mechanics and trims the long tail of ST-specific
 fields accumulated over the years:
@@ -15,24 +15,23 @@ fields accumulated over the years:
   <text x="196" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">SillyTavern v1.17.0</text>
   <text x="564" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--tbm-dgm-ink)">The Bannered Mare</text>
   <g font-size="10.5" fill="var(--tbm-dgm-ink)">
-    <text x="40" y="90">Fields — 35+ per entry</text>
-    <text x="40" y="122">Positions — 8 insertion positions</text>
-    <text x="40" y="154">Engine — client-side (6,273 lines)</text>
-    <text x="40" y="186">Extras — probability · triggers · vectorized · outlets</text>
+    <text x="40" y="90">Fields: 35+ per entry</text>
+    <text x="40" y="122">Positions: 8 insertion positions</text>
+    <text x="40" y="154">Engine: client-side (6,273 lines)</text>
+    <text x="40" y="186">Extras: probability · triggers · vectorized · outlets</text>
     <text x="40" y="222" fill="var(--tbm-dgm-ink-2)">Years of accreted options</text>
-    <text x="408" y="90">Fields — 18 persisted</text>
-    <text x="408" y="122">Positions — 4 insertion positions</text>
-    <text x="408" y="154">Engine — server-side activation_engine</text>
-    <text x="408" y="186">Extras — split priority + order fields</text>
+    <text x="408" y="90">Fields: 18 persisted</text>
+    <text x="408" y="122">Positions: 4 insertion positions</text>
+    <text x="408" y="154">Engine: server-side activation_engine</text>
+    <text x="408" y="186">Extras: split priority + order fields</text>
     <text x="408" y="222" fill="var(--tbm-dgm-ink-2)">Core mechanics, trimmed surface</text>
   </g>
 </svg>
 <template #caption>
 
-**Same idea, fewer knobs.** Keys, secondary logic, constant entries, depth, and budget are
-equivalent on both sides; The Bannered Mare omits ST extras like per-entry probability, trigger
-filters, vectorized activation, and outlets, and splits ST's single `order` into `priority` +
-`order`.
+Keys, secondary logic, constant entries, depth, and budget behave similarly in both systems.
+The Bannered Mare omits ST extras such as per-entry probability, trigger filters, vectorized
+activation, and outlets, and splits ST's single `order` field into `priority` and `order`.
 
 </template>
 </Figure>
@@ -99,7 +98,7 @@ entry list once and returns results.
 | Aspect | SillyTavern | The Bannered Mare |
 |---|---|---|
 | Runtime | Client-side browser (async JavaScript). | Server-side Python (synchronous). |
-| Entry point | `checkWorldInfo()` -- async function, ~500 lines. | `activate_entries()` -- pure function, ~50 lines. |
+| Entry point | `checkWorldInfo()` (async function, ~500 lines). | `activate_entries()` (pure function, ~50 lines). |
 | Algorithm | Multi-pass iterative loop with four scan states (INITIAL, RECURSION, MIN_ACTIVATIONS, NONE). | Single-pass linear scan. No recursion, no min-activation expansion. |
 | Statefulness | Stateful: tracks scan state, recursion buffers, timed effects across passes within a single generation call. | Stateless: processes the full entry list once and returns results. |
 
@@ -140,9 +139,9 @@ cutoff.
 
 ## 3. Scan Buffer Construction
 
-SillyTavern's `WorldInfoBuffer` class maintains four internal layers -- a depth-indexed chat
-buffer, global scan data (character/persona/scenario fields), a recursion buffer, and an
-extension-injection buffer -- with per-entry flags selecting which global sources apply
+SillyTavern's `WorldInfoBuffer` class maintains four internal layers (a depth-indexed chat
+buffer, global scan data for character/persona/scenario fields, a recursion buffer, and an
+extension-injection buffer), with per-entry flags selecting which global sources apply
 ([Analysis §3 ›](/sillytavern/analysis/world-lore#_3-scan-buffer-construction)).
 
 **The Bannered Mare** passes a single `scan_text: str` parameter to `activate_entries()`. The
@@ -224,7 +223,7 @@ takes an absolute token count from the caller.
 | Aspect | SillyTavern | The Bannered Mare |
 |---|---|---|
 | Enforcement point | After probability roll, before adding to activated set. | After sorting by priority, during budget accumulation loop. |
-| `ignoreBudget` handling | Entry bypasses budget check entirely; scan continues past overflow. | Field exists on the data model but is NOT consumed by `activate_entries()` -- the engine treats all entries equally during budget enforcement. This is a known gap (noted in a code comment). |
+| `ignoreBudget` handling | Entry bypasses budget check entirely; scan continues past overflow. | Field exists on the data model but is NOT consumed by `activate_entries()`; the engine treats all entries equally during budget enforcement. This is a known gap (noted in a code comment). |
 | Overflow behavior | Budget overflow does not terminate the scan. Non-budget entries later in sort order can still activate. | Budget enforcement stops adding entries once the limit is reached. No post-overflow scanning. |
 | Overflow alert | Toast notification via `world_info_overflow_alert`. | No user-facing notification. |
 
@@ -243,7 +242,7 @@ infinite loops by max steps and budget exhaustion
 ([Analysis §6 ›](/sillytavern/analysis/world-lore#_6-recursive-scanning)).
 
 **The Bannered Mare** does not implement recursion. `activate_entries()` performs a single
-pass -- there is no recursion buffer, no multi-pass loop, and no scan state machine. The entry
+pass, with no recursion buffer, no multi-pass loop, and no scan state machine. The entry
 model has no fields for recursion control (`excludeRecursion`, `preventRecursion`,
 `delayUntilRecursion`).
 
@@ -256,7 +255,7 @@ design is simpler and more predictable but cannot express entry chaining.
 
 ## 7. Group / Mutual Exclusion
 
-SillyTavern's `filterByInclusionGroups()` provides mutual exclusion within named groups -- one
+SillyTavern's `filterByInclusionGroups()` provides mutual exclusion within named groups: one
 entry per `group` label activates per generation, selected by a five-step algorithm (timed
 effects, group scoring, already-activated check, `groupOverride`, weighted random)
 ([Analysis §7 ›](/sillytavern/analysis/world-lore#_7-group-mutual-exclusion)).
@@ -313,28 +312,28 @@ lorebook. The remaining gap is standalone lorebook formats (NovelAI, Agnai, Risu
 
 ## 10. Additional Features in SillyTavern Not Present in The Bannered Mare
 
-SillyTavern layers on many further activation extras -- probability rolls, trigger-type
+SillyTavern adds several further activation features (probability rolls, trigger-type
 filters, content decorators, per-entry scan flags, macro substitution, multiple lore sources,
-event hooks, group scoring, named outlets, and min-activation depth expansion
-([Analysis §2 ›](/sillytavern/analysis/world-lore#_2-activation-engine-checkworldinfo),
+event hooks, group scoring, named outlets, and min-activation depth expansion; see
+[Analysis §2 ›](/sillytavern/analysis/world-lore#_2-activation-engine-checkworldinfo),
 [§12 ›](/sillytavern/analysis/world-lore#_12-lore-sources),
-[§13 ›](/sillytavern/analysis/world-lore#_13-event-system-integration)) -- none of which
+[§13 ›](/sillytavern/analysis/world-lore#_13-event-system-integration)), none of which
 The Bannered Mare implements:
 
 | Feature | Description | Complexity to Add |
 |---|---|---|
-| Probability roll | Per-entry activation chance (0-100%). | Low -- add `probability` and `use_probability` fields, random check in engine. |
-| Trigger type filter | Entry only activates for specific generation types (normal, continue, impersonate, swipe, regenerate). | Low -- add `triggers` list field, check against current generation type. |
-| Content decorators | `@@activate` / `@@dont_activate` parsed from content prefix lines. | Low -- string parsing before activation check. |
-| Character filter | Per-entry include/exclude list for specific characters or tags. | Medium -- add `character_filter` JSON field, evaluate during activation. |
-| Scan target flags | 6 boolean flags to include character description, personality, persona, scenario, etc. in per-entry scan. | Medium -- requires refactoring scan buffer from flat string to structured source. |
-| Macro substitution | `{{char}}`, `{{user}}`, etc. expanded in keys and content at activation time. | Medium -- requires a template engine for lore content. |
-| Lore sources | Four distinct sources (chat, persona, character, global) with configurable priority ordering. | Medium -- The Bannered Mare has character + global. Chat-bound and persona-bound lorebooks would need schema additions. |
-| Insertion strategy | Global setting for character-first vs global-first vs interleaved entry ordering. | Low -- add configuration and sort logic. |
-| Event system | Hooks at scan-done, entries-loaded, settings-changed. | Medium -- depends on broader event architecture. |
-| Group scoring | Score entries by key match count for group winner selection. | Medium -- requires groups feature first. |
-| Named outlets | Lore injected via `{{outlet::Name}}` macros in prompt templates. | High -- requires macro/template engine integration. |
-| Min activations | Auto-extend scan depth until N entries activate. | Medium -- requires multi-pass scan buffer with depth control. |
+| Probability roll | Per-entry activation chance (0-100%). | Low: add `probability` and `use_probability` fields, random check in engine. |
+| Trigger type filter | Entry only activates for specific generation types (normal, continue, impersonate, swipe, regenerate). | Low: add `triggers` list field, check against current generation type. |
+| Content decorators | `@@activate` / `@@dont_activate` parsed from content prefix lines. | Low: string parsing before activation check. |
+| Character filter | Per-entry include/exclude list for specific characters or tags. | Medium: add `character_filter` JSON field, evaluate during activation. |
+| Scan target flags | 6 boolean flags to include character description, personality, persona, scenario, etc. in per-entry scan. | Medium: requires refactoring scan buffer from flat string to structured source. |
+| Macro substitution | `{{char}}`, `{{user}}`, etc. expanded in keys and content at activation time. | Medium: requires a template engine for lore content. |
+| Lore sources | Four distinct sources (chat, persona, character, global) with configurable priority ordering. | Medium: The Bannered Mare has character + global. Chat-bound and persona-bound lorebooks would need schema additions. |
+| Insertion strategy | Global setting for character-first vs global-first vs interleaved entry ordering. | Low: add configuration and sort logic. |
+| Event system | Hooks at scan-done, entries-loaded, settings-changed. | Medium: depends on broader event architecture. |
+| Group scoring | Score entries by key match count for group winner selection. | Medium: requires groups feature first. |
+| Named outlets | Lore injected via `{{outlet::Name}}` macros in prompt templates. | High: requires macro/template engine integration. |
+| Min activations | Auto-extend scan depth until N entries activate. | Medium: requires multi-pass scan buffer with depth control. |
 
 
 ## 11. Architectural Differences Summary
@@ -359,18 +358,18 @@ Despite the smaller feature surface, The Bannered Mare's implementation has seve
 advantages:
 
 1. **Separation of concerns**: Activation logic (`activation_engine.py`) is a pure function
-   with no side effects, making it trivially testable. ST's `checkWorldInfo()` mixes
+   with no side effects, making it easy to unit test. ST's `checkWorldInfo()` mixes
    activation, budget enforcement, timed effect tracking, recursion state management, and
    event emission in a single 500-line async function.
 
-2. **Relational data model**: Lorebooks and entries live in normalized tables with FK
+2. **Relational data model**: Lorebooks and entries are stored in normalized tables with FK
    constraints, cascade deletes, and proper indexing. ST's flat JSON files require
    full-file rewrites and manual UID management.
 
-3. **Clean layering**: Router (HTTP) -> Service (business logic) -> Repository (data
+3. **Layered structure**: Router (HTTP) -> Service (business logic) -> Repository (data
    access) -> Activation Engine (pure computation). Each layer has a single responsibility.
 
-4. **Type safety**: The full stack is statically typed -- SQLAlchemy mapped columns, Pydantic
+4. **Type safety**: The full stack is statically typed: SQLAlchemy mapped columns, Pydantic
    schemas for API validation, string enums for positions and logic modes, and strict
    BasedPyright checking.
 

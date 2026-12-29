@@ -4,8 +4,8 @@ title: Run Standalone
 
 # Run Standalone (Without Containerizing the App)
 
-If you prefer running the backend and frontend directly on your machine — for development, easier
-debugging, or custom setups — both halves run as standard Python and Bun apps.
+If you prefer running the backend and frontend directly on your machine (for development, easier
+debugging, or custom setups), both halves run as standard Python and Bun apps.
 
 The easiest way to supply PostgreSQL + VectorChord is still a single Docker container
 (`ghcr.io/delfianto/postgres:19`), while keeping FastAPI and Vue running natively.
@@ -13,7 +13,7 @@ The easiest way to supply PostgreSQL + VectorChord is still a single Docker cont
 ::: warning Platform & OS disclaimer
 These instructions are developed and verified on **Linux**.
 
-Windows and macOS commands are included as best-effort guidance — **the maintainer does not use
+Windows and macOS commands are included as best-effort guidance. **The maintainer does not use
 Windows or macOS**, so those steps cannot be verified 100%. On Windows, **WSL 2 (Ubuntu)** lets
 you follow the Linux commands verbatim and is usually the smoothest option.
 :::
@@ -23,10 +23,10 @@ you follow the Linux commands verbatim and is usually the smoothest option.
 | Tool | Needed for | Notes |
 |------|-----------|-------|
 | **[uv](https://docs.astral.sh/uv/)** | Backend | Installs Python 3.14+ and locked backend dependencies automatically |
-| **PostgreSQL 19 + VectorChord** | Backend | Not plain Postgres — requires the `vchord` extension (built on `pgvector`). Easiest via `ghcr.io/delfianto/postgres:19` |
+| **PostgreSQL 19 + VectorChord** | Backend | Requires the `vchord` extension (built on `pgvector`), not plain Postgres. Easiest via `ghcr.io/delfianto/postgres:19` |
 | **[Bun](https://bun.sh)** | Frontend (and docs) | Package manager and script runner (`bun@1.4.5`+) |
 | **[just](https://github.com/casey/just)** *(optional)* | Convenience | Wraps common commands (`just be-dev`, `just fe-dev`, `just db-migrate`, …) |
-| **Git** | Cloning | — |
+| **Git** | Cloning | None |
 
 ### Installing prerequisites by OS
 
@@ -43,7 +43,7 @@ curl -fsSL https://bun.sh/install | bash
 # Arch: sudo pacman -S just | Debian/Ubuntu: sudo apt install just
 ```
 
-```powershell [Windows (unverified — PowerShell)]
+```powershell [Windows (unverified, PowerShell)]
 # Recommended alternative: use WSL 2 (Ubuntu) and run the Linux tab instead.
 
 # uv
@@ -56,7 +56,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 winget install Casey.Just
 ```
 
-```bash [macOS (unverified — Homebrew)]
+```bash [macOS (unverified, Homebrew)]
 brew install uv oven-sh/bun/bun just
 ```
 
@@ -113,7 +113,7 @@ uv run alembic upgrade head
 uv run uvicorn src.main:app --reload
 ```
 
-```powershell [Windows (unverified — PowerShell)]
+```powershell [Windows (unverified, PowerShell)]
 cd backend
 uv sync --locked --extra dev
 Copy-Item .env.example .env
@@ -125,15 +125,15 @@ uv run uvicorn src.main:app --reload
 
 :::
 
-The backend does **not** migrate the schema automatically at boot — always run
+The backend does **not** migrate the schema automatically at boot. Always run
 `uv run alembic upgrade head` after pulling updates that add migrations. On startup, the server
 creates minimal bootstrap data if missing (built-in provider rows and default prompt templates).
 
 Useful backend URLs (development mode):
 
-- `http://localhost:8000/docs` — interactive Swagger UI
-- `http://localhost:8000/health` — health check
-- `http://localhost:8000/demo` — minimal built-in streaming test page (`ENVIRONMENT=development` only)
+- `http://localhost:8000/docs`: interactive Swagger UI
+- `http://localhost:8000/health`: health check
+- `http://localhost:8000/demo`: minimal built-in streaming test page (`ENVIRONMENT=development` only)
 
 ## 5. Set up and start the frontend
 
@@ -156,7 +156,7 @@ bun run build
 bun run preview --port 4173
 ```
 
-*(Note: `bun run preview` is a local preview server — for real production hosting, put the built
+*(Note: `bun run preview` is a local preview server. For real production hosting, put the built
 `frontend/dist/` behind Nginx, Caddy, or another static web server that proxies `/api/`, `/admin/`,
 and `/health` with SSE buffering disabled, as shown in [Deploy with Docker](/guide/docker).)*
 
@@ -167,9 +167,9 @@ cd frontend
 bun run dev:mock
 ```
 
-Mock mode intercepts requests inside the browser with MSW sample data — handy for testing the UI
-without PostgreSQL or API keys. It requires `localhost` or HTTPS (for remote access, forward port
-`5173` over SSH: `ssh -L 5173:localhost:5173 user@host`).
+Mock mode intercepts requests inside the browser with MSW sample data, which is handy for testing
+the UI without PostgreSQL or API keys. It requires `localhost` or HTTPS (for remote access, forward
+port `5173` over SSH: `ssh -L 5173:localhost:5173 user@host`).
 
 ## 6. Day-to-day commands with `just` *(Linux / macOS / WSL 2)*
 
