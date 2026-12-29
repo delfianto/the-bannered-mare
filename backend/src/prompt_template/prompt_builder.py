@@ -185,6 +185,52 @@ class PromptBuilder:
             "post_history_instructions": self._build_post_history_instructions(chat.character),
         }
 
+    def _collect_depth_injections(
+        self,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        context: TemplateContext,
+        lore_by_position: dict[InsertionPosition, list[ActivatedEntry]],
+    ) -> list[DepthInjection]:
+        """Combine at-depth lore entries and template fragments into one injection list."""
+        injections = [
+            DepthInjection(content=e.content, depth=e.depth, role=e.role)
+            for e in lore_by_position.get(InsertionPosition.AT_DEPTH, [])
+        ]
+        injections.extend(self._build_depth_fragments(template, context))
+        return injections
+
+    def _resolve_history_and_rag(
+        self,
+        *,
+        template: PromptTemplate | PromptTemplateSnapshot,
+        messages: Sequence[Message | MessageSnapshot],
+        depth_injections: list[DepthInjection],
+        rag_messages: list[dict[str, Any]],
+        fixed_messages: list[dict[str, Any]],
+        extra_instruction: str | None,
+        family: ModelFamily | ModelFamilySnapshot | None,
+        reserved_output: int,
+        tokenizer: Tokenizer,
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Trim RAG and chat history together when history is enabled in the template."""
+        if not template.components_enabled.get("chat_history", True):
+            return [], rag_messages
+        extra_tokens = (
+            tokenizer.count(extra_instruction) + PER_MESSAGE_OVERHEAD if extra_instruction else 0
+        )
+        return trim_rag_and_history_for_limit(
+            messages=messages,
+            depth_injections=depth_injections,
+            rag_messages=rag_messages,
+            fixed_tokens=count_message_entries(fixed_messages, tokenizer),
+            extra_instruction_tokens=extra_tokens,
+            template_cap=template.max_history_tokens,
+            family=family,
+            reserved_output=reserved_output,
+            tokenizer=tokenizer,
+            pinned_count=1 if messages else 0,
+        )
+
     def build_api_messages(
         self,
         chat: Chat | ChatSnapshot,
@@ -212,11 +258,7 @@ class PromptBuilder:
             chat=chat,
         )
         lore_by_position = self._group_lore(activated_lore)
-        depth_injections = [
-            DepthInjection(content=e.content, depth=e.depth, role=e.role)
-            for e in lore_by_position.get(InsertionPosition.AT_DEPTH, [])
-        ]
-        depth_injections.extend(self._build_depth_fragments(template, context))
+        depth_injections = self._collect_depth_injections(template, context, lore_by_position)
 
         family = chat.model.model_family if chat.model else None
         tokenizer = get_tokenizer(family)
@@ -234,25 +276,17 @@ class PromptBuilder:
         )
 
         fixed_messages = _collect_fixed_messages(template, components, fragments)
-        extra_tokens = (
-            tokenizer.count(extra_instruction) + PER_MESSAGE_OVERHEAD if extra_instruction else 0
+        components["chat_history"], rag_messages = self._resolve_history_and_rag(
+            template=template,
+            messages=messages,
+            depth_injections=depth_injections,
+            rag_messages=rag_messages,
+            fixed_messages=fixed_messages,
+            extra_instruction=extra_instruction,
+            family=family,
+            reserved_output=reserved_output,
+            tokenizer=tokenizer,
         )
-        if template.components_enabled.get("chat_history", True):
-            history, rag_messages = trim_rag_and_history_for_limit(
-                messages=messages,
-                depth_injections=depth_injections,
-                rag_messages=rag_messages,
-                fixed_tokens=count_message_entries(fixed_messages, tokenizer),
-                extra_instruction_tokens=extra_tokens,
-                template_cap=template.max_history_tokens,
-                family=family,
-                reserved_output=reserved_output,
-                tokenizer=tokenizer,
-                pinned_count=1 if messages else 0,
-            )
-            components["chat_history"] = history
-        else:
-            components["chat_history"] = []
 
         api_messages = _assemble_ordered_messages(template, components, fragments, rag_messages)
         api_messages = merge_trailing_instruction(api_messages, extra_instruction)
