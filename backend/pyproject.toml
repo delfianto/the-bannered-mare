@@ -83,6 +83,7 @@ select = [
     "B",     # flake8-bugbear
     "SIM",   # flake8-simplify
     "C4",    # flake8-comprehensions
+    "C901",  # mccabe cyclomatic complexity
 ]
 
 # Rules to ignore
@@ -92,6 +93,14 @@ ignore = [
     # Do not perform function call `Depends` in argument defaults
     "B008",
 ]
+
+[tool.ruff.lint.mccabe]
+# Guards against complexity creep in application code (matches current src/ ceiling).
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# Integration tests legitimately build multi-step scenarios in a single test body.
+"tests/**/*.py" = ["C901"]
 
 [tool.basedpyright]
 include = ["src", "tests"]
