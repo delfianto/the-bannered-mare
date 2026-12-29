@@ -467,7 +467,8 @@
       "copy": "Kopieren",
       "bookmark": "Lesezeichen",
       "edit": "Bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "illustrate": "Illustrieren"
     },
     "swipe": {
       "previous": "Vorherige Alternative",
@@ -569,7 +570,17 @@
       "deleteModelAction": "Modell löschen",
       "noKeyNeeded": "Kein Schlüssel nötig",
       "deleteTitle": "Anbieter löschen",
-      "deleteConfirm": "\"{name}\" löschen? Anbieter mit bestehenden Modellrouten können nicht gelöscht werden."
+      "deleteConfirm": "\"{name}\" löschen? Anbieter mit bestehenden Modellrouten können nicht gelöscht werden.",
+      "capabilitiesLabel": "Fähigkeiten",
+      "capabilities": {
+        "text": "Text",
+        "image": "Bild",
+        "embedding": "Embedding"
+      },
+      "textKey": "Textschlüssel",
+      "imageKey": "Bildschlüssel",
+      "sharedKey": "geteilt",
+      "dualKeys": "2 Schlüssel"
     },
     "model": {
       "name": "Name",
@@ -1010,5 +1021,40 @@
       "buildFailed": "Erstellung fehlgeschlagen",
       "built": "MARE-Artefakt erstellt"
     }
+  },
+  "imageGen": {
+    "portraitTitle": "Porträt generieren",
+    "sceneTitle": "Szene illustrieren",
+    "generatePortrait": "Porträt generieren",
+    "generate": "Generieren",
+    "provider": "Anbieter",
+    "noProviders": "Noch keine aktivierten Bildanbieter.",
+    "prompt": "Prompt",
+    "promptHint": "Vor dem Generieren prüfen",
+    "promptPlaceholder": "Beschreibe das Porträt oder die Szene im Detail…",
+    "promptMode": {
+      "draft": "Aus Passage entwerfen",
+      "direct": "Direkter Prompt"
+    },
+    "aspectRatio": "Seitenverhältnis",
+    "aspect": {
+      "portrait": "Porträt",
+      "square": "Quadrat",
+      "scene": "Szene"
+    },
+    "useCurrentPortrait": "Aktuelles Porträt als Referenz nutzen (img2img)",
+    "setAsSceneArt": "Als Szenenhintergrund verwenden",
+    "providerOptions": "Anbieteroptionen",
+    "imageSize": "Auflösung",
+    "quality": "Qualität",
+    "background": "Hintergrund",
+    "negativePrompt": "Negativer Prompt",
+    "negativePlaceholder": "lowres, blurry, extra fingers…",
+    "steps": "Schritte",
+    "cfgScale": "CFG-Skala",
+    "scaffoldNotice": "UI-Entwurf — die Generierung wird im Integrationsschritt mit /api/image-gen/txt2img verbunden.",
+    "scaffoldQueued": "Entwurf bereit — die Backend-Bildgenerierung ist noch nicht angebunden.",
+    "illustratingPlaceholder": "Szene wird illustriert…",
+    "scaffoldPendingHint": "Nur UI-Vorschau — nach der Backend-Anbindung erneut versuchen."
   }
 }

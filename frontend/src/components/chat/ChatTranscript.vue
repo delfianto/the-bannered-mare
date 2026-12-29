@@ -25,6 +25,7 @@ defineProps<{
   latestId?: string;
   openingReplyId?: string;
   bookmarkPending: ReadonlySet<string>;
+  illustratingIds?: ReadonlySet<string>;
   unconfirmedPassages: ReadonlySet<string>;
   generationError: string | null;
   savePassage: (id: string, text: string) => Promise<void>;
@@ -103,6 +104,8 @@ const emit = defineEmits<{
       :has-chapter="chaptersById.has(msg.id)"
       :can-bookmark="!generating && !unconfirmedPassages.has(msg.id)"
       :bookmark-pending="bookmarkPending.has(msg.id)"
+      :can-illustrate="!generating && !unconfirmedPassages.has(msg.id) && msg.role === 'assistant'"
+      :illustrating="illustratingIds?.has(msg.id) ?? false"
       :can-regenerate="!generating && msg.id === latestId && msg.role === 'assistant'"
       :character-name="msg.role === 'assistant' ? characterName : undefined"
       :character-avatar="msg.role === 'assistant' ? characterAvatar : undefined"

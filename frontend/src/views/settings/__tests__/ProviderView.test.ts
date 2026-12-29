@@ -316,4 +316,22 @@ describe("provider settings screen", () => {
     await vi.waitFor(() => expect(useToastState().value.at(-1)?.type).toBe("success"));
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe("/connections"));
   });
+
+  it("displays capability badges and a separate image key status when configured", async () => {
+    const arliai = structuredClone(providers.find((p) => p.provider_type === "arliai")!);
+    server.use(
+      http.get("/api/providers/arliai", () => HttpResponse.json({ ...arliai, id: "arliai" })),
+      http.get("/api/providers/arliai/models/available", () =>
+        HttpResponse.json({ models: [], last_synced_at: null }),
+      ),
+      http.get("/api/models", () =>
+        HttpResponse.json({ items: [], meta: { has_more: false, total: 0 } }),
+      ),
+    );
+    const { wrapper } = await mountView(ProviderView, "/providers/arliai", "/providers/:id");
+    await vi.waitFor(() => expect(wrapper.text()).toContain("ARLI_IMG_API_KEY"));
+    expect(wrapper.text()).toContain("ARLI_TXT_API_KEY");
+    expect(wrapper.text()).toContain(t("connections.provider.capabilities.image"));
+    expect(wrapper.text()).toContain(t("connections.provider.capabilities.text"));
+  });
 });

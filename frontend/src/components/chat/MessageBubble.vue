@@ -22,6 +22,8 @@ const props = defineProps<{
   streaming?: boolean;
   canBookmark?: boolean;
   bookmarkPending?: boolean;
+  canIllustrate?: boolean;
+  illustrating?: boolean;
   canChapter?: boolean;
   canBranch?: boolean;
   hasChapter?: boolean;
@@ -260,6 +262,21 @@ function handleEditKeydown(e: KeyboardEvent) {
         </NarrativeText>
       </div>
 
+      <!-- Inline illustration shimmer (scaffold / pending generation state) -->
+      <div
+        v-if="illustrating"
+        role="status"
+        class="mt-2 flex aspect-video w-full max-w-md flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 bg-base-200/70 px-4 text-center"
+      >
+        <AppIcon name="i-lucide-sparkles" class="size-5 animate-pulse text-primary" />
+        <p class="text-xs font-medium text-foreground">
+          {{ $t("imageGen.illustratingPlaceholder") }}
+        </p>
+        <p class="text-3xs text-muted-foreground">
+          {{ $t("imageGen.scaffoldPendingHint") }}
+        </p>
+      </div>
+
       <!-- Bottom row: actions + alt counter + timestamp -->
       <div
         v-if="!isPending"
@@ -343,6 +360,15 @@ function handleEditKeydown(e: KeyboardEvent) {
                   <AppIcon name="i-lucide-chevron-right" class="size-4" />
                 </button>
               </div>
+              <button
+                v-if="canIllustrate"
+                class="btn btn-ghost justify-start"
+                :disabled="illustrating"
+                @click="handleAction('illustrate')"
+              >
+                <AppIcon name="i-lucide-image" class="size-4" />
+                {{ $t("chat.actions.illustrate") }}
+              </button>
               <button
                 v-if="canBookmark"
                 class="btn btn-ghost justify-start"

@@ -55,6 +55,14 @@ const providerLucideIcons: Record<string, string> = {
   arliai: "i-lucide-flame",
 };
 
+function getCapabilities(provider: components["schemas"]["ProviderResponse"]): string[] {
+  return provider.capabilities?.length ? provider.capabilities : ["text"];
+}
+
+function hasDistinctImageKey(provider: components["schemas"]["ProviderResponse"]): boolean {
+  return !!provider.image_env_var_name && provider.image_env_var_name !== provider.env_var_name;
+}
+
 function getIcon(providerType: string): string {
   return providerIcons[providerType] || otherIcon;
 }
@@ -144,6 +152,22 @@ function formatUrl(url: string | null): string {
           />
         </div>
 
+        <!-- Capabilities -->
+        <div class="flex flex-wrap items-center gap-1">
+          <span
+            v-for="cap in getCapabilities(provider)"
+            :key="cap"
+            class="rounded-full px-2 py-0.5 text-3xs font-medium tracking-wide uppercase"
+            :class="
+              cap === 'image'
+                ? 'bg-primary/10 text-primary'
+                : 'bg-base-300/80 text-muted-foreground'
+            "
+          >
+            {{ $t(`connections.provider.capabilities.${cap}`) }}
+          </span>
+        </div>
+
         <!-- Info line: url + key status -->
         <div class="flex items-center justify-between gap-2 text-2xs text-muted-foreground">
           <span class="flex min-w-0 items-center gap-1.5">
@@ -153,6 +177,27 @@ function formatUrl(url: string | null): string {
           <span class="flex shrink-0 items-center gap-1.5">
             <AppIcon name="i-lucide-key" class="size-3 shrink-0" />
             <span v-if="!provider.env_var_name">{{ $t("connections.provider.noKeyNeeded") }}</span>
+            <span v-else-if="hasDistinctImageKey(provider)" class="flex items-center gap-1">
+              <span
+                class="size-1.5 rounded-full"
+                :class="provider.api_key_configured ? 'bg-success' : 'bg-warning'"
+                :title="$t('connections.provider.textKey')"
+              />
+              <span
+                class="size-1.5 rounded-full"
+                :class="provider.image_api_key_configured ? 'bg-success' : 'bg-warning'"
+                :title="$t('connections.provider.imageKey')"
+              />
+              <span
+                :class="
+                  provider.api_key_configured && provider.image_api_key_configured
+                    ? 'text-success'
+                    : 'text-warning'
+                "
+              >
+                {{ $t("connections.provider.dualKeys") }}
+              </span>
+            </span>
             <span v-else-if="provider.api_key_configured" class="text-success">{{
               $t("connections.provider.keyConfigured")
             }}</span>

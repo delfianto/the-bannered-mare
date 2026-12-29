@@ -14,6 +14,7 @@ const props = defineProps<{
 // image you see is the image you drop onto.
 const emit = defineEmits<{
   change: [file: File];
+  generate: [];
 }>();
 
 const dragOver = ref(false);
@@ -94,6 +95,15 @@ const greetingOverflows = computed(() => (props.data.greeting?.length || 0) > 26
 
       <input ref="inputRef" type="file" accept="image/*" class="hidden" @change="onChange" />
     </div>
+
+    <button
+      type="button"
+      class="flex w-full max-w-90 items-center justify-center gap-1.5 rounded-lg border bg-base-200/60 px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-base-300"
+      @click="emit('generate')"
+    >
+      <AppIcon name="i-lucide-sparkles" class="size-3.5 text-primary" />
+      {{ $t("imageGen.generatePortrait") }}
+    </button>
 
     <!-- Greeting Preview — height-capped so the panel never needs to scroll;
          the expand button opens the full greeting in a modal. -->

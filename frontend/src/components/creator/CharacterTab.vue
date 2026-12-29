@@ -19,6 +19,7 @@ const emit = defineEmits<{
   "add:tag": [tag: string];
   "remove:tag": [tag: string];
   change: [file: File];
+  generate: [];
 }>();
 </script>
 
@@ -37,7 +38,11 @@ const emit = defineEmits<{
       <!-- On wide screens the Live Preview card is the portrait uploader, so this
            standalone control only shows when that panel is hidden. -->
       <div class="xl:hidden">
-        <AvatarUpload :avatar-url="data.avatarUrl" @change="emit('change', $event)" />
+        <AvatarUpload
+          :avatar-url="data.avatarUrl"
+          @change="emit('change', $event)"
+          @generate="emit('generate')"
+        />
       </div>
 
       <div class="flex-1 space-y-4">

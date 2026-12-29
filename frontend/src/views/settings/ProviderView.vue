@@ -94,6 +94,32 @@ const providerLucideIcons: Record<string, string> = {
   arliai: "i-lucide-flame",
 };
 
+const capabilities = computed(() =>
+  provider.value?.capabilities?.length ? provider.value.capabilities : ["text"],
+);
+
+const imageKeyStatus = computed(() => {
+  const p = provider.value;
+  if (!p?.image_env_var_name) return null;
+  return p.image_api_key_configured
+    ? {
+        label: t("connections.provider.keyConfigured"),
+        badge: "bg-success/10 text-success",
+        dot: "bg-success",
+      }
+    : {
+        label: t("connections.provider.keyNotSet"),
+        badge: "bg-warning/10 text-warning",
+        dot: "bg-warning",
+      };
+});
+
+const sharesImageKey = computed(
+  () =>
+    !!provider.value?.image_env_var_name &&
+    provider.value.image_env_var_name === provider.value.env_var_name,
+);
+
 function getIcon(providerType: string): string {
   return providerIcons[providerType] || otherIcon;
 }
@@ -235,11 +261,25 @@ async function handleSave() {
                 />
               </div>
               <div>
-                <span
-                  class="rounded-full bg-base-300 px-2.5 py-0.5 text-3xs font-medium tracking-wide text-foreground uppercase"
-                >
-                  {{ provider.provider_type }}
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    class="rounded-full bg-base-300 px-2.5 py-0.5 text-3xs font-medium tracking-wide text-foreground uppercase"
+                  >
+                    {{ provider.provider_type }}
+                  </span>
+                  <span
+                    v-for="cap in capabilities"
+                    :key="cap"
+                    class="rounded-full px-2 py-0.5 text-3xs font-medium tracking-wide uppercase"
+                    :class="
+                      cap === 'image'
+                        ? 'bg-primary/10 text-primary'
+                        : 'bg-base-300/70 text-muted-foreground'
+                    "
+                  >
+                    {{ $t(`connections.provider.capabilities.${cap}`) }}
+                  </span>
+                </div>
                 <p class="mt-0.5 text-3xs text-muted-foreground">
                   {{ $t("connections.provider.providerTypeReadonly") }}
                 </p>
@@ -319,6 +359,30 @@ async function handleSave() {
                   {{ apiKeyStatus.label }}
                 </span>
               </div>
+              <template v-if="provider.image_env_var_name && imageKeyStatus">
+                <div class="h-px bg-border" />
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-muted-foreground">
+                    {{ $t("connections.provider.imageKey") }}
+                    <span v-if="sharesImageKey" class="text-xs text-muted-foreground/70">
+                      ({{ $t("connections.provider.sharedKey") }})
+                    </span>
+                  </span>
+                  <code class="rounded bg-base-300 px-2 py-0.5 text-xs text-foreground">
+                    {{ provider.image_env_var_name }}
+                  </code>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-muted-foreground">{{ $t("common.status") }}</span>
+                  <span
+                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                    :class="imageKeyStatus.badge"
+                  >
+                    <span class="size-1.5 rounded-full" :class="imageKeyStatus.dot" />
+                    {{ imageKeyStatus.label }}
+                  </span>
+                </div>
+              </template>
             </div>
           </div>
 

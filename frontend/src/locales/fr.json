@@ -467,7 +467,8 @@
       "copy": "Copier",
       "bookmark": "Signet",
       "edit": "Modifier",
-      "delete": "Supprimer"
+      "delete": "Supprimer",
+      "illustrate": "Illustrer"
     },
     "swipe": {
       "previous": "Alternative précédente",
@@ -569,7 +570,17 @@
       "deleteModelAction": "Supprimer le modèle",
       "noKeyNeeded": "Aucune clé requise",
       "deleteTitle": "Supprimer le fournisseur",
-      "deleteConfirm": "Supprimer « {name} » ? Les fournisseurs liés à des routes de modèle ne peuvent pas être supprimés."
+      "deleteConfirm": "Supprimer « {name} » ? Les fournisseurs liés à des routes de modèle ne peuvent pas être supprimés.",
+      "capabilitiesLabel": "Capacités",
+      "capabilities": {
+        "text": "Texte",
+        "image": "Image",
+        "embedding": "Embedding"
+      },
+      "textKey": "Clé texte",
+      "imageKey": "Clé image",
+      "sharedKey": "partagée",
+      "dualKeys": "2 clés"
     },
     "model": {
       "name": "Nom",
@@ -1010,5 +1021,40 @@
       "buildFailed": "Échec de la génération",
       "built": "Artefact MARE généré"
     }
+  },
+  "imageGen": {
+    "portraitTitle": "Générer un portrait",
+    "sceneTitle": "Illustrer la scène",
+    "generatePortrait": "Générer un portrait",
+    "generate": "Générer",
+    "provider": "Fournisseur",
+    "noProviders": "Aucun fournisseur d’images activé pour le moment.",
+    "prompt": "Prompt",
+    "promptHint": "Vérifier avant de générer",
+    "promptPlaceholder": "Décrivez le portrait ou la scène en détail…",
+    "promptMode": {
+      "draft": "Rédiger depuis le passage",
+      "direct": "Prompt direct"
+    },
+    "aspectRatio": "Format",
+    "aspect": {
+      "portrait": "Portrait",
+      "square": "Carré",
+      "scene": "Scène"
+    },
+    "useCurrentPortrait": "Utiliser le portrait actuel comme référence (img2img)",
+    "setAsSceneArt": "Utiliser comme décor de la conversation",
+    "providerOptions": "Options du fournisseur",
+    "imageSize": "Résolution",
+    "quality": "Qualité",
+    "background": "Arrière-plan",
+    "negativePrompt": "Prompt négatif",
+    "negativePlaceholder": "lowres, blurry, extra fingers…",
+    "steps": "Étapes",
+    "cfgScale": "Échelle CFG",
+    "scaffoldNotice": "Maquette UI — la génération sera reliée à /api/image-gen/txt2img lors de l’intégration.",
+    "scaffoldQueued": "Maquette prête — le backend d’images n’est pas encore relié.",
+    "illustratingPlaceholder": "Illustration de la scène…",
+    "scaffoldPendingHint": "Aperçu UI uniquement — réessayez une fois le backend relié."
   }
 }

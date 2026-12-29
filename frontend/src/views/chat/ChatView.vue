@@ -36,6 +36,9 @@ import { usePassageBookmarks } from "@/composables/usePassageBookmarks";
 import type { Message } from "@/types/chat";
 import NavigationDrawer from "@/components/shared/NavigationDrawer.vue";
 import EmptyState from "@/components/shared/EmptyState.vue";
+import ImageGenScaffoldModal, {
+  type ImageGenDraft,
+} from "@/components/imageGen/ImageGenScaffoldModal.vue";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -109,6 +112,26 @@ const noteBookmarks = ref<Message[]>([]);
 const { pending: bookmarkPending, setSaved } = usePassageBookmarks();
 let notesRevision = 0;
 const bookmarkRevision = ref(0);
+const showIllustrateModal = ref(false);
+const illustrateTargetId = ref<string | null>(null);
+const illustratingIds = ref<Set<string>>(new Set());
+
+const illustrateDraftPrompt = computed(() => {
+  const msg = messages.value.find((item) => item.id === illustrateTargetId.value);
+  if (!msg) return "";
+  return msg.content.trim().slice(0, 320);
+});
+
+function handleIllustrateGenerate(_draft: ImageGenDraft) {
+  const targetId = illustrateTargetId.value;
+  showIllustrateModal.value = false;
+  if (targetId) {
+    const next = new Set(illustratingIds.value);
+    next.add(targetId);
+    illustratingIds.value = next;
+  }
+  toast.info(t("imageGen.scaffoldQueued"));
+}
 
 const readingPane = ref<HTMLElement | null>(null);
 const { width } = useElementSize(readingPane);
@@ -402,6 +425,9 @@ async function handlePassageAction(id: string, action: string) {
     } catch {
       toast.error(t("chat.bookmarkFailed"));
     }
+  } else if (action === "illustrate") {
+    illustrateTargetId.value = id;
+    showIllustrateModal.value = true;
   } else if (action === "alternatives") {
     const session = activeSessionId.value;
     const items = await loadAlternatives(id);
@@ -679,6 +705,7 @@ async function handleDeleteChat() {
             :latest-id="latestId"
             :opening-reply-id="openingReplyId"
             :bookmark-pending="bookmarkPending"
+            :illustrating-ids="illustratingIds"
             :unconfirmed-passages="unconfirmedPassages"
             :generation-error="generationErrorMessage"
             :save-passage="editMessage"
@@ -814,5 +841,13 @@ async function handleDeleteChat() {
         </label>
       </template>
     </SceneTools>
+
+    <ImageGenScaffoldModal
+      :show="showIllustrateModal"
+      mode="scene"
+      :initial-prompt="illustrateDraftPrompt"
+      @close="showIllustrateModal = false"
+      @generate="handleIllustrateGenerate"
+    />
   </div>
 </template>

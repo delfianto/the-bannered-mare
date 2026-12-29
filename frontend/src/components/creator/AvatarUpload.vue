@@ -7,6 +7,7 @@ defineProps<{
 
 const emit = defineEmits<{
   change: [file: File];
+  generate: [];
 }>();
 
 const dragOver = ref(false);
@@ -79,5 +80,13 @@ function onChange(e: Event) {
       </template>
       <input ref="inputRef" type="file" accept="image/*" class="hidden" @change="onChange" />
     </div>
+    <button
+      type="button"
+      class="flex w-full max-w-50 items-center justify-center gap-1.5 rounded-lg border bg-base-200/60 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-base-300"
+      @click="emit('generate')"
+    >
+      <AppIcon name="i-lucide-sparkles" class="size-3.5 text-primary" />
+      {{ $t("imageGen.generatePortrait") }}
+    </button>
   </div>
 </template>

@@ -25,6 +25,7 @@ describe("provider creation", () => {
         provider_type: "custom",
         base_url: "https://api.test/v1",
         api_key_env_var: "MY_KEY",
+        capabilities: ["text"],
       },
     ]);
   });

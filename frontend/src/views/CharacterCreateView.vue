@@ -3,11 +3,15 @@ import { ref, onMounted, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useI18n } from "vue-i18n";
 import { useCharacterForm } from "@/composables/useCharacterForm";
+import { useAppToast } from "@/composables/useToast";
 import { downloadJson } from "@/utils/download";
 import CharacterTab from "@/components/creator/CharacterTab.vue";
 import BehaviorTab from "@/components/creator/BehaviorTab.vue";
 import WorldTab from "@/components/creator/WorldTab.vue";
 import CharacterPreview from "@/components/creator/CharacterPreview.vue";
+import ImageGenScaffoldModal, {
+  type ImageGenDraft,
+} from "@/components/imageGen/ImageGenScaffoldModal.vue";
 import type { CreatorTab, CharacterData } from "@/types/creator";
 
 const router = useRouter();
@@ -18,6 +22,23 @@ const saved = ref(false);
 const saveError = ref("");
 
 const form = useCharacterForm();
+const toast = useAppToast();
+const showPortraitModal = ref(false);
+
+const portraitDraftPrompt = computed(() => {
+  const details = [form.data.name, form.data.title, form.data.species, form.data.gender]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(", ");
+  const desc = form.data.description.trim().slice(0, 260);
+  if (details && desc) return `Portrait of ${details}. ${desc}`;
+  return details ? `Portrait of ${details}.` : desc;
+});
+
+function handlePortraitGenerate(_draft: ImageGenDraft) {
+  showPortraitModal.value = false;
+  toast.info(t("imageGen.scaffoldQueued"));
+}
 
 const editId = computed(() => route.params.id as string | undefined);
 const isEditMode = computed(() => !!editId.value);
@@ -203,6 +224,7 @@ function handleAvatarChange(file: File) {
             @add:tag="form.addTag"
             @remove:tag="form.removeTag"
             @change="handleAvatarChange"
+            @generate="showPortraitModal = true"
           />
           <BehaviorTab
             v-if="activeTab === 'behavior'"
@@ -239,9 +261,19 @@ function handleAvatarChange(file: File) {
             :data="form.data"
             :completeness="form.completeness.value"
             @change="handleAvatarChange"
+            @generate="showPortraitModal = true"
           />
         </div>
       </div>
     </div>
+
+    <ImageGenScaffoldModal
+      :show="showPortraitModal"
+      mode="portrait"
+      :initial-prompt="portraitDraftPrompt"
+      :has-source-image="!!form.data.avatarUrl"
+      @close="showPortraitModal = false"
+      @generate="handlePortraitGenerate"
+    />
   </div>
 </template>

@@ -3,6 +3,7 @@ import { reactive, computed } from "vue";
 import type { components } from "@/api/schema";
 
 type ProviderType = components["schemas"]["ProviderType"];
+type ProviderCapability = components["schemas"]["ProviderCapability"];
 
 defineProps<{ saving?: boolean }>();
 
@@ -25,12 +26,25 @@ const providerTypes: { value: ProviderType; label: string }[] = [
   { value: "custom", label: "Custom" },
 ];
 
+const capabilityOptions: ProviderCapability[] = ["text", "image", "embedding"];
+
 const form = reactive({
   name: "",
   provider_type: "" as ProviderType | "",
   base_url: "",
   api_key_env_var: "",
+  capabilities: ["text"] as ProviderCapability[],
 });
+
+function toggleCapability(cap: ProviderCapability) {
+  const idx = form.capabilities.indexOf(cap);
+  if (idx >= 0) {
+    if (form.capabilities.length === 1) return;
+    form.capabilities.splice(idx, 1);
+  } else {
+    form.capabilities.push(cap);
+  }
+}
 
 const isCustom = computed(() => form.provider_type === "custom");
 const typeName = computed(
@@ -53,6 +67,7 @@ function onSubmit() {
     provider_type: form.provider_type,
     base_url: form.base_url.trim() || null,
     api_key_env_var: isCustom.value ? form.api_key_env_var.trim() : null,
+    capabilities: isCustom.value ? [...form.capabilities] : null,
   });
 }
 </script>
@@ -128,6 +143,30 @@ function onSubmit() {
         The environment variable the server reads the API key from.
       </span>
     </label>
+
+    <!-- Capabilities (custom only) -->
+    <div v-if="isCustom">
+      <span class="mb-1.5 block text-xs font-medium text-muted-foreground">
+        {{ $t("connections.provider.capabilitiesLabel") }}
+      </span>
+      <div class="flex flex-wrap gap-2">
+        <button
+          v-for="cap in capabilityOptions"
+          :key="cap"
+          type="button"
+          class="rounded-full border px-3 py-1 text-xs font-medium uppercase transition-colors"
+          :class="
+            form.capabilities.includes(cap)
+              ? 'border-primary bg-primary/10 text-primary'
+              : 'bg-base-100 text-muted-foreground hover:text-foreground'
+          "
+          :aria-pressed="form.capabilities.includes(cap)"
+          @click="toggleCapability(cap)"
+        >
+          {{ $t(`connections.provider.capabilities.${cap}`) }}
+        </button>
+      </div>
+    </div>
 
     <!-- Footer -->
     <div class="flex items-center gap-3 pt-1">

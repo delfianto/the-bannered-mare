@@ -467,7 +467,8 @@
       "copy": "Copiar",
       "bookmark": "Marcar",
       "edit": "Editar",
-      "delete": "Excluir"
+      "delete": "Excluir",
+      "illustrate": "Ilustrar"
     },
     "swipe": {
       "previous": "Alternativa anterior",
@@ -569,7 +570,17 @@
       "deleteModelAction": "Excluir modelo",
       "noKeyNeeded": "Sem chave necessária",
       "deleteTitle": "Excluir provedor",
-      "deleteConfirm": "Excluir \"{name}\"? Provedores com rotas de modelo não podem ser excluídos."
+      "deleteConfirm": "Excluir \"{name}\"? Provedores com rotas de modelo não podem ser excluídos.",
+      "capabilitiesLabel": "Capacidades",
+      "capabilities": {
+        "text": "Texto",
+        "image": "Imagem",
+        "embedding": "Embedding"
+      },
+      "textKey": "Chave de texto",
+      "imageKey": "Chave de imagem",
+      "sharedKey": "compartilhada",
+      "dualKeys": "2 chaves"
     },
     "model": {
       "name": "Nome",
@@ -1010,5 +1021,40 @@
       "buildFailed": "Falha na geração",
       "built": "Artefato MARE gerado"
     }
+  },
+  "imageGen": {
+    "portraitTitle": "Gerar retrato",
+    "sceneTitle": "Ilustrar cena",
+    "generatePortrait": "Gerar retrato",
+    "generate": "Gerar",
+    "provider": "Provedor",
+    "noProviders": "Nenhum provedor de imagem habilitado ainda.",
+    "prompt": "Prompt",
+    "promptHint": "Revise antes de gerar",
+    "promptPlaceholder": "Descreva o retrato ou a cena em detalhes…",
+    "promptMode": {
+      "draft": "Rascunhar a partir do trecho",
+      "direct": "Prompt direto"
+    },
+    "aspectRatio": "Proporção",
+    "aspect": {
+      "portrait": "Retrato",
+      "square": "Quadrado",
+      "scene": "Cena"
+    },
+    "useCurrentPortrait": "Usar o retrato atual como referência (img2img)",
+    "setAsSceneArt": "Usar como fundo de cena do chat",
+    "providerOptions": "Opções do provedor",
+    "imageSize": "Resolução",
+    "quality": "Qualidade",
+    "background": "Fundo",
+    "negativePrompt": "Prompt negativo",
+    "negativePlaceholder": "lowres, blurry, extra fingers…",
+    "steps": "Passos",
+    "cfgScale": "Escala CFG",
+    "scaffoldNotice": "Esboço de UI — a geração será conectada a /api/image-gen/txt2img na etapa de integração.",
+    "scaffoldQueued": "Esboço pronto — a geração de imagens do backend ainda não está conectada.",
+    "illustratingPlaceholder": "Ilustrando esta cena…",
+    "scaffoldPendingHint": "Apenas prévia de UI — tente novamente após conectar o backend."
   }
 }

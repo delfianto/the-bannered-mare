@@ -467,7 +467,8 @@
       "copy": "Copy",
       "bookmark": "Bookmark",
       "edit": "Edit",
-      "delete": "Delete"
+      "delete": "Delete",
+      "illustrate": "Illustrate"
     },
     "swipe": {
       "previous": "Previous alternative",
@@ -569,7 +570,17 @@
       "deleteModelAction": "Delete Model",
       "noKeyNeeded": "No key needed",
       "deleteTitle": "Delete provider",
-      "deleteConfirm": "Delete \"{name}\"? Providers with existing model routes cannot be deleted."
+      "deleteConfirm": "Delete \"{name}\"? Providers with existing model routes cannot be deleted.",
+      "capabilitiesLabel": "Capabilities",
+      "capabilities": {
+        "text": "Text",
+        "image": "Image",
+        "embedding": "Embedding"
+      },
+      "textKey": "Text key",
+      "imageKey": "Image key",
+      "sharedKey": "shared",
+      "dualKeys": "2 keys"
     },
     "model": {
       "name": "Name",
@@ -1010,5 +1021,40 @@
       "buildFailed": "Build failed",
       "built": "Built MARE artifact"
     }
+  },
+  "imageGen": {
+    "portraitTitle": "Generate Portrait",
+    "sceneTitle": "Illustrate Scene",
+    "generatePortrait": "Generate portrait",
+    "generate": "Generate",
+    "provider": "Provider",
+    "noProviders": "No enabled image providers yet.",
+    "prompt": "Prompt",
+    "promptHint": "Review before generating",
+    "promptPlaceholder": "Describe the portrait or scene in detail…",
+    "promptMode": {
+      "draft": "Draft from passage",
+      "direct": "Direct prompt"
+    },
+    "aspectRatio": "Aspect ratio",
+    "aspect": {
+      "portrait": "Portrait",
+      "square": "Square",
+      "scene": "Scene"
+    },
+    "useCurrentPortrait": "Use current portrait as reference (img2img)",
+    "setAsSceneArt": "Use as chat Scene Art backdrop",
+    "providerOptions": "Provider options",
+    "imageSize": "Resolution",
+    "quality": "Quality",
+    "background": "Background",
+    "negativePrompt": "Negative prompt",
+    "negativePlaceholder": "lowres, blurry, extra fingers…",
+    "steps": "Steps",
+    "cfgScale": "CFG scale",
+    "scaffoldNotice": "UI scaffold — generation will connect to /api/image-gen/txt2img in the integration step.",
+    "scaffoldQueued": "Scaffold ready — backend image generation is not wired yet.",
+    "illustratingPlaceholder": "Illustrating this scene…",
+    "scaffoldPendingHint": "Scaffold preview only — click again after wiring the backend."
   }
 }
