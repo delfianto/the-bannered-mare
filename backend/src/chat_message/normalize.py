@@ -70,6 +70,40 @@ def normalize_quotes(text: str) -> str:
     return text.translate(_QUOTE_TRANSLATION)
 
 
+def _try_parse_json_list(blob: str) -> list[str]:
+    """Parse ``blob`` strictly first, then with light quote/comma repairs."""
+    # Quote translation is a *repair*, not a pre-pass: a curly quote inside a
+    # validly delimited string would become '"' and break the parse.
+    repaired = _TRAILING_COMMA_RE.sub("]", blob.replace('""', '"'))
+    for candidate in (blob, repaired, normalize_quotes(blob), normalize_quotes(repaired)):
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError, ValueError:
+            continue
+        if isinstance(data, list):
+            items = [normalize_quotes(str(x).strip()) for x in data if str(x).strip()]
+            if items:
+                return items
+    return []
+
+
+def _extract_quoted_items(blob: str) -> list[str]:
+    """Recover quoted segments when a JSON-like array remains unparseable."""
+    quoted = [q.strip().strip('"').strip() for q in _QUOTED_RE.findall(normalize_quotes(blob))]
+    return [q for q in quoted if q]
+
+
+def _parse_line_items(text: str) -> list[str]:
+    """Fallback parser for plain newline-delimited lists."""
+    items: list[str] = []
+    for raw_line in normalize_quotes(text).splitlines():
+        line = _LIST_MARKER_RE.sub("", raw_line.strip())
+        line = line.strip().strip("[]").strip().strip('"').strip()
+        if line:
+            items.append(line)
+    return items
+
+
 def parse_structured_list(raw: str, count: int) -> list[str]:
     """Parse a model's "JSON array of strings" into clean items, tolerantly.
 
@@ -85,33 +119,11 @@ def parse_structured_list(raw: str, count: int) -> list[str]:
     match = _ARRAY_RE.search(text)
     if match:
         blob = match.group(0)
-        # Strict first (never mangle valid JSON), then repaired variants. Quote
-        # translation is a *repair*, not a pre-pass: a curly quote inside a
-        # validly delimited string would become '"' and break the parse.
-        repaired = _TRAILING_COMMA_RE.sub("]", blob.replace('""', '"'))
-        for candidate in (blob, repaired, normalize_quotes(blob), normalize_quotes(repaired)):
-            try:
-                data = json.loads(candidate)
-            except json.JSONDecodeError, ValueError:
-                continue
-            if isinstance(data, list):
-                items = [normalize_quotes(str(x).strip()) for x in data if str(x).strip()]
-                if items:
-                    return items[:count]
-        # Still unparseable — pull the quoted segments out so a malformed blob
-        # never leaks through as one giant "[...]" item.
-        quoted = [q.strip().strip('"').strip() for q in _QUOTED_RE.findall(normalize_quotes(blob))]
-        quoted = [q for q in quoted if q]
-        if quoted:
+        if items := _try_parse_json_list(blob):
+            return items[:count]
+        if quoted := _extract_quoted_items(blob):
             return quoted[:count]
-
-    items: list[str] = []
-    for raw_line in normalize_quotes(text).splitlines():
-        line = _LIST_MARKER_RE.sub("", raw_line.strip())
-        line = line.strip().strip("[]").strip().strip('"').strip()
-        if line:
-            items.append(line)
-    return items[:count]
+    return _parse_line_items(text)[:count]
 
 
 # Per-family narrative quirk handlers — the escape hatch for a cleanup too
