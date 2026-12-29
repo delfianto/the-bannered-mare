@@ -1975,7 +1975,7 @@
           "characters"
         ],
         "summary": "Import Character",
-        "description": "Import a character from a TavernCard V1/V2 PNG or JSON file.",
+        "description": "Import a character from a MARE .avif, .aicc bundle, or TavernCard V1/V2 PNG/JSON file.",
         "operationId": "import_character_api_characters_import_post",
         "requestBody": {
           "content": {
@@ -2060,6 +2060,47 @@
         "summary": "Export Character Png",
         "description": "Export character as PNG with embedded TavernCard V2 JSON.",
         "operationId": "export_character_png_api_characters__character_id__export_png_get",
+        "parameters": [
+          {
+            "name": "character_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Character Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/characters/{character_id}/export/avif": {
+      "get": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Export Character Avif",
+        "description": "Export character as a self-contained MARE 1.0 AVIF container.",
+        "operationId": "export_character_avif_api_characters__character_id__export_avif_get",
         "parameters": [
           {
             "name": "character_id",
@@ -5978,7 +6019,7 @@
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
-            "description": "PNG or JSON character card file"
+            "description": "MARE .avif, .aicc bundle, or TavernCard PNG/JSON file"
           }
         },
         "type": "object",

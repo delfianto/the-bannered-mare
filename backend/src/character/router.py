@@ -125,9 +125,12 @@ async def update_character(
 @router.post("/import", response_model=CharacterResponse, status_code=status.HTTP_201_CREATED)
 async def import_character(
     service: CharacterServiceDep,
-    file: Annotated[UploadFile, File(description="PNG or JSON character card file")],
+    file: Annotated[
+        UploadFile,
+        File(description="MARE .avif, .aicc bundle, or TavernCard PNG/JSON file"),
+    ],
 ):
-    """Import a character from a TavernCard V1/V2 PNG or JSON file."""
+    """Import a character from a MARE .avif, .aicc bundle, or TavernCard V1/V2 PNG/JSON file."""
     return await service.import_card(await read_upload(file))
 
 
@@ -153,6 +156,19 @@ def export_character_png(character_id: str, service: CharacterServiceDep):
     return Response(
         content=png_bytes,
         media_type="image/png",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{character_id}/export/avif")
+def export_character_avif(character_id: str, service: CharacterServiceDep):
+    """Export character as a self-contained MARE 1.0 AVIF container."""
+    avif_bytes = service.export_as_avif(character_id)
+    character = service.get_by_id(character_id)
+    filename = f"{character.name}.avif"
+    return Response(
+        content=avif_bytes,
+        media_type="image/avif",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 

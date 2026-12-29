@@ -607,7 +607,7 @@ export interface paths {
     put?: never;
     /**
      * Import Character
-     * @description Import a character from a TavernCard V1/V2 PNG or JSON file.
+     * @description Import a character from a MARE .avif, .aicc bundle, or TavernCard V1/V2 PNG/JSON file.
      */
     post: operations["import_character_api_characters_import_post"];
     delete?: never;
@@ -648,6 +648,26 @@ export interface paths {
      * @description Export character as PNG with embedded TavernCard V2 JSON.
      */
     get: operations["export_character_png_api_characters__character_id__export_png_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/characters/{character_id}/export/avif": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Export Character Avif
+     * @description Export character as a self-contained MARE 1.0 AVIF container.
+     */
+    get: operations["export_character_avif_api_characters__character_id__export_avif_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1868,7 +1888,7 @@ export interface components {
       /**
        * File
        * Format: binary
-       * @description PNG or JSON character card file
+       * @description MARE .avif, .aicc bundle, or TavernCard PNG/JSON file
        */
       file: string;
     };
@@ -5498,6 +5518,37 @@ export interface operations {
     };
   };
   export_character_png_api_characters__character_id__export_png_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        character_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  export_character_avif_api_characters__character_id__export_avif_get: {
     parameters: {
       query?: never;
       header?: never;

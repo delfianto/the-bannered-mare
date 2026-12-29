@@ -21,6 +21,11 @@ from src.character.card_parser import (
     parse_card_json,
     parse_card_png,
 )
+from src.character.mare_bridge import (
+    export_character_mare_avif,
+    parse_aicc_bundle,
+    parse_mare_avif,
+)
 from src.character.models import Character
 from src.character.repository import CharacterRepository
 from src.character.schemas import CharacterFormBase
@@ -185,20 +190,31 @@ class CharacterService(BaseCrudService[Character, CharacterRepository]):
             entity_id=character_id,
         )
 
-    async def import_card(self, upload: UploadedFile) -> Character:
-        """Import a character from a TavernCard PNG or JSON file."""
+    async def _parse_uploaded_card(
+        self, upload: UploadedFile
+    ) -> tuple[ParsedCard, tuple[bytes, str] | None]:
         file_data = upload.data
         filename = upload.filename.lower()
+        if filename.endswith(".png"):
+            card = await to_thread.run_sync(parse_card_png, file_data)
+            return card, (file_data, f"{card.name}.png")
+        if filename.endswith(".json"):
+            return parse_card_json(file_data.decode("utf-8")), None
+        if filename.endswith(".avif"):
+            card, avatar = await to_thread.run_sync(parse_mare_avif, file_data)
+            avatar_tuple = (avatar, f"{card.name}.avif") if avatar else None
+            return card, avatar_tuple
+        if filename.endswith(".aicc"):
+            card = await to_thread.run_sync(parse_aicc_bundle, file_data, upload.filename)
+            return card, None
+        raise ValidationError("Unsupported file format. Use .avif, .aicc, .png, or .json")
 
+    async def import_card(self, upload: UploadedFile) -> Character:
+        """Import a character from a MARE .avif, .aicc bundle, or TavernCard PNG/JSON."""
         try:
-            if filename.endswith(".png"):
-                card = await to_thread.run_sync(parse_card_png, file_data)
-            elif filename.endswith(".json"):
-                card = parse_card_json(file_data.decode("utf-8"))
-            else:
-                raise ValidationError("Unsupported file format. Use .png or .json")
+            card, avatar_payload = await self._parse_uploaded_card(upload)
         except (ValueError, json.JSONDecodeError) as e:
-            logger.warning("card_parse_failed", filename=filename, error=str(e))
+            logger.warning("card_parse_failed", filename=upload.filename.lower(), error=str(e))
             raise ValidationError(
                 "Failed to parse character card: unsupported or corrupt file."
             ) from e
@@ -206,9 +222,9 @@ class CharacterService(BaseCrudService[Character, CharacterRepository]):
         created = self.repo.create(build_character_from_card(card))
         self.lore_service.import_character_book(card.character_book, created.id, card.name)
         new_paths: tuple[str, str, str] | None = None
-        if filename.endswith(".png"):
+        if avatar_payload:
             new_paths = await save_character_avatar(
-                created.id, UploadedFile(file_data, f"{card.name}.png")
+                created.id, UploadedFile(avatar_payload[0], avatar_payload[1])
             )
             created.avatar, created.avatar_large, created.avatar_thumbnail = new_paths
             _ = self.repo.update(created)
@@ -238,6 +254,19 @@ class CharacterService(BaseCrudService[Character, CharacterRepository]):
                 avatar_data = avatar_path.read_bytes()
 
         return export_card_png(card, avatar_data)
+
+    def export_as_avif(self, character_id: str) -> bytes:
+        """Export a character as a self-contained MARE 1.0 `.avif` container."""
+        character = self.get_by_id(character_id)
+        card = self._character_to_card(character)
+
+        avatar_data = None
+        if character.avatar:
+            avatar_path = Path(settings.storage_path) / character.avatar
+            if avatar_path.exists():
+                avatar_data = avatar_path.read_bytes()
+
+        return export_character_mare_avif(card, avatar_data)
 
     def _character_to_card(self, character: Character) -> ParsedCard:
         lorebooks = self.lore_service.list_for_character_with_entries(character.id)
