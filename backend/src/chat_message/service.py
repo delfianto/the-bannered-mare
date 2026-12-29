@@ -59,6 +59,40 @@ def _parse_message_cursor(cursor: str) -> tuple[datetime | None, str | None]:
     return before_time, (id_part or None)
 
 
+def _copy_branch_messages(
+    chat_id: str,
+    history: list[Message],
+    anchor: Message,
+    alternative: MessageAlternative | None,
+) -> list[Message]:
+    """Clone history through ``anchor`` while preserving strict timestamp order."""
+    copies: list[Message] = []
+    for passage in history:
+        selected = alternative if passage.id == anchor.id else None
+        timestamp = passage.created_at
+        # Source IDs break timestamp ties. New IDs would scramble those ties.
+        if copies and timestamp <= copies[-1].created_at:
+            timestamp = copies[-1].created_at + timedelta(microseconds=1)
+        copies.append(
+            Message(
+                chat_id=chat_id,
+                role=passage.role,
+                content=selected.content if selected else passage.content,
+                token_count=selected.token_count if selected else passage.token_count,
+                token_count_tokenizer=None if selected else passage.token_count_tokenizer,
+                token_count_hash=None if selected else passage.token_count_hash,
+                reasoning_content=(
+                    selected.reasoning_content if selected else passage.reasoning_content
+                ),
+                chapter_title=passage.chapter_title,
+                chapter_location=passage.chapter_location,
+                chapter_time=passage.chapter_time,
+                created_at=timestamp,
+            )
+        )
+    return copies
+
+
 class ChatMessageService:
     """Service for message-related business logic (FULLY ASYNC)."""
 
@@ -233,8 +267,10 @@ class ChatMessageService:
             ],
         }
 
-    async def branch_chat(self, chat_id: str, branch: ChatBranchCreate) -> Chat:
-        """Copy a transcript prefix without changing the source or its active alternative."""
+    async def _resolve_branch_target(
+        self, chat_id: str, branch: ChatBranchCreate
+    ) -> tuple[Chat, Message, MessageAlternative | None]:
+        """Load source chat, anchor passage, and optional alternative for branching."""
         source = await self._get_chat_by_id(chat_id)
         anchor = await self.message_repo.find_by_id_in_chat(branch.message_id, chat_id)
         if anchor is None:
@@ -247,7 +283,11 @@ class ChatMessageService:
             )
             if alternative is None or alternative.message_id != anchor.id:
                 raise NotFoundError("Alternative not found for this passage")
+        return source, anchor, alternative
 
+    async def branch_chat(self, chat_id: str, branch: ChatBranchCreate) -> Chat:
+        """Copy a transcript prefix without changing the source or its active alternative."""
+        source, anchor, alternative = await self._resolve_branch_target(chat_id, branch)
         history = await self.message_repo.find_through(anchor)
         chat = await self.chat_repo.create(
             Chat(
@@ -266,31 +306,7 @@ class ChatMessageService:
                 preview=(alternative.content if alternative else anchor.content)[:50],
             )
         )
-
-        copies: list[Message] = []
-        for passage in history:
-            selected = alternative if passage.id == anchor.id else None
-            timestamp = passage.created_at
-            # Source IDs break timestamp ties. New IDs would scramble those ties.
-            if copies and timestamp <= copies[-1].created_at:
-                timestamp = copies[-1].created_at + timedelta(microseconds=1)
-            copies.append(
-                Message(
-                    chat_id=chat.id,
-                    role=passage.role,
-                    content=selected.content if selected else passage.content,
-                    token_count=selected.token_count if selected else passage.token_count,
-                    token_count_tokenizer=None if selected else passage.token_count_tokenizer,
-                    token_count_hash=None if selected else passage.token_count_hash,
-                    reasoning_content=(
-                        selected.reasoning_content if selected else passage.reasoning_content
-                    ),
-                    chapter_title=passage.chapter_title,
-                    chapter_location=passage.chapter_location,
-                    chapter_time=passage.chapter_time,
-                    created_at=timestamp,
-                )
-            )
+        copies = _copy_branch_messages(chat.id, history, anchor, alternative)
         await self.message_repo.create_batch(copies)
         await self.uow.commit()
         return await self._get_chat_by_id(chat.id)
