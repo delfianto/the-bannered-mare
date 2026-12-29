@@ -192,7 +192,7 @@ requires-dist = [
     { name = "sqlalchemy", specifier = "==2.1.10" },
     { name = "structlog", specifier = "==26.1.0" },
     { name = "tiktoken", specifier = "==0.14.0" },
-    { name = "tokenizers", specifier = ">=0.23.3" },
+    { name = "tokenizers", specifier = ">=1.0.0" },
     { name = "types-aiofiles", marker = "extra == 'dev'", specifier = "==25.1.0.20261107" },
     { name = "uvicorn", extras = ["standard"], specifier = "==0.57.0" },
 ]
