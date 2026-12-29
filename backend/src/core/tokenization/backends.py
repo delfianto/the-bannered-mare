@@ -32,7 +32,7 @@ class HuggingFaceTokenizer(Tokenizer):
         from tokenizers import Tokenizer as HFTokenizer  # local import: heavy dep
 
         self.name = f"hf:{repo_id}"
-        self._tok = HFTokenizer.from_pretrained(repo_id)
+        self._tok = HFTokenizer.from_pretrained(repo_id).compile()
 
     def count(self, text: str) -> int:
         if not text:
