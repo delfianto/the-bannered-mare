@@ -159,6 +159,26 @@ _NAME_CASING = {
 _CASING_PREFIXES = sorted(_NAME_CASING, key=len, reverse=True)
 
 
+def _humanize_token(tok: str) -> list[str]:
+    """Normalize one dash/underscore-separated token into display word(s)."""
+    low = tok.lower()
+    if low in _NAME_CASING:
+        return [_NAME_CASING[low]]
+    # Brand/acronym fused to a version tag, e.g. ``qwen3.7`` -> ``Qwen`` + ``3.7``.
+    # The digit guard prevents false splits like ``airoboros`` (ai + roboros).
+    fused = next(
+        (p for p in _CASING_PREFIXES if low.startswith(p) and low[len(p) : len(p) + 1].isdigit()),
+        None,
+    )
+    if fused:
+        return [_NAME_CASING[fused], tok[len(fused) :]]
+    if tok[:1].isalpha():
+        # Pure words lowercase the tail ("mini" -> "Mini"); version tokens keep
+        # theirs ("m3" -> "M3", "hy3" -> "Hy3", "v2.5" -> "V2.5").
+        return [tok.capitalize() if tok.isalpha() else tok[:1].upper() + tok[1:]]
+    return [tok]
+
+
 def _humanize_model_id(model_id: str) -> str:
     """Best-effort friendly name for providers that only return raw ids (OpenAI).
 
@@ -168,33 +188,8 @@ def _humanize_model_id(model_id: str) -> str:
     ``Qwen 3.7``) is split; a leading vendor prefix (``vendor/model``) is dropped.
     """
     tail = model_id.rsplit("/", 1)[-1]
-    words: list[str] = []
-    for tok in tail.replace("_", "-").split("-"):
-        low = tok.lower()
-        if low in _NAME_CASING:
-            words.append(_NAME_CASING[low])
-            continue
-        # Brand/acronym fused to a version tag, e.g. ``qwen3.7`` -> ``Qwen`` + ``3.7``.
-        # The digit guard prevents false splits like ``airoboros`` (ai + roboros).
-        fused = next(
-            (
-                p
-                for p in _CASING_PREFIXES
-                if low.startswith(p) and low[len(p) : len(p) + 1].isdigit()
-            ),
-            None,
-        )
-        if fused:
-            words.append(_NAME_CASING[fused])
-            words.append(tok[len(fused) :])
-        elif tok[:1].isalpha():
-            # Capitalize the leading letter. Pure words also lowercase the tail
-            # ("mini" -> "Mini"); version tokens keep theirs ("m3" -> "M3",
-            # "hy3" -> "Hy3", "v2.5" -> "V2.5").
-            words.append(tok.capitalize() if tok.isalpha() else tok[:1].upper() + tok[1:])
-        else:
-            words.append(tok)
-    return " ".join(w for w in words if w)
+    words = [w for tok in tail.replace("_", "-").split("-") for w in _humanize_token(tok) if w]
+    return " ".join(words)
 
 
 class OpenAIDiscoveryClient:
