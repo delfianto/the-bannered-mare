@@ -6,7 +6,7 @@ license = "AGPL-3.0-or-later"
 
 dependencies = [
     # Web framework
-    "fastapi==0.170.1",
+    "fastapi==0.170.3",
     "uvicorn[standard]==0.58.0",
     # Database
     "sqlalchemy==2.1.10",
@@ -39,7 +39,7 @@ dependencies = [
     "Pillow==13.0.0",
     # HTML sanitization (model-emitted GFX blocks)
     "nh3==0.3.8",
-    "tokenizers>=1.0.0",
+    "tokenizers>=1.0.1",
     # MARE 1.0 character-card / multi-AVIF / AICC bindings (Rust PyO3 abi3 wheels)
     "mare-core @ https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl ; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "mare-core @ https://github.com/delfianto/mare-toolkit/releases/download/v0.2.1/mare_core-0.2.1-cp310-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl ; sys_platform == 'linux' and platform_machine == 'aarch64'",
