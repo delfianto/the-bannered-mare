@@ -54,6 +54,26 @@ const SHOTS = [
   },
   { name: "setup-wizard", path: "/setup", waitFor: "main", delay: 1400 },
   { name: "settings-interface", path: "/settings", waitFor: "main", delay: 1200 },
+  {
+    name: "character-creator",
+    path: "/characters/5770-nerys-dren/edit",
+    waitFor: "input",
+    delay: 1200,
+  },
+  {
+    name: "character-creator-behavior",
+    path: "/characters/5770-nerys-dren/edit",
+    clickTab: "Behavior",
+    waitFor: "input",
+    delay: 800,
+  },
+  {
+    name: "character-creator-world",
+    path: "/characters/5770-nerys-dren/edit",
+    clickTab: "World",
+    waitFor: "input",
+    delay: 800,
+  },
 ];
 
 async function waitForServer(url, timeoutMs = 30000) {
@@ -108,7 +128,12 @@ try {
       localStorage.setItem("sidebar-collapsed", "false");
     });
 
+    const only = process.env.ONLY
+      ? new Set(process.env.ONLY.split(",").map((s) => s.trim()))
+      : null;
+
     for (const shot of SHOTS) {
+      if (only && !only.has(shot.name)) continue;
       await page.goto(`${BASE_URL}${shot.path}`, { waitUntil: "networkidle" });
       await page.locator(shot.waitFor).first().waitFor({ state: "visible", timeout: 15000 });
       // Wait for any loading spinners to disappear.
@@ -117,6 +142,9 @@ try {
         .first()
         .waitFor({ state: "hidden", timeout: 10000 })
         .catch(() => {});
+      if (shot.clickTab) {
+        await page.getByRole("button", { name: shot.clickTab, exact: true }).click();
+      }
       await page.waitForTimeout(shot.delay);
       // Ensure fonts/images settled.
       await page.evaluate(async () => {

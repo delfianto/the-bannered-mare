@@ -89,6 +89,66 @@ Start a new tale, inspect the greeting, jump back into previous tales, or manage
 </template>
 </Figure>
 
+### Importing and exporting characters
+
+The **Character Library** (`/characters`) includes an **Import** button in the top right that
+uploads community TavernCard V1 or V2 files (both **`.png`** cards with embedded metadata and
+**`.json`** files) straight to the backend, creating the character and any embedded lorebook
+entries automatically.
+
+- **Export as JSON:** Click **Export** in the character creator header (or **Export as JSON** on
+  the **World** tab) to download the character data as a `.json` file.
+- **Note on the World tab's Import button:** The **Import Character** box inside the character
+  creator's **World** tab currently parses `.json` files in the browser only. For `.png`
+  TavernCards, use **Import** on the **Character Library** page (`/characters`).
+
+### Creating and editing characters
+
+Click **+ Create New** on the **Character Library** page (`/characters/create`), or click
+**Manage card** on any character detail page (`/characters/:id/edit`). The editor has three tabs
+plus a **Live Preview** card on wide screens (click the portrait in the preview to upload or
+replace the avatar image):
+
+1. **Character**: name, title/subtitle, species, gender, age, description (backstory, traits,
+   motivations), creator notes (shown on library cards), and up to 10 tags.
+2. **Behavior**: personality summary, opening greeting, response style, and optional example
+   dialogue exchanges.
+3. **World**: starting scenario, embedded character lorebook entries, an **Advanced** section for
+   a custom per-character system prompt override, and JSON Import / Export controls.
+
+<Figure tag="Screenshot" title="Character Creator: Character tab" id="fig-character-creator">
+
+![Character Creator showing the Character tab with identity fields, description, and live preview portrait](/screenshots/character-creator.webp)
+
+<template #caption>
+
+Set identity fields, description, tags, and portrait. On wide screens, click the portrait inside Live Preview to upload an image.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Character Creator: Behavior tab" id="fig-character-creator-behavior">
+
+![Character Creator showing the Behavior tab with personality summary, greeting, response style, and example dialogues](/screenshots/character-creator-behavior.webp)
+
+<template #caption>
+
+Write the character's personality summary, opening greeting, response style, and optional example dialogue pairs.
+
+</template>
+</Figure>
+
+<Figure tag="Screenshot" title="Character Creator: World tab" id="fig-character-creator-world">
+
+![Character Creator showing the World tab with scenario, lorebook entries, advanced system prompt, and import/export cards](/screenshots/character-creator-world.webp)
+
+<template #caption>
+
+Configure the starting scenario, embedded lorebook entries, optional system prompt override, and JSON import or export.
+
+</template>
+</Figure>
+
 ## World Building
 
 - **Lorebooks (`/lorebooks`)**: create keyword-triggered lore entries that are injected into the
