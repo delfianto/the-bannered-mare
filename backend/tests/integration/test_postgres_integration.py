@@ -30,7 +30,6 @@ from src.fixtures.service import seed_database
 from src.rag.embedding_service import EmbeddingService
 from src.rag.indexing import active_embedding_config
 from src.rag.models import DataBankEntry
-from src.rag.repository import DataBankRepository
 from src.rag.repository_async import AsyncEmbeddingRepository
 from src.rag.retrieval_service import RetrievalService
 
@@ -131,33 +130,65 @@ async def test_pgvector_search_ranking(pg_async_session: AsyncSession) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retrieval_service_mocked_embeddings(
-    pg_async_session: AsyncSession, pg_sync_session: Session
-) -> None:
-    """End-to-end retrieve(): mocked query embedding + real VectorChord search over a
-    global data-bank entry (resolved by scope, matched by source_id)."""
+async def test_retrieval_service_mocked_embeddings(pg_async_session: AsyncSession) -> None:
+    """End-to-end retrieve(): mocked query embedding + real async scope lookup +
+    real VectorChord search over global/character/chat data-bank entries."""
     repo = AsyncEmbeddingRepository(pg_async_session)
-    data_bank_repo = DataBankRepository(pg_sync_session)
-    entry = DataBankEntry(
+    char = Character(name="RAG Scoper")
+    pg_async_session.add(char)
+    await pg_async_session.flush()
+    chat_a = Chat(character_id=char.id, title="Main")
+    chat_b = Chat(character_id=char.id, title="Other")
+    pg_async_session.add_all([chat_a, chat_b])
+    await pg_async_session.flush()
+
+    global_entry = DataBankEntry(
         name="keep-lore", content="the dragon guards the keep", scope="global", content_revision=1
     )
-    pg_async_session.add(entry)
-    await pg_async_session.flush()
-    await repo.create(
-        _embedding(entry.id, _pad([1.0, 0.0, 0.0, 0.0]), "the dragon guards the keep", "data_bank")
+    char_entry = DataBankEntry(
+        name="char-lore",
+        content="secret oath",
+        scope="character",
+        character_id=char.id,
+        content_revision=1,
     )
+    chat_entry = DataBankEntry(
+        name="chat-lore",
+        content="tavern rumor",
+        scope="chat",
+        chat_id=chat_a.id,
+        content_revision=1,
+    )
+    other_chat_entry = DataBankEntry(
+        name="other-chat-lore",
+        content="unrelated rumor",
+        scope="chat",
+        chat_id=chat_b.id,
+        content_revision=1,
+    )
+    pg_async_session.add_all([global_entry, char_entry, chat_entry, other_chat_entry])
     await pg_async_session.flush()
+    for e in (global_entry, other_chat_entry):
+        await repo.create(_embedding(e.id, _pad([1.0, 0.0, 0.0, 0.0]), e.content, "data_bank"))
+    await pg_async_session.flush()
+
+    scoped = await repo.list_scoped_data_bank_ids(chat_a.id, char.id)
+    assert set(scoped) == {global_entry.id, char_entry.id, chat_entry.id}
 
     mock_embed = EmbeddingService.__new__(EmbeddingService)
     mock_embed.embed_query = AsyncMock(return_value=_pad([1.0, 0.0, 0.0, 0.0]))
-    data_bank_repo.find_by_scope = lambda scope, **kw: [entry] if scope == "global" else []  # type: ignore[method-assign]
 
-    service = RetrievalService(mock_embed, repo, data_bank_repo)
+    service = RetrievalService(mock_embed, repo)
     results = await service.retrieve(
-        chat_id="itretrieve01", query_text="who guards the keep?", threshold=0.5
+        chat_id=chat_a.id,
+        character_id=char.id,
+        query_text="who guards the keep?",
+        threshold=0.5,
     )
 
-    assert any(r.content == "the dragon guards the keep" for r in results)
+    contents = [r.content for r in results]
+    assert "the dragon guards the keep" in contents
+    assert "unrelated rumor" not in contents
     mock_embed.embed_query.assert_awaited_once()
 
 
@@ -177,7 +208,7 @@ async def test_vchordrq_tuning_applied(pg_async_session: AsyncSession) -> None:
     """`_apply_vchordrq_tuning` sets the search GUCs on the transaction (best-effort)."""
     repo = AsyncEmbeddingRepository(pg_async_session)
 
-    await repo._apply_vchordrq_tuning(epsilon=0.5, max_scan_tuples=100)  # pyright: ignore[reportPrivateUsage]
+    await repo._apply_vchordrq_tuning(epsilon=0.5, max_scan_tuples=100, prefilter=True)  # pyright: ignore[reportPrivateUsage]
 
     eps = (
         await pg_async_session.execute(text("SELECT current_setting('vchordrq.epsilon', true)"))
@@ -187,11 +218,15 @@ async def test_vchordrq_tuning_applied(pg_async_session: AsyncSession) -> None:
             text("SELECT current_setting('vchordrq.max_scan_tuples', true)")
         )
     ).scalar_one()
+    pf = (
+        await pg_async_session.execute(text("SELECT current_setting('vchordrq.prefilter', true)"))
+    ).scalar_one()
     assert eps == "0.5"
     assert mst == "100"
+    assert pf == "on"
 
     # None values are skipped (and never raise) — the savepoint isolates each SET LOCAL.
-    await repo._apply_vchordrq_tuning(epsilon=None, max_scan_tuples=None)  # pyright: ignore[reportPrivateUsage]
+    await repo._apply_vchordrq_tuning(epsilon=None, max_scan_tuples=None, prefilter=None)  # pyright: ignore[reportPrivateUsage]
 
 
 @pytest.mark.asyncio

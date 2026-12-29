@@ -2,16 +2,13 @@
 
 import hashlib
 
-from anyio import to_thread
-
 from src.core.config import settings
 from src.core.logging.logger_config import get_logger
 from src.core.persistence import AsyncUnitOfWork, gen_id
 from src.rag.chunker import chunk_text
 from src.rag.embedding_service import EmbeddingService
 from src.rag.indexing import active_embedding_config, embedding_config_key
-from src.rag.models import DataBankEntry, Embedding
-from src.rag.repository import DataBankRepository
+from src.rag.models import Embedding
 from src.rag.repository_async import AsyncEmbeddingRepository
 from src.rag.rerank_service import RerankService
 from src.rag.schemas import RetrievedChunk
@@ -37,7 +34,6 @@ class RetrievalService:
         self,
         embedding_service: EmbeddingService,
         embedding_repo: AsyncEmbeddingRepository,
-        data_bank_repo: DataBankRepository,
         rerank_service: RerankService | None = None,
         uow: AsyncUnitOfWork | None = None,
         *,
@@ -45,36 +41,12 @@ class RetrievalService:
     ):
         self.embedding_service = embedding_service
         self.embedding_repo = embedding_repo
-        self.data_bank_repo = data_bank_repo
         self.rerank_service = rerank_service
         # Owns the embedding-write transaction boundary; wraps the async session the
         # embedding repo uses. Fallback keeps direct construction (tests) valid.
         self.uow = uow or AsyncUnitOfWork(embedding_repo.db)
         # True in production DI so read transactions close before embedding/reranking.
         self._release_read_transactions = release_read_transactions
-
-    def _gather_scoped_entry_ids(self, chat_id: str, character_id: str | None) -> list[str]:
-        """Collect data-bank entry IDs visible to this chat across global/character/chat scopes."""
-        scopes = ["global"]
-        if character_id:
-            scopes.append("character")
-        scopes.append("chat")
-
-        gathered: list[DataBankEntry] = []
-        try:
-            for scope in scopes:
-                if scope == "character" and character_id:
-                    gathered.extend(
-                        self.data_bank_repo.find_by_scope(scope, character_id=character_id)
-                    )
-                elif scope == "chat":
-                    gathered.extend(self.data_bank_repo.find_by_scope(scope, chat_id=chat_id))
-                else:
-                    gathered.extend(self.data_bank_repo.find_by_scope(scope))
-            return [e.id for e in gathered]
-        finally:
-            if self._release_read_transactions and self.data_bank_repo.db.in_transaction():
-                self.data_bank_repo.db.rollback()
 
     def _search_params(self, max_results: int, threshold: float) -> tuple[int, float]:
         """Widen the vector search when a cross-encoder reranker will filter candidates."""
@@ -86,13 +58,16 @@ class RetrievalService:
         self,
         query_vec: list[float],
         chat_id: str,
-        data_bank_ids: list[str],
+        character_id: str | None,
         limit: int,
         threshold: float,
     ) -> list[RetrievedChunk]:
-        """Query similar vectors and close the read transaction before external calls."""
+        """Resolve visible data-bank IDs, search vectors, and close the read transaction."""
         default_key, default_model, default_dims = active_embedding_config()
         try:
+            data_bank_ids = await self.embedding_repo.list_scoped_data_bank_ids(
+                chat_id, character_id
+            )
             rows = await self.embedding_repo.search_similar(
                 query_embedding=query_vec,
                 chat_id=chat_id,
@@ -101,6 +76,7 @@ class RetrievalService:
                 threshold=threshold,
                 epsilon=settings.rag.vchordrq_epsilon,
                 max_scan_tuples=settings.rag.vchordrq_max_scan_tuples,
+                prefilter=settings.rag.vchordrq_prefilter,
                 model_name=default_model,
                 dimensions=default_dims,
                 config_key=default_key,
@@ -129,14 +105,9 @@ class RetrievalService:
     ) -> list[RetrievedChunk]:
         """Embed query, search vectors, return top-K results."""
         query_vec = await self.embedding_service.embed_query(query_text)
-        # find_by_scope is a synchronous (psycopg2) query run once per scope;
-        # gather them in one worker thread so the loop isn't blocked on each.
-        data_bank_ids = await to_thread.run_sync(
-            self._gather_scoped_entry_ids, chat_id, character_id
-        )
         search_limit, search_threshold = self._search_params(max_results, threshold)
         chunks = await self._search_chunks(
-            query_vec, chat_id, data_bank_ids, search_limit, search_threshold
+            query_vec, chat_id, character_id, search_limit, search_threshold
         )
 
         rerank_service = self.rerank_service
@@ -394,7 +365,6 @@ class RetrievalService:
         return RetrievalService(
             embedding_service=self.embedding_service,
             embedding_repo=AsyncEmbeddingRepository(session),
-            data_bank_repo=self.data_bank_repo,
             rerank_service=self.rerank_service,
             release_read_transactions=self._release_read_transactions,
         )

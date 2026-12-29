@@ -47,7 +47,6 @@ def get_rerank_service() -> RerankService | None:
 async def get_retrieval_service(
     embedding_service: Annotated[EmbeddingService, Depends(get_embedding_service)],
     embedding_repo: Annotated[AsyncEmbeddingRepository, Depends(get_async_embedding_repository)],
-    data_bank_repo: Annotated[DataBankRepository, Depends(get_data_bank_repository)],
     rerank_service: Annotated[RerankService | None, Depends(get_rerank_service)],
 ) -> RetrievalService | None:
     """Factory for RetrievalService, or None when RAG is disabled.
@@ -62,7 +61,6 @@ async def get_retrieval_service(
     return RetrievalService(
         embedding_service,
         embedding_repo,
-        data_bank_repo,
         rerank_service,
         release_read_transactions=True,
     )

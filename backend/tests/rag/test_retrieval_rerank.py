@@ -29,7 +29,6 @@ def _service(rerank: object) -> RetrievalService:
     return RetrievalService(
         embedding_service=MagicMock(),
         embedding_repo=MagicMock(),
-        data_bank_repo=MagicMock(),
         rerank_service=rerank,  # type: ignore[arg-type]
     )
 
@@ -83,7 +82,6 @@ async def test_vectorize_message_stamps_revision_config_and_status():
     service = RetrievalService(
         embedding_service=embedding_service,
         embedding_repo=embedding_repo,
-        data_bank_repo=MagicMock(),
     )
 
     published = await service.vectorize_message(
@@ -124,7 +122,6 @@ async def test_vectorize_message_discards_stale_revision_and_keeps_index_on_erro
     service = RetrievalService(
         embedding_service=embedding_service,
         embedding_repo=embedding_repo,
-        data_bank_repo=MagicMock(),
     )
 
     # Stale job (revision 1) arrives after source moved to revision 2 -> discarded.
@@ -173,7 +170,6 @@ async def test_vectorize_data_bank_entry_stamps_owning_entry_fk_and_revision():
     service = RetrievalService(
         embedding_service=embedding_service,
         embedding_repo=embedding_repo,
-        data_bank_repo=MagicMock(),
     )
 
     published = await service.vectorize_data_bank_entry(
@@ -201,23 +197,21 @@ async def test_retrieve_scopes_messages_by_chat_and_config_key():
     embedding_service = MagicMock()
     embedding_service.embed_query = AsyncMock(return_value=[0.1] * dims)
     embedding_repo = MagicMock()
+    embedding_repo.list_scoped_data_bank_ids = AsyncMock(return_value=["db1"])
     embedding_repo.search_similar = AsyncMock(return_value=[])
-    data_bank_repo = MagicMock()
-    entry = MagicMock()
-    entry.id = "db1"
-    data_bank_repo.find_by_scope.return_value = [entry]
 
     service = RetrievalService(
         embedding_service=embedding_service,
         embedding_repo=embedding_repo,
-        data_bank_repo=data_bank_repo,
     )
 
-    await service.retrieve(chat_id="cA", query_text="q", character_id=None)
+    await service.retrieve(chat_id="cA", query_text="q", character_id="char1")
 
+    embedding_repo.list_scoped_data_bank_ids.assert_awaited_once_with("cA", "char1")
     kwargs = embedding_repo.search_similar.await_args.kwargs
     assert kwargs["chat_id"] == "cA"
     assert "db1" in kwargs["data_bank_ids"]
     assert kwargs["config_key"] == cfg_key
     assert kwargs["model_name"] == model_name
     assert kwargs["dimensions"] == dims
+    assert "prefilter" in kwargs

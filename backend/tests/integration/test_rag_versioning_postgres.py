@@ -86,7 +86,6 @@ async def test_pg_data_bank_failed_reindex_excludes_stale_and_recovers(
                 retrieval = RetrievalService(
                     mock_embed,
                     AsyncEmbeddingRepository(async_s),
-                    DataBankRepository(sync_s),
                     release_read_transactions=True,
                 )
                 writer = DataBankWriteService(
@@ -232,7 +231,6 @@ async def test_pg_message_edit_alt_activation_and_nonblocking_sse_done(
                 retrieval = RetrievalService(
                     mock_embed,
                     AsyncEmbeddingRepository(async_s),
-                    DataBankRepository(sync_s),
                     release_read_transactions=True,
                 )
                 service = ChatMessageService(

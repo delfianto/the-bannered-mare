@@ -1,6 +1,6 @@
 """Async data access layer for Embedding entities (vector queries)"""
 
-from sqlalchemy import delete, or_, select, text
+from sqlalchemy import and_, delete, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.logging.logger_config import get_logger
@@ -19,7 +19,10 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         super().__init__(db, Embedding)
 
     async def _apply_vchordrq_tuning(
-        self, epsilon: float | None, max_scan_tuples: int | None
+        self,
+        epsilon: float | None,
+        max_scan_tuples: int | None,
+        prefilter: bool | None = None,
     ) -> None:
         """Apply VectorChord vchordrq search GUCs for this transaction, best-effort.
 
@@ -27,12 +30,17 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         an older VectorChord, or SQLite in tests where this path is never hit on
         real PG) can never abort the surrounding retrieval transaction — it is
         skipped and the index falls back to its defaults. Values are typed
-        (float/int) at the call site, so string interpolation here is safe.
+        (float/int/bool) at the call site, so string interpolation here is safe.
         """
-        for name, value in (
+        tunables: tuple[tuple[str, str | float | int | None], ...] = (
             ("vchordrq.epsilon", epsilon),
             ("vchordrq.max_scan_tuples", max_scan_tuples),
-        ):
+            (
+                "vchordrq.prefilter",
+                None if prefilter is None else ("on" if prefilter else "off"),
+            ),
+        )
+        for name, value in tunables:
             if value is None:
                 continue
             try:
@@ -130,6 +138,25 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
+    async def list_scoped_data_bank_ids(
+        self, chat_id: str, character_id: str | None = None
+    ) -> list[str]:
+        """Return data-bank entry IDs visible to ``chat_id`` in a single async query."""
+        clauses = [
+            DataBankEntry.scope == "global",
+            and_(DataBankEntry.scope == "chat", DataBankEntry.chat_id == chat_id),
+        ]
+        if character_id:
+            clauses.append(
+                and_(
+                    DataBankEntry.scope == "character",
+                    DataBankEntry.character_id == character_id,
+                )
+            )
+        stmt = select(DataBankEntry.id).where(or_(*clauses))
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
     async def search_similar(
         self,
         query_embedding: list[float],
@@ -139,13 +166,14 @@ class AsyncEmbeddingRepository(AsyncBaseRepository[Embedding]):
         threshold: float,
         epsilon: float | None = None,
         max_scan_tuples: int | None = None,
+        prefilter: bool | None = None,
         *,
         model_name: str | None = None,
         dimensions: int | None = None,
         config_key: str | None = None,
     ) -> list[dict]:
         """Semantic similarity search over current-revision, config-compatible vectors only."""
-        await self._apply_vchordrq_tuning(epsilon, max_scan_tuples)
+        await self._apply_vchordrq_tuning(epsilon, max_scan_tuples, prefilter)
 
         default_key, default_model, default_dims = active_embedding_config()
         resolved_key = default_key if config_key is None else config_key

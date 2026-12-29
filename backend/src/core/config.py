@@ -130,8 +130,12 @@ class RAGSettings(BaseModel):
     # - vchordrq_max_scan_tuples: cap on tuples scanned *before* the WHERE
     #   filter. Raise it when the source_type/source_id filters are selective so
     #   the flat scan reaches enough matches to fill `max_results`.
+    # - vchordrq_prefilter: VectorChord 1.5+ GUC that filters eligible rows
+    #   before RaBitQ scoring when the planner picks `vchordrq` under a
+    #   selective `chat_id`/data-bank filter.
     vchordrq_epsilon: float | None = None
     vchordrq_max_scan_tuples: int | None = None
+    vchordrq_prefilter: bool | None = None
 
 
 class ChatSettings(BaseModel):
