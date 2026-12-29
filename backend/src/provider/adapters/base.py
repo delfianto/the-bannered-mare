@@ -110,6 +110,10 @@ class ProviderAdapter(ABC):
         """Build request headers (auth, content-type, version headers)."""
         ...
 
+    def extra_headers(self, session_id: str | None = None) -> dict[str, str]:
+        """Return optional per-request headers (e.g. session routing hints)."""
+        return {}
+
     @abstractmethod
     def build_payload(
         self,

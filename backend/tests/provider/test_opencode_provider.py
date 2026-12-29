@@ -4,9 +4,13 @@ Both plans are OpenAI-compatible and reuse the OpenAI adapter + discovery
 client; they differ only in default base URL and the fixed API-key env var.
 """
 
+import uuid
+
 import pytest
 from src.provider.adapters import get_adapter
 from src.provider.adapters.openai import OpenAIAdapter
+from src.provider.adapters.opencode import OpenCodeGoAdapter
+from src.provider.gateway import ProviderGateway
 from src.provider.models import PROVIDER_CONFIGS, Provider, ProviderType
 
 
@@ -55,6 +59,29 @@ class TestOpenCodeAdapter:
     def test_both_plans_use_openai_adapter(self) -> None:
         assert isinstance(get_adapter(ProviderType.OPENCODE), OpenAIAdapter)
         assert isinstance(get_adapter(ProviderType.OPENCODE_GO), OpenAIAdapter)
+        assert isinstance(get_adapter(ProviderType.OPENCODE_GO), OpenCodeGoAdapter)
+
+    def test_go_extra_headers_uses_session_id_or_uuid(self) -> None:
+        adapter = get_adapter(ProviderType.OPENCODE_GO)
+        assert adapter.extra_headers("chat-123") == {"x-opencode-session": "chat-123"}
+        generated = adapter.extra_headers(None)["x-opencode-session"]
+        assert uuid.UUID(generated).version == 4
+
+    def test_go_gateway_prepares_session_header(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        from unittest.mock import MagicMock
+
+        monkeypatch.setenv("OPENCODE_GO_API_KEY", "sk-go")
+        provider = Provider(name="OpenCode Go", provider_type=ProviderType.OPENCODE_GO)
+        model = MagicMock()
+        model.parameters = {}
+        model.resolved_capabilities = MagicMock()
+        model.resolved_capabilities.parameters = {}
+        model.resolved_capabilities.unsupported_parameters = []
+        model.resolved_capabilities.reasoning_mode = None
+        gw = ProviderGateway(provider, model, "deepseek-v4.1-flash", session_id="chat-xyz")
+        _, headers, _, _ = gw._prepare_request([{"role": "user", "content": "hi"}], stream=False)
+        assert headers["Authorization"] == "Bearer sk-go"
+        assert headers["x-opencode-session"] == "chat-xyz"
 
     def test_zen_builds_openai_compatible_url(self) -> None:
         provider = Provider(name="OpenCode Zen", provider_type=ProviderType.OPENCODE)

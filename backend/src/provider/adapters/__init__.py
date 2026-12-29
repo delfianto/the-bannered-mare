@@ -12,6 +12,7 @@ from src.provider.adapters.gemini import GeminiAdapter
 from src.provider.adapters.lmstudio import LMStudioAdapter
 from src.provider.adapters.ollama import OllamaAdapter
 from src.provider.adapters.openai import OpenAIAdapter
+from src.provider.adapters.opencode import OpenCodeGoAdapter
 from src.provider.adapters.openrouter import OpenRouterAdapter
 
 _REGISTRY: dict[ProviderType, type[ProviderAdapter]] = {
@@ -23,7 +24,7 @@ _REGISTRY: dict[ProviderType, type[ProviderAdapter]] = {
     ProviderType.OLLAMA: OllamaAdapter,
     ProviderType.LMSTUDIO: LMStudioAdapter,
     ProviderType.OPENCODE: OpenAIAdapter,
-    ProviderType.OPENCODE_GO: OpenAIAdapter,
+    ProviderType.OPENCODE_GO: OpenCodeGoAdapter,
     ProviderType.CUSTOM: OpenAIAdapter,
 }
 

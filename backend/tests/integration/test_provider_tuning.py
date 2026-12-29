@@ -15,6 +15,7 @@ from tests.integration.conftest import (
     has_google_key,
     has_openai_key,
     has_openrouter_key,
+    openrouter_live_model,
 )
 
 pytestmark = pytest.mark.integration
@@ -127,7 +128,7 @@ async def test_openrouter_extra_samplers_accepted() -> None:
         os.environ["OPENROUTER_API_KEY"],
     )
     model = _make_model(
-        os.environ.get("TBM_LIVE_OPENROUTER_MODEL", "nvidia/nemotron-3-nano-30b-a3b:free"),
+        openrouter_live_model(),
         family_params={},
         model_params={"max_tokens": 256},
     )

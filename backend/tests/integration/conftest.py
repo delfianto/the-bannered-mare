@@ -122,8 +122,25 @@ has_anthropic_key = pytest.mark.skipif(
 has_google_key = pytest.mark.skipif(
     not os.environ.get("GOOGLE_API_KEY"), reason="GOOGLE_API_KEY not set"
 )
+DEFAULT_OPENROUTER_MODEL = "deepseek/deepseek-v4.1-flash-1214"
+DEFAULT_OPENCODE_GO_MODEL = "deepseek-v4.1-flash"
+
+
+def openrouter_live_model() -> str:
+    """Return the configured live OpenRouter model id, falling back to a low-cost active model."""
+    return os.environ.get("TBM_LIVE_OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL)
+
+
+def opencode_go_live_model() -> str:
+    """Return the configured live OpenCode Go model id."""
+    return os.environ.get("TBM_LIVE_OPENCODE_GO_MODEL", DEFAULT_OPENCODE_GO_MODEL)
+
+
 has_openrouter_key = pytest.mark.skipif(
     not os.environ.get("OPENROUTER_API_KEY"), reason="OPENROUTER_API_KEY not set"
+)
+has_opencode_go_key = pytest.mark.skipif(
+    not os.environ.get("OPENCODE_GO_API_KEY"), reason="OPENCODE_GO_API_KEY not set"
 )
 
 
@@ -204,10 +221,26 @@ def openrouter_gateway() -> ProviderGateway:
         os.environ["OPENROUTER_API_KEY"],
     )
     model = _make_model(
-        "nvidia/nemotron-3-nano-30b-a3b:free",
+        openrouter_live_model(),
         model_params={"max_tokens": 256, "temperature": 0},
     )
     return ProviderGateway(provider, model, model.model_identifier)
+
+
+@pytest.fixture
+def opencode_go_gateway() -> ProviderGateway:
+    provider = _make_provider(
+        ProviderType.OPENCODE_GO,
+        "https://opencode.ai/zen/go/v1",
+        os.environ["OPENCODE_GO_API_KEY"],
+    )
+    model = _make_model(
+        opencode_go_live_model(),
+        model_params={"max_tokens": 256, "temperature": 0},
+    )
+    return ProviderGateway(
+        provider, model, model.model_identifier, session_id="tbm-integration-test"
+    )
 
 
 @pytest.fixture

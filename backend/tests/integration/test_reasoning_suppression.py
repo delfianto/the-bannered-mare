@@ -24,6 +24,7 @@ from tests.integration.conftest import (
     _make_provider,
     has_lmstudio,
     has_openrouter_key,
+    openrouter_live_model,
 )
 
 pytestmark = pytest.mark.integration
@@ -111,7 +112,7 @@ async def test_openrouter_minimize_reasoning_accepted() -> None:
         ProviderType.OPENROUTER, "https://openrouter.ai/api/v1", os.environ["OPENROUTER_API_KEY"]
     )
     model = _make_model(
-        os.environ.get("TBM_LIVE_OPENROUTER_MODEL", "nvidia/nemotron-3-nano-30b-a3b:free"),
+        openrouter_live_model(),
         model_params={"max_tokens": 256, "temperature": 0},
         reasoning_mode=ReasoningMode.OPTIONAL,
     )

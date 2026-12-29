@@ -16,6 +16,7 @@ from tests.integration.conftest import (
     has_lmstudio,
     has_ollama,
     has_openai_key,
+    has_opencode_go_key,
     has_openrouter_key,
 )
 
@@ -156,6 +157,33 @@ class TestOpenRouter:
     async def test_streaming(self, openrouter_gateway):
         chunks: list[StreamChunk] = []
         async for chunk in openrouter_gateway.chat_completion_stream(SIMPLE_MESSAGES):
+            chunks.append(chunk)
+
+        content_chunks = [c for c in chunks if c.content]
+        assert len(content_chunks) > 0
+
+        full_text = "".join(c.content for c in content_chunks if c.content)
+        assert len(full_text) > 0
+
+
+# ---------------------------------------------------------------------------
+# OpenCode Go
+# ---------------------------------------------------------------------------
+
+
+@has_opencode_go_key
+class TestOpenCodeGo:
+    @pytest.mark.asyncio
+    async def test_completion(self, opencode_go_gateway):
+        response = await opencode_go_gateway.chat_completion(SIMPLE_MESSAGES)
+
+        assert isinstance(response, CompletionResponse)
+        assert len(response.content) > 0
+
+    @pytest.mark.asyncio
+    async def test_streaming(self, opencode_go_gateway):
+        chunks: list[StreamChunk] = []
+        async for chunk in opencode_go_gateway.chat_completion_stream(SIMPLE_MESSAGES):
             chunks.append(chunk)
 
         content_chunks = [c for c in chunks if c.content]

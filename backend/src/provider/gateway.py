@@ -45,6 +45,7 @@ class ProviderGateway:
         model_identifier: str,
         preset_parameters: dict[str, Any] | None = None,
         minimize_reasoning: bool = False,
+        session_id: str | None = None,
         client: httpx.AsyncClient | None = None,
     ):
         self.registry = registry
@@ -52,6 +53,9 @@ class ProviderGateway:
         # Auxiliary calls (titles, tone chips, reply suggestions) set this to
         # suppress reasoning tokens on thinking-capable task models.
         self.minimize_reasoning = minimize_reasoning
+        # Optional stable session/chat identifier for gateways that route or
+        # cache by session header (e.g. OpenCode Go's x-opencode-session).
+        self.session_id = session_id
         # The adapter is chosen by the provider's type — aggregators
         # (OpenRouter/OpenCode) map to the OpenAI adapter via the registry, so no
         # format is special-cased here.
@@ -92,7 +96,10 @@ class ProviderGateway:
         """Build URL, headers, payload, and timeout for one adapter request."""
         parameters = self.effective_parameters()
         url = self.adapter.build_url(self.base_url, self.active_identifier, stream, self.api_key)
-        headers = self.adapter.build_headers(self.api_key)
+        headers = {
+            **self.adapter.build_headers(self.api_key),
+            **self.adapter.extra_headers(self.session_id),
+        }
         payload = self.adapter.build_payload(
             messages, self.active_identifier, stream, parameters, self._should_minimize_reasoning
         )

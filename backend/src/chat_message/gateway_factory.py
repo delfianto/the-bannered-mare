@@ -51,7 +51,11 @@ def build_gateway(chat: Chat | ChatSnapshot, *, check_eligibility: bool = True) 
     )
     preset_params = chat.preset.parameters if chat.preset else None
     return ProviderGateway(
-        route.provider, chat.model, route.model_identifier, preset_parameters=preset_params
+        route.provider,
+        chat.model,
+        route.model_identifier,
+        preset_parameters=preset_params,
+        session_id=chat.id,
     )
 
 
@@ -73,4 +77,5 @@ def build_task_gateway(
         route.model_identifier,
         preset_parameters=None,
         minimize_reasoning=minimize_reasoning,
+        session_id=chat.id,
     )
