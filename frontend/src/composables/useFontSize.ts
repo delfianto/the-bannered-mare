@@ -1,4 +1,4 @@
-import { ref, watch } from "vue";
+import { effectScope, ref, watch } from "vue";
 
 // Root font size (px). Because the whole UI is sized in rem, this scales text
 // AND spacing together — the same effect as browser zoom, but persisted per
@@ -11,6 +11,9 @@ export const MAX_FONT_SIZE = 24;
 const STORAGE_KEY = "font-size";
 
 const fontSize = ref(DEFAULT_FONT_SIZE);
+// Can first initialize inside a routed view (Settings or Chat). A detached scope
+// keeps DOM updates and debounced persistence alive after that view unmounts.
+const watcherScope = effectScope(true);
 let initialized = false;
 
 function clamp(px: number) {
@@ -40,9 +43,11 @@ function init() {
 
   applyToDom();
 
-  watch(fontSize, () => {
-    applyToDom();
-    schedulePersist();
+  watcherScope.run(() => {
+    watch(fontSize, () => {
+      applyToDom();
+      schedulePersist();
+    });
   });
 }
 

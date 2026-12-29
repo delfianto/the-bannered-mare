@@ -105,6 +105,57 @@ describe("persisted display preferences", () => {
     expect(localStorage.getItem("setting-auto-tones")).toBe("false");
   });
 
+  it("keeps persisting chat width after its initializing component scope is destroyed", async () => {
+    localStorage.setItem("chat-width", "cozy");
+    const { useChatWidth } = await import("@/composables/useChatWidth");
+    const ownerScope = effectScope();
+    const api = ownerScope.run(useChatWidth)!;
+    expect(api.chatWidth.value).toBe("cozy");
+    ownerScope.stop();
+
+    api.setChatWidth("full");
+    await nextTick();
+    expect(localStorage.getItem("chat-width")).toBe("full");
+  });
+
+  it("defaults chat width to full and migrates narrow to cozy", async () => {
+    const fresh = await import("@/composables/useChatWidth");
+    expect(fresh.useChatWidth().chatWidth.value).toBe("full");
+
+    vi.resetModules();
+    localStorage.setItem("chat-width", "narrow");
+    const migrated = await import("@/composables/useChatWidth");
+    expect(migrated.useChatWidth().chatWidth.value).toBe("cozy");
+    expect(localStorage.getItem("chat-width")).toBe("cozy");
+  });
+
+  it("keeps persisting font size after its initializing component scope is destroyed", async () => {
+    vi.useFakeTimers();
+    const { useFontSize } = await import("@/composables/useFontSize");
+    const ownerScope = effectScope();
+    const api = ownerScope.run(useFontSize)!;
+    ownerScope.stop();
+
+    api.setFontSize(22);
+    await nextTick();
+    vi.advanceTimersByTime(250);
+    expect(document.documentElement.style.fontSize).toBe("22px");
+    expect(localStorage.getItem("font-size")).toBe("22");
+  });
+
+  it("keeps persisting suggestion settings after their initializing component scope is destroyed", async () => {
+    const { useSuggestionSettings } = await import("@/composables/useSuggestionSettings");
+    const ownerScope = effectScope();
+    const api = ownerScope.run(useSuggestionSettings)!;
+    ownerScope.stop();
+
+    api.replySuggestionsEnabled.value = false;
+    api.autoGenerateTones.value = true;
+    await nextTick();
+    expect(localStorage.getItem("setting-reply-suggestions")).toBe("false");
+    expect(localStorage.getItem("setting-auto-tones")).toBe("true");
+  });
+
   it("restores sidebar collapse and persists toggles", async () => {
     localStorage.setItem("sidebar-collapsed", "true");
     const { useSidebar } = await import("@/composables/useSidebar");
