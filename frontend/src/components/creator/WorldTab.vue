@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { CharacterData, LorebookEntry } from "@/types/creator";
+import { parseCharacterFile } from "@/utils/characterCard";
 import FormField from "./FormField.vue";
 import LorebookEntryCard from "./LorebookEntryCard.vue";
 import AutoTextarea from "./AutoTextarea.vue";
@@ -24,21 +25,22 @@ const emit = defineEmits<{
 const lorebookOpen = ref(true);
 const advancedOpen = ref(false);
 const importRef = ref<HTMLInputElement | null>(null);
+const importError = ref("");
 
-function handleImport(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0];
+async function handleImport(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
   if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    try {
-      const parsed = JSON.parse(ev.target?.result as string);
-      if (parsed.name) emit("import", parsed);
-    } catch {
-      /* ignore */
-    }
-  };
-  reader.readAsText(file);
-  (e.target as HTMLInputElement).value = "";
+  importError.value = "";
+  try {
+    const parsed = await parseCharacterFile(file);
+    if (parsed) emit("import", parsed);
+    else importError.value = t("characters.form.importFailed");
+  } catch {
+    importError.value = t("characters.form.importFailed");
+  } finally {
+    input.value = "";
+  }
 }
 </script>
 
@@ -200,5 +202,7 @@ function handleImport(e: Event) {
         }}</span>
       </button>
     </div>
+
+    <p v-if="importError" class="text-xs text-error">{{ importError }}</p>
   </div>
 </template>

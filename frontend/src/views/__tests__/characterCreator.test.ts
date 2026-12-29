@@ -112,28 +112,17 @@ it("exports character JSON, imports named data from WorldTab, and previews an up
   expect(download).toHaveBeenCalledWith("character.json", expect.objectContaining({ name: "" }));
 
   await button(wrapper, t("characters.form.tabWorld")).trigger("click");
-  class FakeFileReader {
-    onload: ((ev: { target: { result: string } }) => void) | null = null;
-    readAsText(file: File) {
-      void file.text().then((text) => this.onload?.({ target: { result: text } }));
-    }
-  }
-  vi.stubGlobal("FileReader", FakeFileReader);
-  try {
-    const fileInput = wrapper.get<HTMLInputElement>('input[type="file"]');
-    Object.defineProperty(fileInput.element, "files", {
-      value: [
-        new File([JSON.stringify({ name: "Imported Sage" })], "sage.json", {
-          type: "application/json",
-        }),
-      ],
-      configurable: true,
-    });
-    await fileInput.trigger("change");
-    await vi.waitFor(() => expect(fileInput.element.value).toBe(""));
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  const fileInput = wrapper.get<HTMLInputElement>('input[type="file"]');
+  Object.defineProperty(fileInput.element, "files", {
+    value: [
+      new File([JSON.stringify({ name: "Imported Sage" })], "sage.json", {
+        type: "application/json",
+      }),
+    ],
+    configurable: true,
+  });
+  await fileInput.trigger("change");
+  await vi.waitFor(() => expect(fileInput.element.value).toBe(""));
 
   await button(wrapper, t("common.export")).trigger("click");
   expect(download).toHaveBeenLastCalledWith(

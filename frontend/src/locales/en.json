@@ -295,6 +295,7 @@
       "importExport": "Import / Export",
       "importCharacter": "Import Character",
       "importFileTypes": ".json or TavernAI card",
+      "importFailed": "Could not read character card. Use a valid JSON or TavernCard PNG file.",
       "exportJson": "Export as JSON",
       "exportFileType": "TavernAI v2 compatible",
       "completeness": "Completeness",

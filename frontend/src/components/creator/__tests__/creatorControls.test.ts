@@ -135,7 +135,7 @@ it("deduplicates lore keywords and emits edits without mutating incoming data", 
   await wrapper.get('button[aria-label="Enable entry"]').trigger("click");
 });
 
-it("imports only valid named character JSON in WorldTab and toggles lore/advanced sections", async () => {
+it("imports valid character JSON and TavernCard PNG in WorldTab and toggles lore/advanced sections", async () => {
   const { api: result } = mountComposable(() => useCharacterForm());
   const wrapper = mount(WorldTab, { props: { data: result.data } });
 
@@ -151,32 +151,53 @@ it("imports only valid named character JSON in WorldTab and toggles lore/advance
   await input.trigger("change");
   expect(wrapper.emitted("import")).toBeUndefined();
 
-  class FakeFileReader {
-    onload: ((ev: { target: { result: string } }) => void) | null = null;
-    readAsText(file: File) {
-      void file.text().then((text) => this.onload?.({ target: { result: text } }));
-    }
-  }
-  vi.stubGlobal("FileReader", FakeFileReader);
-  try {
-    const sendFile = async (content: string, name: string) => {
-      Object.defineProperty(input.element, "files", {
-        value: [new File([content], name, { type: "application/json" })],
-        configurable: true,
-      });
-      await input.trigger("change");
-      await vi.waitFor(() => expect(input.element.value).toBe(""));
-    };
+  const sendFile = async (file: File) => {
+    Object.defineProperty(input.element, "files", {
+      value: [file],
+      configurable: true,
+    });
+    await input.trigger("change");
+    await vi.waitFor(() => expect(input.element.value).toBe(""));
+  };
 
-    await sendFile("{not json", "broken.json");
-    await sendFile(JSON.stringify({ description: "missing name" }), "unnamed.json");
-    expect(wrapper.emitted("import")).toBeUndefined();
+  await sendFile(new File(["{not json"], "broken.json", { type: "application/json" }));
+  expect(wrapper.text()).toContain(t("characters.form.importFailed"));
+  await sendFile(
+    new File([JSON.stringify({ description: "missing name" })], "unnamed.json", {
+      type: "application/json",
+    }),
+  );
+  expect(wrapper.emitted("import")).toBeUndefined();
 
-    await sendFile(JSON.stringify({ name: "Imported Hero" }), "hero.json");
-    expect(wrapper.emitted("import")).toEqual([[{ name: "Imported Hero" }]]);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+  await sendFile(
+    new File([JSON.stringify({ name: "Imported Hero" })], "hero.json", {
+      type: "application/json",
+    }),
+  );
+  expect(wrapper.text()).not.toContain(t("characters.form.importFailed"));
+  expect(wrapper.emitted("import")).toEqual([[{ name: "Imported Hero" }]]);
+
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:png-card");
+  const cardPayload = btoa(
+    JSON.stringify({ spec: "chara_card_v2", data: { name: "Card Hero", first_mes: "Hail!" } }),
+  );
+  const kw = Uint8Array.from("chara\0" + cardPayload, (c) => c.charCodeAt(0));
+  const chunk = new Uint8Array(12 + kw.length);
+  new DataView(chunk.buffer).setUint32(0, kw.length, false);
+  chunk.set([0x74, 0x45, 0x58, 0x74], 4);
+  chunk.set(kw, 8);
+  const iend = new Uint8Array([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0, 0, 0, 0]);
+  const sig = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const png = new Uint8Array(sig.length + chunk.length + iend.length);
+  png.set(sig, 0);
+  png.set(chunk, sig.length);
+  png.set(iend, sig.length + chunk.length);
+  await sendFile(new File([png], "card.png", { type: "image/png" }));
+  expect(wrapper.emitted("import")?.[1]?.[0]).toMatchObject({
+    name: "Card Hero",
+    greeting: "Hail!",
+    avatarUrl: "blob:png-card",
+  });
 
   await wrapper
     .findAll("button")

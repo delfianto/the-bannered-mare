@@ -96,11 +96,11 @@ uploads community TavernCard V1 or V2 files (both **`.png`** cards with embedded
 **`.json`** files) straight to the backend, creating the character and any embedded lorebook
 entries automatically.
 
+- **Import inside the creator:** The **Import Character** box on the **World** tab loads a
+  `.json` or TavernCard `.png` file directly into the form (including the portrait for PNGs) so
+  you can edit it before saving.
 - **Export as JSON:** Click **Export** in the character creator header (or **Export as JSON** on
   the **World** tab) to download the character data as a `.json` file.
-- **Note on the World tab's Import button:** The **Import Character** box inside the character
-  creator's **World** tab currently parses `.json` files in the browser only. For `.png`
-  TavernCards, use **Import** on the **Character Library** page (`/characters`).
 
 ### Creating and editing characters
 
