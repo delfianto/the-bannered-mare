@@ -492,7 +492,7 @@
   },
   "connections": {
     "title": "Verbindungen",
-    "subtitle": "Verwalten Sie Anbieter, Modelle und Modellfamilien",
+    "subtitle": "Verwalten Sie Anbieter und Modelle",
     "tabs": {
       "providers": "Anbieter",
       "models": "Modelle",

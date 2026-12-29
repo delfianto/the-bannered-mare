@@ -492,7 +492,7 @@
   },
   "connections": {
     "title": "Conexiones",
-    "subtitle": "Gestiona proveedores, modelos y familias de modelos",
+    "subtitle": "Gestiona proveedores y modelos",
     "tabs": {
       "providers": "Proveedores",
       "models": "Modelos",

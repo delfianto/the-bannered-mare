@@ -492,7 +492,7 @@
   },
   "connections": {
     "title": "Connections",
-    "subtitle": "Manage providers, models, and model families",
+    "subtitle": "Manage providers and models",
     "tabs": {
       "providers": "Providers",
       "models": "Models",
