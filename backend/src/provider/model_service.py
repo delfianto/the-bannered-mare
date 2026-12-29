@@ -127,6 +127,13 @@ class ProviderModelService:
             from_cache=from_cache,
         )
 
+    def _cached_filtered_models(self, provider_id: str) -> list[DiscoveredModel] | None:
+        """Return blacklist-filtered cached models when caching is enabled and warm."""
+        if not settings.discovery_cache.enabled:
+            return None
+        cached = self.model_cache.get(provider_id)
+        return filter_blacklisted(cached) if cached is not None else None
+
     def _fetch_discovered_models(
         self, provider: Provider, *, force_refresh: bool
     ) -> tuple[list[DiscoveredModel], bool]:
@@ -147,10 +154,10 @@ class ProviderModelService:
 
         is_local = provider.provider_type in _LOCAL_PROVIDER_TYPES
 
-        if not force_refresh and not is_local and settings.discovery_cache.enabled:
-            cached = self.model_cache.get(provider.id)
+        if not force_refresh and not is_local:
+            cached = self._cached_filtered_models(provider.id)
             if cached is not None:
-                return filter_blacklisted(cached), True
+                return cached, True
 
         try:
             api_key = provider.get_api_key()
@@ -158,10 +165,10 @@ class ProviderModelService:
         except (httpx.ConnectError, httpx.TimeoutException, httpx.HTTPStatusError) as e:
             # A briefly-unreachable local box shouldn't blank the picker — serve
             # the last-known list if we have one.
-            if is_local and settings.discovery_cache.enabled:
-                cached = self.model_cache.get(provider.id)
+            if is_local:
+                cached = self._cached_filtered_models(provider.id)
                 if cached is not None:
-                    return filter_blacklisted(cached), True
+                    return cached, True
             raise self._unreachable(provider, e) from e
 
         provider.last_synced_at = utc_now()
