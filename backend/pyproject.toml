@@ -36,7 +36,7 @@ dependencies = [
     # Token counting
     "tiktoken==0.14.0",
     # Image processing
-    "Pillow==13.0.0",
+    "Pillow==13.1.0",
     # HTML sanitization (model-emitted GFX blocks)
     "nh3==0.3.8",
     "tokenizers>=1.0.1",
